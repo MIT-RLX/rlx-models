@@ -1,0 +1,38 @@
+[package]
+name = "rlx-quantc-lm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Run the rlx-quantc quantization compiler on language models: text calibration windows, stock-mix references, held-out scoring"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+rlx-quantc = { workspace = true, features = ["ldlq"] }
+rlx-runtime = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-core = { workspace = true }
+rlx-qwen3 = { workspace = true }
+rlx-inkling = { workspace = true }
+rlx-gguf = { workspace = true }
+tokenizers = { workspace = true, features = ["fancy-regex"] }
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-quantc/metal", "rlx-qwen3/metal", "rlx-inkling/metal"]
+
+[[bin]]
+name = "quantc-qwen3"
+path = "src/bin/quantc_qwen3.rs"
+
+[[bin]]
+name = "quantc-inkling2"
+path = "src/bin/quantc_inkling2.rs"
+
+[lints]
+workspace = true

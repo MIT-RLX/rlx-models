@@ -128,6 +128,43 @@ pub struct KimiLinearConfig {
     /// KDA/full-attn schedule. Absent ⇒ every layer is full MLA.
     #[serde(default)]
     pub linear_attn_config: Option<LinearAttnConfig>,
+
+    /// Kimi-K3.1's sparse attention: a lightning indexer on these MLA layers
+    /// picks each query's top-`index_topk` keys. Absent on Kimi-K3.
+    #[serde(default)]
+    pub dsa_config: Option<DsaConfig>,
+}
+
+/// `dsa_config` (Kimi-K3.1, "Gated DSA"): the lightning indexer's shape and
+/// which layers carry one.
+#[derive(Debug, Clone, Deserialize, serde::Serialize)]
+pub struct DsaConfig {
+    /// 1-indexed layers with an indexer (every full-attention layer on K3.1).
+    #[serde(alias = "layers")]
+    pub dsa_layers: Vec<usize>,
+    #[serde(default = "d_index_heads")]
+    pub index_num_heads: usize,
+    #[serde(default = "d_index_dim")]
+    pub index_head_dim: usize,
+    #[serde(default = "d_index_topk")]
+    pub index_topk: usize,
+    /// Eps of the indexer's key LayerNorm (default `rms_norm_eps`).
+    #[serde(default)]
+    pub index_norm_eps: Option<f32>,
+    /// Layers per selection; vLLM and llama.cpp only implement 1 (every
+    /// indexer layer scores its own).
+    #[serde(default = "d_one")]
+    pub index_topk_freq: usize,
+}
+
+fn d_index_heads() -> usize {
+    64
+}
+fn d_index_dim() -> usize {
+    128
+}
+fn d_index_topk() -> usize {
+    2048
 }
 
 fn d_vocab() -> usize {
@@ -192,6 +229,13 @@ impl KimiLinearConfig {
     /// MLA per-head query dim = nope + rope carried dims.
     pub fn q_head_dim(&self) -> usize {
         self.qk_nope_head_dim + self.qk_rope_head_dim
+    }
+
+    /// The indexer shape if layer `i` (0-indexed) is a DSA layer (Kimi-K3.1).
+    pub fn dsa_layer(&self, i: usize) -> Option<&DsaConfig> {
+        self.dsa_config
+            .as_ref()
+            .filter(|c| c.dsa_layers.contains(&(i + 1)) && !self.is_kda_layer(i))
     }
 
     /// `true` if layer `i` (0-indexed) uses KDA linear attention. The config

@@ -55,5 +55,5 @@ pub mod runner;
 pub use config::{DinoV3Config, IMAGENET_MEAN, IMAGENET_STD};
 pub use flow::{DinoV3Built, DinoV3Flow, build_dinov3_built};
 pub use preprocess::{DinoV3PreprocessWeights, assemble_hidden, rgb_u8_to_imagenet_nchw};
-pub use rope::rope_tables;
+pub use rope::{CoordNormalize, rope_tables, rope_tables_timm};
 pub use runner::{DinoV3Output, DinoV3Runner, DinoV3RunnerBuilder};

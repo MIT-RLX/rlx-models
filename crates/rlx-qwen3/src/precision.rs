@@ -77,6 +77,7 @@ dequant_forms! {
         QuantScheme::GgufIQ3S, QuantScheme::GgufIQ1S, QuantScheme::GgufIQ1M,
         QuantScheme::GgufTQ1_0, QuantScheme::GgufTQ2_0, QuantScheme::GgufMXFP4,
         QuantScheme::GgufNVFP4, QuantScheme::GgufQ1_0, QuantScheme::GgufQ2_0,
+        QuantScheme::GgufQ2_0G64,
         QuantScheme::GgufFV5, QuantScheme::GgufFV5B, QuantScheme::GgufG8_0,
         QuantScheme::GgufPtq1_0, QuantScheme::GgufBF16,
         // HF block FP8 (`f32 scale | 128 codes` blocks) rides the GGUF path.

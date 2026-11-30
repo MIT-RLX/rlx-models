@@ -121,6 +121,8 @@ impl PocketTts {
     /// [`speak_streaming`](Self::speak_streaming) awaiting each graph: what
     /// WebGPU needs (its results come back asynchronously). Resolves to the
     /// whole as a `Float32Array`.
+    // Browser only, like `PocketTts::generate_streaming_async` it awaits.
+    #[cfg(target_family = "wasm")]
     #[allow(clippy::await_holding_refcell_ref)]
     pub fn speak_streaming_async(
         &self,

@@ -10,6 +10,15 @@ cargo run --release -p rlx-models --bin rlx-export --features export,runner,meta
     weights/Qwen3-0.6B -o qwen3.rlxp --check
 ```
 
+A GGUF's quantized matmul weights (K-quants, Q8_0) stay packed: each one a
+matmul reads as its weight becomes an `Op::DequantMatMul` on the stored
+blocks, the reference reading them as stored (`params: … packed`). Same
+values, a quarter to an eighth of the bytes a decode step reads (Qwen3-0.6B
+Q8_0: 13.8 ms a step on Metal against 16.7 ms f16, 27 ms on the CPU against
+52 ms f32). `--no-pack` widens them to f32 as before. `--prefill N,…` sets the
+prompt function sizes (16, 64, 256 by default): a prompt past the longest is
+prefilled that far and stepped the rest.
+
 `rlx-export <checkpoint> -o <out.rlxp>` picks the family as its runner is
 picked (`config.json`'s `model_type`, a GGUF's `general.architecture`),
 writes the package, and prints what it holds. `--check` then opens the

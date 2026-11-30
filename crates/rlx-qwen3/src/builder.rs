@@ -188,15 +188,17 @@ pub fn build_qwen3_graph_sized_last_logits_packed_dyn(
     Ok((graph, params, packed_params))
 }
 
-/// Attention mask from config: a sliding window when the model enables one
-/// (Gemma / Mistral-style), else full causal. `Op::Attention` lowers
+/// Layer `layer`'s attention mask: a sliding window when the model enables one
+/// and the layer is past `max_window_layers`, else full causal. `Op::Attention` lowers
 /// `SlidingWindow` on CPU/Metal/MLX; a `window >= seq` is equivalent to
 /// causal. (CUDA/ROCm/wgpu decompose attention and currently honor only the
 /// causal mask — sliding window there is future work.)
-pub(crate) fn attn_mask_kind(cfg: &Qwen3Config) -> MaskKind {
-    match cfg.sliding_window {
-        Some(w) if cfg.use_sliding_window && w > 0 => MaskKind::SlidingWindow(w),
-        _ => MaskKind::Causal,
+pub(crate) fn attn_mask_kind(cfg: &Qwen3Config, layer: usize) -> MaskKind {
+    match cfg.layer_window(layer) {
+        // `w` tokens with the query's own (HF, vLLM); the mask counts the ones
+        // before it.
+        Some(w) => MaskKind::SlidingWindow(w - 1),
+        None => MaskKind::Causal,
     }
 }
 

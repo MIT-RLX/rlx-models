@@ -2,7 +2,7 @@
 
 Concrete model graph builders + weight loaders for RLX — the "what actually runs" layer.
 
-**[222 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
+**[226 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
 
 Standalone repo: [github.com/MIT-RLX/rlx-models](https://github.com/MIT-RLX/rlx-models). Clone next to [`rlx`](https://github.com/MIT-RLX/rlx):
 
@@ -51,11 +51,11 @@ Agent-oriented quick reference: [AGENTS.md](AGENTS.md).
 
 ## Model catalog
 
-This workspace ships **222 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
+This workspace ships **226 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
 
 - **43 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Laguna, Bonsai, TinyLlama, … plus two **diffusion LMs** (DiffusionGemma, LLaDA2) and speculative-decoding drafters (EAGLE3, DFlash).
 - **14 vision-language / omni** — Fara1.5, Qwen2.5-VL, Qwen3-VL, MiniCPM-V, Llama-3.2-Vision, Llama 4, Florence-2, LocateAnything, Kimi-K3, Nemotron-Omni, Inkling, …
-- **13 vision** encoders / detection / segmentation / matting — DINOv2 / v3, SigLIP 2, V-JEPA 2, SAM 1 / 2 / 3, Grounding DINO, BiRefNet, NeuralHash, YuNet face detection — plus **5 biomedical** (incl. Carbon DNA LMs), **5 embedding** (incl. EmbeddingGemma, jina-v5), and **9 image / video / 3D generation** models (FLUX.1, FLUX.2, FLUX 3 Image Klein, Open Genmoji, TRELLIS.2, super-resolution, a Monte-Carlo render denoiser, Diamond Maps reward alignment, Adaptive FGD).
+- **13 vision** encoders / detection / segmentation / matting — DINOv2 / v3, SigLIP 2, V-JEPA 2, SAM 1 / 2 / 3, Grounding DINO, BiRefNet, NeuralHash, YuNet face detection — plus **5 biomedical** (incl. Carbon DNA LMs), **6 embedding** (incl. EmbeddingGemma, jina-v5, DeBERTa-v2 / EdgeCoder), and **9 image / video / 3D generation** models (FLUX.1, FLUX.2, FLUX 3 Image Klein, Open Genmoji, TRELLIS.2, super-resolution, a Monte-Carlo render denoiser, Diamond Maps reward alignment, Adaptive FGD).
 - **3 time-series** forecasters — Google TimesFM-3, Mistral Timestral, plus a NARMA-10 / echo-state-network parity baseline.
 - **16 ASR** and **47 TTS / speech-LM** models, **11 neural audio codecs**, and **20 speech front-end / wake-word / DSP** crates (TEN-VAD down to bare-metal RISC-V and FPGA), plus voice conversion, music generation, source separation, OCR, and robotics (VLA).
 
@@ -80,7 +80,7 @@ rlx-models/
 
 ### Crates
 
-The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 220 families, with backends) see **[MODELS.md](MODELS.md)**.
+The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 226 families, with backends) see **[MODELS.md](MODELS.md)**.
 
 | Crate | Model / role |
 |---|---|
@@ -92,6 +92,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-vision` | NomicVision |
 | `rlx-dinov2` | DINOv2 |
 | [`rlx-dinov3`](crates/rlx-dinov3/README.md) | DINOv3 ViT (2-D axial RoPE, registers, LayerScale, optional gated MLP) |
+| [`rlx-depth-pro2`](crates/rlx-depth-pro2/README.md) | Apple Depth Pro 2 metric monocular depth — photos, clips, video (S/B/L/H + focal estimator) |
 | [`rlx-trellis2`](crates/rlx-trellis2/README.md) | TRELLIS.2-4B image→3D (flow DiTs + sparse VAEs + dual-grid mesh) |
 | [`rlx-minimax-h3`](crates/rlx-minimax-h3/README.md) | MiniMax-H3 (Hailuo 3.0) omni-modal video+audio generation (joint 33B flow DiT) |
 | [`rlx-uni2`](crates/rlx-uni2/README.md) | UNI2-h pathology ViT-H/14 (packed SwiGLU + registers) |
@@ -111,7 +112,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-minicpm5` | MiniCPM5 (Llama-shaped; [openbmb/MiniCPM5-1B](https://huggingface.co/openbmb/MiniCPM5-1B)) |
 | [`rlx-nanbeige`](crates/rlx-nanbeige/README.md) | Nanbeige4.2 Looped Transformer ([Nanbeige/Nanbeige4.2-3B](https://huggingface.co/Nanbeige/Nanbeige4.2-3B)) |
 | `rlx-tinyllama` | TinyLlama-1.1B (Llama-shaped; [TinyLlama/TinyLlama-1.1B-Chat-v1.0](https://huggingface.co/TinyLlama/TinyLlama-1.1B-Chat-v1.0)) |
-| [`rlx-inkling`](crates/rlx-inkling/README.md) | Inkling multimodal MoE ([thinkingmachines/Inkling](https://huggingface.co/thinkingmachines/Inkling)); config + weight map + synth text forward |
+| [`rlx-inkling`](crates/rlx-inkling/README.md) | Inkling multimodal MoE ([thinkingmachines/Inkling](https://huggingface.co/thinkingmachines/Inkling)); config + weight map + synth text forward. Inkling 2 Mini ([thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)) text + image prompts from GGUF (+ mmproj) or safetensors; full Q4_K_M ~8–9 tok/s on Metal |
 | [`rlx-laguna`](crates/rlx-laguna/README.md) | Laguna MoE ([poolside/Laguna-S-2.1](https://huggingface.co/poolside/Laguna-S-2.1) / XS / [GGUF](https://huggingface.co/unsloth/Laguna-S-2.1-GGUF)); `just fetch-laguna` → `.cache/laguna-s` (nested Unsloth quants; `--prefer Q4_K_M`); packed mmap generate (KV cache, optional Metal/MLX); `--tokenizer-dir` / OpenAI via [`rlx-openai`](crates/rlx-openai/README.md) |
 | [`rlx-openai`](crates/rlx-openai/README.md) | Central OpenAI HTTP server (`RegistryBackend`); `--engine qwen3\|laguna\|qwen35\|…` |
 | `rlx-gemma` | Gemma / Gemma 2 |
@@ -129,7 +130,9 @@ The table below highlights shared infrastructure and a selection of model crates
 | [`rlx-conformer-ctc`](crates/rlx-conformer-ctc/README.md) | NVIDIA NeMo Conformer-CTC (`stt_en_conformer_ctc_small`, native `.nemo`) |
 | `rlx-diarize` | Speaker diarization (embedding + clustering) |
 | [`rlx-fft`](crates/rlx-fft/README.md) | Learned butterfly FFT, Welch PSD, fast top-K spectral peaks |
+| [`rlx-deepdream`](crates/rlx-deepdream/README.md) | DeepDream on GoogLeNet, DINOv2/v3, SigLIP 2, CLIP and ViT: octaves, jitter, tiled image gradients via `rlx-autodiff`; gradients at parity with torchvision / transformers autograd; Metal demo per model |
 | [`rlx-fgd`](crates/rlx-fgd/README.md) | Functional gradient descent with adaptive representations ([arXiv:2606.16926](https://arxiv.org/abs/2606.16926)) — Algorithm 1 + Section 3.1 theory + all four experiments |
+| [`rlx-svreg`](crates/rlx-svreg/README.md) | SVReg / Slow SVReg JEPA world models ([content–geometry tradeoff](https://agenticlearning.ai/content-geometry-tradeoff/), Ren et al. 2026) — objectives, training, metrics, CEM planning, the linear experiments |
 | [`rlx-vad`](crates/rlx-vad/README.md) | Earshot + Silero VAD (embedded weights, 16 kHz) |
 | [`rlx-ten-vad`](crates/rlx-ten-vad/README.md) | TEN-VAD port (embedded weights, 16 kHz, pitch-aware) |
 | [`rlx-wake`](crates/rlx-wake/README.md) | Shared wake-word API / mel / WakeCnn / ternary |
@@ -211,6 +214,7 @@ Pass model CLI flags after `--`. MiniCPM5 details: [crates/rlx-minicpm5/README.m
 | `rlx-gemma` | `rlx-gemma` | `cargo run -p rlx-gemma --bin rlx-gemma --release -- --weights model.gguf --prompt-ids 1,2,3` |
 | `rlx-dinov2` | `rlx-dinov2` | `cargo run -p rlx-dinov2 --bin rlx-dinov2 --release -- …` |
 | `rlx-dinov3` | `rlx-dinov3` | `cargo run -p rlx-dinov3 --bin rlx-dinov3 --release -- --weights dinov3-vitb16.safetensors --variant vitb16 --image cat.jpg` ([docs](crates/rlx-dinov3/README.md)) |
+| `rlx-depth-pro2` | `rlx-depth-pro2` | `just fetch-depth-pro2 S && just depth-pro2 -- --weights weights/depth/depthpro2-s --fov weights/depth/depthpro2-focal --image photo.jpg --out depth.png` ([docs](crates/rlx-depth-pro2/README.md)) |
 | `rlx-uni2` | `rlx-uni2` | `cargo run -p rlx-uni2 --bin rlx-uni2 --release -- --weights uni2h.safetensors --image tile.png` ([docs](crates/rlx-uni2/README.md)) |
 | `rlx-hoct` | `rlx-hoct` | `just fetch-hoct && just hoct -- track -m .cache/hoct/general_v0.safetensors --labels labels.raw -o /tmp/out` ([docs](crates/rlx-hoct/README.md)) |
 | `rlx-bioclip2` | `rlx-bioclip2` | `cargo run -p rlx-bioclip2 --bin rlx-bioclip2 --release -- --model-dir weights/bioclip-2 --image photo.jpg --labels "cat,dog"` |
@@ -337,6 +341,7 @@ just fetch-minicpm5-gguf Q4_K_M
 - **`vision`** — NomicVision-style encoders.
 - **`dinov2`** — DINOv2 ViT (B/14, L/14, g/14).
 - **`dinov3`** — [DINOv3](https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m) ViT (2-D axial RoPE, separate q/k/v/o, LayerScale, register tokens, optional gated GeGLU MLP). CLI: `rlx-dinov3`. Bit-exact vs HF on CPU/Metal/MLX/wgpu. Gated weights. See [crates/rlx-dinov3/README.md](crates/rlx-dinov3/README.md).
+- **`depth-pro2`** — [Apple Depth Pro 2](https://huggingface.co/apple/DepthPro2) metric monocular depth: a timm DINOv3 trunk whose later blocks attend across a clip's frames, a DPT decoder, and the shared focal-length estimator. Photos, clips and video (buffered overlapping clips, or unbuffered frame by frame against a device-resident key–value cache). At parity with Apple's PyTorch code on all four sizes (S/B/L/H) on CPU/Metal/MLX/wgpu. CLI: `rlx-depth-pro2`. Research-only weights. See [crates/rlx-depth-pro2/README.md](crates/rlx-depth-pro2/README.md).
 - **`minimax-h3`** — [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) (Hailuo 3.0) omni-modal video+audio generation: one 33B flow-matching DiT attends over a single packed sequence of text, conditioning media, audio and video rows (no cross-attention). All four tasks (`t2va`/`i2va`/`fl2va`/`ref2va`); CLI: `rlx-minimax-h3 inspect|plan`. See [crates/rlx-minimax-h3/README.md](crates/rlx-minimax-h3/README.md).
 - **`trellis2`** — [TRELLIS.2-4B](https://huggingface.co/microsoft/TRELLIS.2-4B) image→3D (structure/shape/texture flow DiTs + sparse VAEs + dual-grid mesh). Host DiT/VAE path + `Trellis2Runner`; CLI: `rlx-trellis2` / `just trellis2`. See [crates/rlx-trellis2/README.md](crates/rlx-trellis2/README.md).
 - **`uni2`** — [MahmoodLab/UNI2-h](https://huggingface.co/MahmoodLab/UNI2-h) pathology ViT-H/14 (packed SwiGLU MLP, 8 register tokens, `no_embed_class`). CLI: `rlx-uni2`. Gated CC-BY-NC-ND weights. See [crates/rlx-uni2/README.md](crates/rlx-uni2/README.md).
@@ -1296,7 +1301,10 @@ Model-specific runbooks live next to each crate. Agent quick reference: [AGENTS.
 | Crate | README |
 |-------|--------|
 | `rlx-jlens` | [crates/rlx-jlens/README.md](crates/rlx-jlens/README.md) |
+| `rlx-deepdream` | [crates/rlx-deepdream/README.md](crates/rlx-deepdream/README.md) |
+| `rlx-deepdream-web` | [crates/rlx-deepdream-web/README.md](crates/rlx-deepdream-web/README.md) |
 | `rlx-fgd` | [crates/rlx-fgd/README.md](crates/rlx-fgd/README.md) |
+| `rlx-svreg` | [crates/rlx-svreg/README.md](crates/rlx-svreg/README.md) |
 | `rlx-tune` | [crates/rlx-tune/README.md](crates/rlx-tune/README.md) |
 | `rlx-fft` | [crates/rlx-fft/README.md](crates/rlx-fft/README.md) |
 | `rlx-qwen3-tts` | [crates/rlx-qwen3-tts/README.md](crates/rlx-qwen3-tts/README.md) |

@@ -205,6 +205,8 @@ pub struct GemmaGenerator {
 #[derive(Default)]
 struct DecodeInputScratch {
     mask: Vec<f32>,
+    /// The sliding layers' mask; empty when the graph has no `mask_local`.
+    mask_local: Vec<f32>,
     cos: Vec<f32>,
     sin: Vec<f32>,
     /// Full-attention rows (`rope_*_global`) when that table differs.
@@ -221,12 +223,19 @@ struct DecodeKvScratch {
 }
 
 impl DecodeInputScratch {
-    fn fill_mask(&mut self, past_seq: usize, upper: usize) {
-        if self.mask.len() != upper + 1 {
-            self.mask.resize(upper + 1, 0.0);
-        }
-        for (i, m) in self.mask.iter_mut().enumerate().take(upper + 1) {
-            *m = if i < past_seq || i == upper { 1.0 } else { 0.0 };
+    /// `window`: how far back the sliding layers see
+    /// (`GemmaConfig::decode_sliding_window`).
+    fn fill_mask(&mut self, past_seq: usize, upper: usize, window: Option<usize>) {
+        let fill = |mask: &mut Vec<f32>, from: usize| {
+            mask.clear();
+            mask.extend(
+                (0..=upper).map(|i| ((from..past_seq).contains(&i) || i == upper) as u8 as f32),
+            );
+        };
+        fill(&mut self.mask, 0);
+        match window {
+            Some(w) => fill(&mut self.mask_local, past_seq.saturating_sub(w)),
+            None => self.mask_local.clear(),
         }
     }
 
@@ -792,6 +801,7 @@ impl GemmaGenerator {
             past_seq,
             dynamic_past: false,
             use_custom_mask: false,
+            windowed_mask: false,
             profile: None,
             aux_hidden_layer_ids: aux_ids,
         };
@@ -908,7 +918,8 @@ impl GemmaGenerator {
             .unwrap_or(past_seq);
 
         self.decode_scratch.ensure_bucket(upper, &kv_dims);
-        self.decode_inputs.fill_mask(past_seq, upper);
+        self.decode_inputs
+            .fill_mask(past_seq, upper, self.cfg.decode_sliding_window(upper));
         self.decode_inputs
             .fill_rope(&self.inv_freq, self.global_inv_freq.as_deref(), past_seq);
 
@@ -948,7 +959,15 @@ impl GemmaGenerator {
             },
         ];
         let n_fixed = if self.global_inv_freq.is_some() { 6 } else { 4 };
-        let fixed: Vec<CacheRunInput<'_>> = fixed.into_iter().chain(global).take(n_fixed).collect();
+        let mut fixed: Vec<CacheRunInput<'_>> =
+            fixed.into_iter().chain(global).take(n_fixed).collect();
+        if !self.decode_inputs.mask_local.is_empty() {
+            fixed.push(CacheRunInput {
+                name: "mask_local",
+                data: &self.decode_inputs.mask_local,
+                row_inner: None,
+            });
+        }
 
         if self.use_gpu_kv && self.decode_compile_cache.is_some() {
             let key = past_seq as u64;
@@ -2058,6 +2077,88 @@ mod tests {
 
         let d = max_abs_diff(&full, &inc);
         assert!(d < 1e-2, "decode vs extended prefill max_abs={d:.6}");
+    }
+
+    #[derive(Debug, Clone, Copy)]
+    enum DecodePath {
+        Bucketed,
+        Dynamic,
+        Oneshot,
+    }
+
+    /// Every cached step, well past the sliding window and across decode
+    /// buckets, against a prefill of the same prefix.
+    fn decode_matches_prefill_past_the_window(
+        arch: crate::GemmaArch,
+        device: Device,
+        path: DecodePath,
+    ) {
+        let mut cfg = tiny_cfg();
+        cfg.arch = arch;
+        cfg.num_hidden_layers = 7;
+        cfg.sliding_window = Some(4);
+        cfg.max_position_embeddings = 64;
+        let mut tensors = synthetic_tensors(&cfg);
+        let h = cfg.hidden_size;
+        for l in 0..cfg.num_hidden_layers {
+            for (name, n) in [
+                ("pre_feedforward_layernorm", h),
+                ("post_feedforward_layernorm", h),
+                ("self_attn.q_norm", cfg.head_dim()),
+                ("self_attn.k_norm", cfg.head_dim()),
+            ] {
+                let v: Vec<f32> = (0..n).map(|i| 0.1 * ((i + l) as f32).sin()).collect();
+                tensors.insert(format!("model.layers.{l}.{name}.weight"), (v, vec![n]));
+            }
+        }
+        let gen_on = |device| {
+            let mut wm = WeightMap::from_tensors(tensors.clone());
+            GemmaGenerator::from_loader(cfg.clone(), &mut wm, device).unwrap()
+        };
+        let ids: Vec<u32> = (0..30u32).map(|i| (i * 7 + i * i * 3 + 1) % 16).collect();
+        let mut decode = gen_on(device);
+        decode = match path {
+            DecodePath::Bucketed => decode.with_decode_cache(48),
+            DecodePath::Dynamic => decode.with_dynamic_decode_cache(8),
+            DecodePath::Oneshot => decode,
+        };
+        let mut reference = gen_on(Device::Cpu);
+        decode.prefill_get_last_logits(&ids[..5]).unwrap();
+        for past in 5..ids.len() {
+            let (got, k, v) = match path {
+                DecodePath::Bucketed => decode.decode_step_bucketed(past, ids[past]),
+                DecodePath::Dynamic => decode.decode_step_dynamic(past, ids[past]),
+                DecodePath::Oneshot => decode.decode_step_oneshot(past, ids[past]),
+            }
+            .unwrap();
+            let cache = decode.cache.as_mut().unwrap();
+            cache.past_len = past + 1;
+            (cache.layers_k, cache.layers_v) = (k, v);
+            let want = reference.prefill_get_last_logits(&ids[..=past]).unwrap();
+            let scale = want.iter().fold(0f32, |a, v| a.max(v.abs()));
+            let d = max_abs_diff(&got[..want.len()], &want);
+            assert!(
+                d <= 2e-3 * scale,
+                "{arch:?} {device:?} {path:?} after {past}: {d} of {scale}"
+            );
+        }
+    }
+
+    #[test]
+    fn gemma2_and_3_decode_match_prefill_past_the_window() {
+        for arch in [crate::GemmaArch::Gemma2, crate::GemmaArch::Gemma3] {
+            for path in [
+                DecodePath::Bucketed,
+                DecodePath::Dynamic,
+                DecodePath::Oneshot,
+            ] {
+                decode_matches_prefill_past_the_window(arch, Device::Cpu, path);
+                #[cfg(feature = "metal")]
+                if rlx_runtime::is_available(Device::Metal) {
+                    decode_matches_prefill_past_the_window(arch, Device::Metal, path);
+                }
+            }
+        }
     }
 
     #[test]

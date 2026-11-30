@@ -102,6 +102,78 @@ pub fn rope_tables(
     (cos, sin)
 }
 
+/// Denominator of the centred patch coordinates (timm `normalize_coords`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CoordNormalize {
+    /// Each axis by its own patch count (HF and timm's default).
+    Separate,
+    /// Both axes by the shorter side.
+    Min,
+    /// Both axes by the longer side, so a non-square grid keeps its aspect.
+    Max,
+}
+
+/// [`rope_tables`] for a rectangular `grid_h × grid_w` patch grid, computed
+/// the way timm's `RotaryEmbeddingDinoV3` does.
+///
+/// timm builds everything in f32 — `coord = 2·((i + 0.5) / d) − 1`,
+/// `period_k = temperature^(2k / (head_dim/2))`, `angle = 2π · coord / period`
+/// — and this follows that order of operations rather than the f64 path of
+/// [`rope_tables`], so the tables agree with timm's to the last bit or two of
+/// `sin`/`cos`. The layout is the same: `[y-frequencies, x-frequencies]`
+/// per row, identity rows for the first `num_prefix` tokens.
+pub fn rope_tables_timm(
+    grid_h: usize,
+    grid_w: usize,
+    head_dim: usize,
+    temperature: f32,
+    num_prefix: usize,
+    normalize: CoordNormalize,
+) -> (Vec<f32>, Vec<f32>) {
+    assert!(
+        head_dim.is_multiple_of(4),
+        "DINOv3 RoPE requires head_dim ({head_dim}) divisible by 4"
+    );
+    let half = head_dim / 2;
+    let quarter = head_dim / 4;
+    let seq = num_prefix + grid_h * grid_w;
+    let (den_h, den_w) = match normalize {
+        CoordNormalize::Separate => (grid_h as f32, grid_w as f32),
+        CoordNormalize::Min => {
+            let d = grid_h.min(grid_w) as f32;
+            (d, d)
+        }
+        CoordNormalize::Max => {
+            let d = grid_h.max(grid_w) as f32;
+            (d, d)
+        }
+    };
+    let periods: Vec<f32> = (0..quarter)
+        .map(|k| temperature.powf(2.0 * k as f32 / half as f32))
+        .collect();
+    let two_pi = (2.0 * std::f64::consts::PI) as f32;
+    let coord = |i: usize, d: f32| 2.0 * ((i as f32 + 0.5) / d) - 1.0;
+
+    let mut cos = vec![1f32; seq * half];
+    let mut sin = vec![0f32; seq * half];
+    for py in 0..grid_h {
+        let cy = coord(py, den_h);
+        for px in 0..grid_w {
+            let cx = coord(px, den_w);
+            let base = (num_prefix + py * grid_w + px) * half;
+            for (k, &p) in periods.iter().enumerate() {
+                let ay = two_pi * cy / p;
+                let ax = two_pi * cx / p;
+                cos[base + k] = ay.cos();
+                sin[base + k] = ay.sin();
+                cos[base + quarter + k] = ax.cos();
+                sin[base + quarter + k] = ax.sin();
+            }
+        }
+    }
+    (cos, sin)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,6 +191,37 @@ mod tests {
         // A patch row must carry a genuine rotation.
         let patch0 = 5 * half;
         assert!((0..half).any(|c| sin[patch0 + c].abs() > 1e-6));
+    }
+
+    /// On a square grid with separate normalization the timm tables are the
+    /// HF ones, up to f32-vs-f64 rounding of the angles.
+    #[test]
+    fn timm_tables_match_hf_on_a_square_grid() {
+        let (c64, s64) = rope_tables(6, 6, 64, 100.0, 5);
+        let (c32, s32) = rope_tables_timm(6, 6, 64, 100.0, 5, CoordNormalize::Separate);
+        let worst = c64
+            .iter()
+            .zip(&c32)
+            .chain(s64.iter().zip(&s32))
+            .map(|(a, b)| (a - b).abs())
+            .fold(0f32, f32::max);
+        assert!(worst < 2e-6, "worst {worst}");
+    }
+
+    /// `Max` divides both axes by the longer side: on a 2×4 grid the y
+    /// coordinates are `±0.25`, not `±0.5`.
+    #[test]
+    fn max_normalization_keeps_the_aspect() {
+        let (_, sin) = rope_tables_timm(2, 4, 16, 100.0, 0, CoordNormalize::Max);
+        // Row 0 is patch (0, 0); frequency 0 has period 1; d = 4 gives
+        // coord_y = 2·(0.5/4) − 1 = −0.75.
+        let want = (2.0 * std::f32::consts::PI * -0.75f32).sin();
+        assert!((sin[0] - want).abs() < 1e-6, "{} vs {want}", sin[0]);
+        let (_, sep) = rope_tables_timm(2, 4, 16, 100.0, 0, CoordNormalize::Separate);
+        assert!(
+            (sin[0] - sep[0]).abs() > 1e-3,
+            "Max must differ from Separate on 2×4"
+        );
     }
 
     #[test]

@@ -131,7 +131,8 @@ pub fn build_qwen3_block_built(
         seq,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
-        mask: crate::builder::attn_mask_kind(cfg),
+        // Each layer's own below.
+        mask: rlx_ir::op::MaskKind::Causal,
         moe: None,
     };
 
@@ -162,7 +163,9 @@ pub fn build_qwen3_block_built(
 
     // This rank's layers, by their global index.
     for global_idx in spec.layers.clone() {
-        flow = flow.raw_stage(qwen3_prefill_layer_fused(global_idx, decoder_spec.clone()));
+        let mut layer = decoder_spec.clone();
+        layer.mask = crate::builder::attn_mask_kind(cfg, global_idx);
+        flow = flow.raw_stage(qwen3_prefill_layer_fused(global_idx, layer));
     }
 
     let built = if spec.produce_logits {

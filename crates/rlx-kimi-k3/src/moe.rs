@@ -13,6 +13,7 @@
 //! `hidden` space and are added after the up-projection.
 
 use crate::common::{linear, reg, scalar_const, situ, tap};
+use crate::tp::HirTpExt;
 use anyhow::Result;
 use rlx_ir::hir::{HirMut, HirNodeId};
 use rlx_ir::op::{Activation, Op};
@@ -91,6 +92,7 @@ pub fn build_dense_mlp(
 ) -> Result<HirNodeId> {
     let rows = batch * seq;
     let h2d = g.reshape_(h_in, vec![rows as i64, hidden as i64]);
+    let h2d = crate::tp::enter(g, h2d);
     let gate = linear(g, params, prefix, "gate_proj", h2d, &w.gate, hidden, inter);
     let up = linear(g, params, prefix, "up_proj", h2d, &w.up, hidden, inter);
     let gate_up = g.concat_(vec![gate, up], 1);
@@ -122,7 +124,10 @@ pub fn build_latent_moe(
         d.top_k,
     );
     let rows = b * s;
-    let shared_inter = d.num_shared * mi;
+    // Tensor parallelism: `d` is global; this rank holds `1 / world` of every
+    // expert's (and the shared experts') channels.
+    let tp = crate::tp::current();
+    let mi = tp.local(mi)?;
 
     let h2d = g.reshape_(h_in, vec![rows as i64, hidden as i64]);
 
@@ -196,6 +201,9 @@ pub fn build_latent_moe(
         w.experts_down.clone(),
         &[e, mi, l],
     );
+    // every rank runs its slice of each expert on the replicated latent / probs
+    let h_lat_x = crate::tp::enter(g, h_lat);
+    let probs_x = crate::tp::enter(g, top_probs);
 
     let routed = if batched_moe() {
         // BATCHED (default; disable with `RLX_KIMI_BATCHED_MOE=0`): expand
@@ -207,7 +215,7 @@ pub fn build_latent_moe(
         // a different ORDER than the sequential `acc` adds, so results can differ
         // by ~1e-6 → a near-tie token could flip; `=0` restores the exact unroll.
         let rk = rows * k;
-        let h_lat3 = g.reshape_(h_lat, vec![rows as i64, 1, l as i64]);
+        let h_lat3 = g.reshape_(h_lat_x, vec![rows as i64, 1, l as i64]);
         let zeros_k = reg(
             g,
             params,
@@ -229,7 +237,7 @@ pub fn build_latent_moe(
             vec![hx, down_w, eidx],
             Shape::new(&[rk, l], f),
         );
-        let probs = g.reshape_(top_probs, vec![rk as i64, 1]);
+        let probs = g.reshape_(probs_x, vec![rk as i64, 1]);
         let weighted = g.mul(down, probs);
         let weighted3 = g.reshape_(weighted, vec![rows as i64, k as i64, l as i64]);
         g.sum(weighted3, vec![1], false) // Σ over k → [rows, L]
@@ -238,11 +246,11 @@ pub fn build_latent_moe(
         for ki in 0..k {
             let idx_col = g.narrow_(top_idx, 1, ki, 1);
             let eidx = g.reshape_(idx_col, vec![rows as i64]);
-            let prob_col = g.narrow_(top_probs, 1, ki, 1);
+            let prob_col = g.narrow_(probs_x, 1, ki, 1);
             let prob = g.reshape_(prob_col, vec![rows as i64, 1]);
             let gate_up = g.add_node(
                 Op::GroupedMatMul,
-                vec![h_lat, gate_up_w, eidx],
+                vec![h_lat_x, gate_up_w, eidx],
                 Shape::new(&[rows, 2 * mi], f),
             );
             let hx = situ(g, gate_up, rows, mi, d.situ_beta, d.situ_linear_beta);
@@ -261,6 +269,32 @@ pub fn build_latent_moe(
     };
 
     tap(g, format!("{prefix}.h_lat"), h_lat);
+    routed_tail(g, params, prefix, routed, h2d, w, d)
+}
+
+/// The MoE after the routed experts, on this rank of the current group: sum
+/// the routed latent partials (each rank ran its slice of every expert's
+/// channels), RMSNorm, the rank's latent slice of the up-projection
+/// (row-parallel), plus the rank's slice of the shared experts — a partial
+/// the caller's FFN all-reduce completes. `d` is global; `h2d` is the
+/// replicated `[rows, hidden]` input.
+#[allow(clippy::too_many_arguments)]
+fn routed_tail(
+    g: &mut HirMut,
+    params: &mut Params,
+    prefix: &str,
+    routed: HirNodeId,
+    h2d: HirNodeId,
+    w: &MoeWeights,
+    d: MoeDims,
+) -> Result<HirNodeId> {
+    let (b, s, hidden, l) = (d.batch, d.seq, d.hidden, d.latent);
+    let rows = b * s;
+    let tp = crate::tp::current();
+    let shared_inter = d.num_shared * tp.local(d.moe_inter)?;
+    // Tensor parallelism: each rank ran its slice of every expert's channels,
+    // so the latent is a partial sum; the norm below needs the whole of it.
+    let routed = g.tp_all_reduce(routed, &tp);
     tap(g, format!("{prefix}.routed"), routed);
     // ── latent RMSNorm + up-projection: [rows, L] → [rows, hidden] ──
     let norm_w = reg(
@@ -278,6 +312,15 @@ pub fn build_latent_moe(
         &[l],
     );
     let routed = g.rms_norm(routed, norm_w, zero_beta, d.eps);
+    // Row-parallel up-projection: this rank's latent channels only; the
+    // partial joins the shared experts' in the caller's FFN all-reduce.
+    let lat = tp.shard(l)?;
+    let routed = if tp.is_single() {
+        routed
+    } else {
+        let routed = crate::tp::enter(g, routed);
+        g.narrow_(routed, 1, lat.start, lat.len())
+    };
     let routed_h = linear(
         g,
         params,
@@ -285,17 +328,18 @@ pub fn build_latent_moe(
         "routed_expert_up_proj",
         routed,
         &w.up_latent,
-        l,
+        lat.len(),
         hidden,
     );
 
     // ── shared experts (situ SwiGLU in hidden space) ──
+    let h2d_x = crate::tp::enter(g, h2d);
     let sg = linear(
         g,
         params,
         prefix,
         "shared_experts.gate_proj",
-        h2d,
+        h2d_x,
         &w.shared_gate,
         hidden,
         shared_inter,
@@ -305,7 +349,7 @@ pub fn build_latent_moe(
         params,
         prefix,
         "shared_experts.up_proj",
-        h2d,
+        h2d_x,
         &w.shared_up,
         hidden,
         shared_inter,
@@ -382,12 +426,13 @@ pub fn build_moe_tail(
         l,
         hidden,
     );
+    let h2d_x = crate::tp::enter(g, h2d);
     let sg = linear(
         g,
         params,
         prefix,
         "shared_experts.gate_proj",
-        h2d,
+        h2d_x,
         &w.shared_gate,
         hidden,
         shared_inter,
@@ -397,7 +442,7 @@ pub fn build_moe_tail(
         params,
         prefix,
         "shared_experts.up_proj",
-        h2d,
+        h2d_x,
         &w.shared_up,
         hidden,
         shared_inter,
@@ -653,32 +698,27 @@ pub fn build_moe_experts_paged_packed(
     Ok(g.reshape_(out, vec![b as i64, s as i64, hidden as i64]))
 }
 
-/// **Paged MoE — expert half.** Runs the routed FFN over a COMPACT expert set
-/// (`n_uniq` experts the host paged from disk), with host-remapped `remapped_idx`
-/// `[rows,k]` (compact indices) + `top_probs` `[rows,k]` fed as inputs, then the
-/// latent norm/up-proj + the 2 shared experts. Returns `[b,s,hidden]`. Identical
-/// math to [`build_latent_moe`]'s expert half, just over the selected experts.
+/// The routed half of [`build_moe_experts_paged`]: `Σ_k prob · expert_k(h_lat)`
+/// over a compact bank of `n_uniq` paged experts → the **pre-norm** latent
+/// `[rows, L]`. A slot whose prob is 0 contributes nothing, so a caller holding
+/// a subset of the fired experts (expert parallelism) gets its partial, and the
+/// partials of a group sum to the whole; finish with [`build_moe_tail`].
 #[allow(clippy::too_many_arguments)]
-pub fn build_moe_experts_paged(
+pub fn build_paged_routed_latent(
     g: &mut HirMut,
     params: &mut Params,
     prefix: &str,
-    h_in: HirNodeId,
     h_lat: HirNodeId,
     remapped_idx: HirNodeId,
     top_probs: HirNodeId,
     compact_gate_up: &[f32],
     compact_down: &[f32],
     n_uniq: usize,
-    w: &MoeWeights,
     d: MoeDims,
-) -> Result<HirNodeId> {
+) -> HirNodeId {
     let f = DType::F32;
-    let (b, s, hidden, l, mi, k) = (d.batch, d.seq, d.hidden, d.latent, d.moe_inter, d.top_k);
-    let rows = b * s;
-    let shared_inter = d.num_shared * mi;
-    let h2d = g.reshape_(h_in, vec![rows as i64, hidden as i64]);
-
+    let (l, mi, k) = (d.latent, d.moe_inter, d.top_k);
+    let rows = d.batch * d.seq;
     let gate_up_w = reg(
         g,
         params,
@@ -693,7 +733,7 @@ pub fn build_moe_experts_paged(
         compact_down.to_vec(),
         &[n_uniq, mi, l],
     );
-    let routed = if batched_moe() {
+    if batched_moe() {
         // BATCHED (default; disable with `RLX_KIMI_BATCHED_MOE=0`): expand
         // rows → rows*k and run ONE grouped matmul each for gate_up / down instead
         // of k, then weighted-sum over the k axis — collapses the per-k unroll
@@ -752,7 +792,46 @@ pub fn build_moe_experts_paged(
             });
         }
         acc.expect("top_k >= 1")
-    };
+    }
+}
+
+/// **Paged MoE — expert half.** Runs the routed FFN over a COMPACT expert set
+/// (`n_uniq` experts the host paged from disk), with host-remapped `remapped_idx`
+/// `[rows,k]` (compact indices) + `top_probs` `[rows,k]` fed as inputs, then the
+/// latent norm/up-proj + the 2 shared experts. Returns `[b,s,hidden]`. Identical
+/// math to [`build_latent_moe`]'s expert half, just over the selected experts.
+#[allow(clippy::too_many_arguments)]
+pub fn build_moe_experts_paged(
+    g: &mut HirMut,
+    params: &mut Params,
+    prefix: &str,
+    h_in: HirNodeId,
+    h_lat: HirNodeId,
+    remapped_idx: HirNodeId,
+    top_probs: HirNodeId,
+    compact_gate_up: &[f32],
+    compact_down: &[f32],
+    n_uniq: usize,
+    w: &MoeWeights,
+    d: MoeDims,
+) -> Result<HirNodeId> {
+    let (b, s, hidden, l, mi) = (d.batch, d.seq, d.hidden, d.latent, d.moe_inter);
+    let rows = b * s;
+    let shared_inter = d.num_shared * mi;
+    let h2d = g.reshape_(h_in, vec![rows as i64, hidden as i64]);
+
+    let routed = build_paged_routed_latent(
+        g,
+        params,
+        prefix,
+        h_lat,
+        remapped_idx,
+        top_probs,
+        compact_gate_up,
+        compact_down,
+        n_uniq,
+        d,
+    );
     tap(g, format!("{prefix}.routed"), routed);
     let norm_w = reg(
         g,
@@ -921,18 +1000,28 @@ pub fn build_latent_moe_fixed(
         l,
     );
     tap(g, format!("{prefix}.h_lat"), h_lat);
-    build_moe_experts_paged(
+    // Tensor parallelism: the compact bank holds this rank's slice of each
+    // expert's channels ([`crate::tp::TpSource::experts`]), run on the
+    // replicated latent / probs like [`build_latent_moe`].
+    let mi = crate::tp::current().local(d.moe_inter)?;
+    anyhow::ensure!(
+        routing.gate_up.len() == routing.n * l * 2 * mi && routing.down.len() == routing.n * mi * l,
+        "{prefix}: compact bank does not hold {} experts of width {mi}",
+        routing.n
+    );
+    let h_lat_x = crate::tp::enter(g, h_lat);
+    let probs_x = crate::tp::enter(g, probs);
+    let routed = build_paged_routed_latent(
         g,
         params,
         prefix,
-        h_in,
-        h_lat,
+        h_lat_x,
         routing.compact_idx,
-        probs,
+        probs_x,
         &routing.gate_up,
         &routing.down,
         routing.n,
-        w,
-        d,
-    )
+        MoeDims { moe_inter: mi, ..d },
+    );
+    routed_tail(g, params, prefix, routed, h2d, w, d)
 }

@@ -2,11 +2,14 @@
 resolver = "2"
 members = [
     "crates/rlx-yunet",
+    "crates/rlx-nmfp",
     "crates/rlx-models",
     "crates/rlx-models-plugin",
     "crates/rlx-dsv41",
     "crates/rlx-jina-ocr",
     "crates/rlx-denoise",
+    "crates/rlx-deepdream",
+    "crates/rlx-deepdream-web",
     "crates/rlx-cli",
     "crates/rlx-models-core",
     "crates/rlx-assets",
@@ -24,6 +27,7 @@ members = [
     "crates/rlx-mt-eval",
     "crates/rlx-tune",
     "crates/rlx-quant-calib",
+    "crates/rlx-quantc-lm",
     "crates/rlx-snac",
     "crates/rlx-encodec",
     "crates/rlx-speechtokenizer",
@@ -38,10 +42,13 @@ members = [
     "crates/rlx-clinicalbert",
     "crates/rlx-nomic",
     "crates/rlx-narma10",
+    "crates/rlx-autohebb",
     "crates/rlx-fgd",
+    "crates/rlx-svreg",
     "crates/rlx-vision",
     "crates/rlx-dinov2",
     "crates/rlx-dinov3",
+    "crates/rlx-depth-pro2",
     "crates/rlx-uni2",
     "crates/rlx-vit-elastic",
     "crates/rlx-hoct",
@@ -76,6 +83,7 @@ members = [
     "crates/rlx-gemma",
     "crates/rlx-embeddinggemma",
     "crates/rlx-jina-v5",
+    "crates/rlx-deberta",
     "crates/rlx-moonshine-streaming",
     "crates/rlx-models-web",
     "crates/rlx-gemma-inflect-nano",
@@ -315,6 +323,7 @@ rlx-onnx-proto = { version = "^0.2.20" }
 # Published, so it follows the same `^0.2.20` registry pin as every other rlx
 # crate; `.cargo/config.toml` redirects it to the sibling checkout for local dev.
 rlx-tensor = { version = "^0.2.20", default-features = false }
+rlx-macros = { version = "^0.2.20" }
 # Multi-GPU collectives (`rlx-vision-bench`). Published; same registry pin.
 rlx-collectives = { version = "^0.2.20" }
 # Per-op FLOPs/bytes/roofline cost model, used by seven crates' benches and
@@ -355,6 +364,7 @@ ocrs = { version = "0.12.2", default-features = false }
 flate2 = "1"
 
 rlx-cli = { path = "crates/rlx-cli", version = "0.2.20" }
+rlx-deepdream = { path = "crates/rlx-deepdream", version = "0.2.20", default-features = false }
 rlx-upscale = { path = "crates/rlx-upscale", version = "0.2.20" }
 rlx-core = { path = "crates/rlx-models-core", package = "rlx-models-core", version = "0.2.20" }
 rlx-dsv41 = { path = "crates/rlx-dsv41", version = "0.2.20" }
@@ -368,6 +378,9 @@ rlx-model-hub = { path = "crates/rlx-model-hub", version = "0.2.20" }
 rlx-protocol = { path = "crates/rlx-protocol", version = "0.2.20" }
 rlx-guardrails = { path = "crates/rlx-guardrails", version = "0.2.20" }
 rlx-quant-calib = { path = "crates/rlx-quant-calib", version = "0.2.20" }
+# Quantization compiler (../rlx crates/tooling/rlx-quantc); redirected to the
+# local checkout by the `[patch]` in .cargo/config.toml.
+rlx-quantc = { version = "^0.2.20" }
 kitten_tts_mini_rlx = { path = "crates/kitten_tts_mini_rlx", version = "0.2.20" }
 rlx-sam-ir = { path = "crates/rlx-sam-ir", version = "0.2.20" }
 rlx-bert = { path = "crates/rlx-bert", version = "0.2.20" }
@@ -377,6 +390,7 @@ rlx-termclean = { path = "crates/rlx-termclean", version = "0.2.20" }
 rlx-vision = { path = "crates/rlx-vision", version = "0.2.20" }
 rlx-dinov2 = { path = "crates/rlx-dinov2", version = "0.2.20" }
 rlx-dinov3 = { path = "crates/rlx-dinov3", version = "0.2.20" }
+rlx-depth-pro2 = { path = "crates/rlx-depth-pro2", version = "0.2.20" }
 rlx-uni2 = { path = "crates/rlx-uni2", version = "0.2.20" }
 rlx-hoct = { path = "crates/rlx-hoct", version = "0.2.20" }
 rlx-grounding-dino = { path = "crates/rlx-grounding-dino", version = "0.2.20" }
@@ -400,6 +414,7 @@ rlx-llama32 = { path = "crates/rlx-llama32", version = "0.2.20" }
 rlx-gemma = { path = "crates/rlx-gemma", version = "0.2.20" }
 rlx-embeddinggemma = { path = "crates/rlx-embeddinggemma", version = "0.2.20" }
 rlx-jina-v5 = { path = "crates/rlx-jina-v5", version = "0.2.20" }
+rlx-deberta = { path = "crates/rlx-deberta", version = "0.2.20" }
 rlx-moonshine-streaming = { path = "crates/rlx-moonshine-streaming", version = "0.2.20" }
 rlx-siglip2 = { path = "crates/rlx-siglip2", version = "0.2.20" }
 rlx-neuralhash = { path = "crates/rlx-neuralhash", version = "0.2.20" }
@@ -508,6 +523,7 @@ rlx-voice-link = { path = "crates/rlx-voice-link", version = "0.2.20" }
 rlx-wake = { path = "crates/rlx-wake", version = "0.2.20" }
 rlx-wakeword-core = { path = "crates/rlx-wakeword-core", version = "0.2.20" }
 rlx-yunet = { path = "crates/rlx-yunet", version = "0.2.20" }
+rlx-nmfp = { path = "crates/rlx-nmfp", version = "0.2.20" }
 rlx-wakeword = { path = "crates/rlx-wakeword", version = "0.2.20" }
 rlx-wakeword-wasm = { path = "crates/rlx-wakeword-wasm", version = "0.2.20" }
 rlx-openwakeword = { path = "crates/rlx-openwakeword", version = "0.2.20" }

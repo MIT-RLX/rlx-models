@@ -219,6 +219,7 @@ pub fn build_gemma_decode_graph_sized_ext(
         past_seq,
         dynamic_past: false,
         use_custom_mask,
+        windowed_mask: use_custom_mask,
         profile: None,
         aux_hidden_layer_ids: Vec::new(),
     };
@@ -247,6 +248,7 @@ pub fn build_gemma_decode_hir_sized_ext(
         past_seq,
         dynamic_past: false,
         use_custom_mask,
+        windowed_mask: use_custom_mask,
         profile: None,
         aux_hidden_layer_ids: Vec::new(),
     };
@@ -265,6 +267,7 @@ pub fn build_gemma_decode_hir_dynamic_ext(
         past_seq: max_past_seq,
         dynamic_past: true,
         use_custom_mask: false,
+        windowed_mask: false,
         profile: None,
         aux_hidden_layer_ids: Vec::new(),
     };
@@ -2052,6 +2055,11 @@ pub fn build_gemma_decode_graph_sized_packed_ext(
         None
     };
 
+    // Every layer keeps every row; past the window, a sliding layer masks its
+    // old ones off instead of dropping them (rows stay where the mask says).
+    let sliding_mask_id = (mask_id.is_some() && cfg.decode_sliding_window(past_seq).is_some())
+        .then(|| g.input("mask_sliding", Shape::new(&[batch, past_seq + seq], f)));
+
     let vocab = cfg.vocab_size;
     // Task #37: lazy-embed path — runtime host-gathers the single decode
     // token's row from packed Q4K bytes and feeds it as `input_embeddings`.
@@ -2374,7 +2382,11 @@ pub fn build_gemma_decode_graph_sized_packed_ext(
                 (q_rope, attn_score_scale)
             };
 
-        let attn = if let Some(mask) = mask_id {
+        let layer_mask = match sliding_mask_id {
+            Some(sliding) if cfg.layer_mask_window(layer).is_some() => Some(sliding),
+            _ => mask_id,
+        };
+        let attn = if let Some(mask) = layer_mask {
             let attn_shape = rlx_ir::shape::attention_shape(g.shape(q_attn));
             g.attention_opts(
                 q_attn,
@@ -3159,7 +3171,8 @@ fn build_gemma3n_prefill_graph(
         let mask_kind = if is_full {
             MaskKind::Causal
         } else {
-            MaskKind::SlidingWindow(window)
+            // `window` tokens, its own included.
+            MaskKind::SlidingWindow(window.saturating_sub(1))
         };
         let attn_shape = rlx_ir::shape::attention_shape(g.shape(q));
         let attn = g.attention_kind_opts(

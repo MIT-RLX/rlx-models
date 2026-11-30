@@ -1,0 +1,45 @@
+{
+  "about": "Shared by examples/edgecoder.rs and the browser page (rlx-models-web/web/edgecoder.html). Topics: a few labelled sentences per topic; queries are classified by the nearest topic centroid of mean-pooled EdgeCoder features, each dimension standardized with the examples' mean and spread. Replaced: sentences with one word swapped for a wrong one; the RTD head should score it highest (EdgeCoder-Multilingual-61M only).",
+  "topics": {
+    "sport": [
+      "The striker scored twice in the second half.",
+      "She won the marathon in under three hours.",
+      "The team lost the final on penalties.",
+      "He trains at the gym every morning before the match."
+    ],
+    "cooking": [
+      "Simmer the onions in butter until they turn soft and brown.",
+      "Add a pinch of salt and bake the bread for forty minutes.",
+      "The soup needs more garlic and fresh basil.",
+      "Whisk the eggs with sugar, then fold in the flour."
+    ],
+    "computing": [
+      "The program crashed because of a null pointer.",
+      "Install the update and restart the server.",
+      "This function sorts the list in linear time.",
+      "The laptop's battery drains when the GPU is busy."
+    ],
+    "weather": [
+      "Heavy rain is expected across the north tomorrow.",
+      "It was sunny and warm all weekend.",
+      "A cold wind is blowing from the east.",
+      "Snow closed the mountain roads overnight."
+    ]
+  },
+  "queries": [
+    { "text": "The goalkeeper saved a penalty in extra time.", "topic": "sport" },
+    { "text": "Chop the carrots and fry them in olive oil.", "topic": "cooking" },
+    { "text": "The compiler reports an error on line twelve.", "topic": "computing" },
+    { "text": "Thunderstorms will move in by the evening.", "topic": "weather" },
+    { "text": "Der Torwart hielt den Elfmeter in der Verlängerung.", "topic": "sport", "multilingual": true },
+    { "text": "Faites revenir les oignons dans le beurre.", "topic": "cooking", "multilingual": true },
+    { "text": "El programa se bloquea al abrir el archivo.", "topic": "computing", "multilingual": true },
+    { "text": "Завтра ожидается сильный дождь и ветер.", "topic": "weather", "multilingual": true }
+  ],
+  "replaced": [
+    "The cat sat on the banana mat.",
+    "She poured hot coffee into her shoe and drank it.",
+    "Paris is the capital of Germany.",
+    "Berlin ist die Hauptstadt von Spanien."
+  ]
+}

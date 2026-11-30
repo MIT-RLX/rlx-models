@@ -133,7 +133,8 @@ fn build_block_seed(
         seq,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
-        mask: crate::builder::attn_mask_kind(cfg),
+        // Each layer's own below.
+        mask: rlx_ir::op::MaskKind::Causal,
         moe: None,
     };
     let sink = SideOutputs::new();
@@ -159,7 +160,14 @@ fn build_block_seed(
     flow = flow.repeat_layers(block_len, {
         let spec = spec.clone();
         let sink = sink.clone();
-        move |i| seed_layer(i, weight_base, spec.clone(), &sink)
+        let masks: Vec<_> = (0..block_len)
+            .map(|i| crate::builder::attn_mask_kind(cfg, weight_base + i))
+            .collect();
+        move |i| {
+            let mut spec = spec.clone();
+            spec.mask = masks[i];
+            seed_layer(i, weight_base, spec, &sink)
+        }
     });
 
     let built = if produce_logits {
@@ -208,6 +216,8 @@ fn build_block_decode(
         batch,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
+        // Each layer's own below.
+        window: None,
         moe: None,
     };
     let kv_out = SideOutputs::new();
@@ -240,7 +250,14 @@ fn build_block_decode(
     flow = flow.repeat_layers(block_len, {
         let spec = dspec.clone();
         let sink = kv_out.clone();
-        move |i| decode_layer(i, weight_base, spec.clone(), &sink)
+        let windows: Vec<_> = (0..block_len)
+            .map(|i| cfg.layer_window(weight_base + i))
+            .collect();
+        move |i| {
+            let mut spec = spec.clone();
+            spec.window = windows[i];
+            decode_layer(i, weight_base, spec, &sink)
+        }
     });
 
     let built = if produce_logits {
@@ -338,7 +355,7 @@ impl PipelineFamily for Qwen3Family {
 
     /// Qwen3 is told its position as rope tables sliced on the host — unlike
     /// llama, which takes the position itself and derives them in the graph.
-    fn decode_inputs(&self, past: usize) -> Vec<(&'static str, Vec<f32>)> {
+    fn decode_inputs(&self, past: usize, _custom_mask: bool) -> Vec<(&'static str, Vec<f32>)> {
         let (cos, sin) = rope_slice(&self.cfg, past);
         vec![("rope_cos", cos), ("rope_sin", sin)]
     }

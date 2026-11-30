@@ -1,6 +1,6 @@
 # rlx-inkling
 
-[Inkling](https://huggingface.co/thinkingmachines/Inkling) ([thinkingmachines/Inkling](https://huggingface.co/thinkingmachines/Inkling)) — natively multimodal decoder-only MoE (text / image / audio → text).
+[Inkling](https://huggingface.co/thinkingmachines/Inkling) ([thinkingmachines/Inkling](https://huggingface.co/thinkingmachines/Inkling)) — natively multimodal decoder-only MoE (text / image / audio → text) — and **Inkling 2 Mini** (below).
 
 | Property | Value |
 |----------|--------|
@@ -11,7 +11,148 @@
 | Attention | hybrid sliding-window + global; **relative** logits (not RoPE); short causal convs |
 | MoE | sigmoid router, shared-expert sink (joint normalize with selected experts) |
 
-## Status
+## Inkling 2 (Mini) — `rlx_inkling::inkling2`
+
+[thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
+(26.4B total / 3.4B active; text and images) — a different network from Inkling 1:
+24 layers whose middle 12 run three times (48 applications), attention
+residuals over 6-layer blocks instead of a plain residual stream, clipped
+value-normalized attention with per-query sinks and an output gate, relative
+position bias (no RoPE), input-dependent K/V convolution taps on the 4 full
+layers, and a 128-expert top-8 sigmoid MoE with softcapped SwiGLU. Images go
+through a 23-layer ViT ([`vision`](src/inkling2/vision.rs)) that gives one
+language-model embedding per 40 × 40 pixel tile.
+
+```bash
+just fetch-inkling2-mini UD-Q4_K_M          # 16.6 GB GGUF + tokenizer.json
+just features=metal inkling2 --weights weights/lm/inkling-2-mini-gguf --prompt "…" --device metal [--effort low] [--timing]
+just fetch-inkling2-mini UD-Q4_K_M F32      # + mmproj-F32.gguf (1.3 GB; BF16 / F16: 0.64 GB)
+just features=metal inkling2 --weights weights/lm/inkling-2-mini-gguf --image photo.png --prompt "What is in this picture?" --device metal
+just test-inkling2                          # RLX_TEST_DEVICE=metal|mlx|ane with features=metal|mlx|coreml
+```
+
+Images: `--image` (repeatable) puts each image ahead of the text in the user
+turn as the chat template does (`<|content_image|>` + one `<|unused_200054|>`
+per tile). The tower is read from `--mmproj`, else an `mmproj-*.gguf` beside the
+weights, else the HF checkpoint directory (`model.visual.*`). Preprocessing is
+the released processor's: pad to whole tiles with −1 on the 0–255 scale,
+scale to [−1, 1], alpha composited onto the 8-px 204 / 153 checkerboard.
+Library: `VisionTower::open(path, device)?.encode(&Image::open(png)?)`, then
+`expand_image_tokens` on the prompt ids and `Inkling2Model::feed_with_images`.
+Image rows enter the trunk as they are; only token rows get the embedding norm.
+
+| Reads | Notes |
+|---|---|
+| `unsloth/Inkling-2-Mini-GGUF` top-level files | `general.architecture = inkling2` from llama.cpp PR #32695: `block_count` counts applications, global `loop_res_query` / `loop_kv_res_query`, `loop_{attn,k,v,mlp}_*` controllers |
+| `Mainline_Support/` copies (were `Shard_Rewrite/`), `ggml-org/Inkling-2-Mini-GGUF` | `inkling2_loop` (llama.cpp master): per-layer `loop_msg_query`, `loop_{q,k,v,ffn}_ctrl_*`. Those files end in `.gguf_file`; pass the file itself or rename it |
+| The released safetensors | raw `model.llm.*` names; ModelOpt NVFP4 experts (layers 0–19) and MXFP8 experts (20–23) both kept packed and exact (`Mxfp8Banks::Dense` widens the MXFP8 ones to f32) |
+
+Quants: all ten Unsloth files (IQ1_S … Q8_K_XL). The low-bit ones carry ggml's
+`Q2_0` (type 42, 64-value blocks, `GgufQ2_0G64`) and one MXFP4 tensor; rlx reads
+both since the layout fixes listed below.
+
+How it runs: one graph per chunk size, written with the `rlx!` expression DSL
+([`flow`](src/inkling2/flow.rs)); `t` new tokens on top of the cached state,
+so prefill (chunks of 32, padded) and decode (`t = 1`) are the same code. Each
+of the 48 applications owns a cache slot (K/V rows + four 3-row convolution
+tails, [`session`](src/inkling2/session.rs)); sliding-window slots are
+1024-row rings. All slots' K rows form one tensor and the V rows another;
+where rlx keeps persistent handles (`device_supports_resident_kv_row_feed`:
+CPU, Metal, MLX, CUDA, ROCm, wgpu, Vulkan — run here on the first three) they
+stay in the executable
+(`bind_gpu_handle`) and a run copies only its new rows into them
+(`feed_kv_row`, one per slot and token), so nothing cache-sized crosses to the
+host per step. CoreML, and `resident_kv: false` / `RLX_DISABLE_GPU_KV=1`, keep
+them on the host. Attention groups the query heads by KV head and scores the
+cache and the new rows apart, so the cache is never concatenated or repeated
+per head. GGUF NVFP4 banks pass through as
+stored (rlx's `GgufNVFP4` is ggml's `block_nvfp4`); ModelOpt's NVFP4 is
+rewritten losslessly into those blocks, and its MXFP8 banks run as
+`MlxMxfp8` codes with decoded group scales. Per-expert factors (`.scale`, or
+ModelOpt's `amax / outer_scale_denominator`) are applied after each expert
+matmul.
+`auto_runner` builds it as runner `inkling2` (facade feature `inkling`).
+
+Verified (tiny random checkpoints in the raw HF layout, 8 layers, core [2, 6)
+× 3, 14 tokens past the 5-token window and 6-token relative extent, log
+scaling and clips active):
+
+| Test | Result |
+|---|---|
+| vs `scripts/inkling2_reference.py` (plain torch, f64: transformers' `modular_inkling2.py` layers + llama.cpp's loop) — float, NVFP4 + MXFP8 experts | ≤ 2e-5 relative on CPU, Metal, MLX, CoreML (tolerance 1e-4; f32 reduction order alone ≈ 2e-5) |
+| Both GGUF layouts written from the HF fixture vs the HF run | same tolerance; NVFP4 written in ggml's layout with `.scale = amax/den` |
+| One **real** NVFP4 expert (`blk.0.ffn_down_exps`, expert 0) range-fetched from Unsloth's `UD-Q4_K_M` (both layouts) and the released safetensors (`scripts/inkling2_fetch_expert.py`, 4.4 MB; `RLX_INKLING2_PROBE_DIR=… cargo test -p rlx-inkling --release --test inkling2_real_expert`) | bit-identical (max \|Δ\| = 0): `.scale` equals `amax / den` |
+| Prefill in padded chunks, then one token at a time, through ring wrap-around | == one-shot run |
+| Sabotage: τ dropped from the relative states / forget gate dropped / K,V message queries swapped / ring slot or conv tail off by one | 0.55 / 1.13 / 1.42 / 1.55 / 1.22 relative — all caught |
+| Variable-pass loop (`is_varloop` / `loop.varying`): the float fixture is one; run at 1 and 2 passes (`Inkling2Options::passes`, `--passes`) vs the reference (`run … --passes N`), and through an `inkling2_loop` GGUF | ≤ 4e-6 relative; a fixed loop (the quantized fixture, like the released Mini) refuses another count |
+| Resident K/V vs host K/V over a conversation switching prefill ↔ decode executables four times through the ring wrap | identical (0) on CPU, Metal, MLX (CoreML stays on the host); a resident row written one off is 1.03 relative. Query heads put in the wrong KV group: 1.24 |
+| **Real weights**, first 6 layers of the released safetensors (one attention-residual block incl. full-attention layer 5, real NVFP4 experts, 201k embedding + LM head; `just fetch-inkling2-prefix`, 5.6 GB range-fetched), 36-token chat prompt, `just test-inkling2-real` | ≤ 1.8e-6 relative over all 36 × 200058 logits on CPU, Metal, MLX, top-1 equal on every row; chunked + stepped ≤ 1.5e-6 |
+| **Real vision**: the released 23-layer ViT + projector (`fetch … --vision`, 0.64 GB) on a 320 × 240 photo (48 tiles), spliced into that prefix in the chat template with a question (74 tokens; `run … --image-file`) | features ≤ 1.8e-6, logits ≤ 5.3e-6 relative on CPU, Metal, MLX, top-1 equal on all 74 rows; chunked (image across a chunk boundary) ≤ 1.8e-6 |
+| Contract: published `config.json`, the 1244-tensor safetensors manifest and both Q4_K_M headers (range-fetched) | every tensor read, every read tensor present with its shape, both ways |
+| Vision (`tests/inkling2_vision.rs`): a 20 × 21 image padded to 3 × 3 tiles, 2 ViT layers, the 3 × 3 position table resampled to 6 × 6, through the projector and spliced into the trunk, vs the reference (`run … --image`) | features ≤ 4e-7, logits ≤ 6e-5 relative on CPU, Metal, MLX, CoreML; chunked prefill splitting the image == one run. Sabotage: RoPE axes swapped 0.15 relative |
+| Vision on the **real** files: every non-layer tensor and all of layer 0 of `mmproj-BF16.gguf` vs the released safetensors (range-fetched, ~70 MB), patch embedding read in rlx's (row, col, channel) order | bit-identical (the square position table included) |
+| Image prompt vs the released `tokenizer.json` (`RLX_INKLING2_TOKENIZER=…`) | same ids as HF `tokenizers`; placeholder = 200054 |
+
+Decode cost of the cache, Mini geometry (48 slots of 8 × 128, ctx 4096) on a
+tiny trunk — `make-tiny DIR --bench-cache`, then `--example
+inkling2_kv_bench -- DIR --device D`, on a loaded M-series Mac (numbers move
+±20% run to run): Metal 147–159 ms/token with host K/V and the old
+per-head-repeated attention → 100–122 resident with grouped attention; CPU
+156–198 → 144–151. What is left on Metal is per-step graph dispatch, about the
+same at ctx 256. On the CPU the 4096-row slots still cost ~100 ms more than
+1024-row ones (the cache transposes inside attention).
+
+**Full model, Metal** (`UD-Q4_K_M` + `mmproj-F32`, loaded M-series Mac):
+coherent chat ("The capital of France is Paris.") and image answers ("Two
+cats."), **~8–9 tokens/s decode** (0.11 s/token; it started at ~3 s), 26-token
+prefill ~4 s warm. What got it there:
+- packed weights read straight from the GGUF mmap at upload, once
+  (`PackedBytes`), and shared by the prefill and decode executables in
+  rlx-metal's weight buffer (Q8_0 / NVFP4 / MXFP4 / Q5_K): footprint 45 → 26 GB;
+- expert matmuls routed on the GPU (`*_mv_routed_f32`: the expert of each row
+  is read in the kernel) — no host sync per call, zero syncs per decode step;
+  NVFP4 / Q5_K experts never dequantized to f32;
+- one gate/up and one down expert matmul per layer over all 8 routed slots
+  (was 8 of each);
+- K/V cache stored head-major (`[kv, cap, hd]` per slot), so attention reads
+  it without a transpose;
+- the LM head's decode GEMV no longer reserves the 1.85 GB f32 dequant
+  scratch it never uses, in each executable (Q4_K_M 27.0 → 23.3 GB peak,
+  IQ1_M 15.4 GB), and `Q8_K_XL`'s BF16 projections and LM head stay packed
+  on Metal (`Inkling2Source::with_bf16_linears`): 37.6 → 29.0 GB.
+A cold first prefill is bound by reading 16.6 GB off the disk (~1 GB/s on a
+USB SSD).
+
+Decode on the real 6-layer prefix (warm, ctx 4096, `inkling2_kv_bench` on that
+directory; a loaded M-series Mac): Metal 60 ms/token, MLX ~240 (its GGUF
+grouped matmul is a host kernel; it used to copy every expert bank off the
+device per call, 2.35 s/token), CPU ~170 with the dequant cache off. The full
+model runs 8× the layer applications through the same LM head.
+
+Memory on the CPU (that 6-layer prefix): every weight lives once in the
+scope's shared pages (5.95 GB, all 43 large params; projections reading one
+input are concatenated by the builder, `lin_many`, because the compiler's own
+sibling-matmul concat made a private copy per executable). macOS `footprint`
+still charges a shared page once per mapping, so it shows 5.7 GB for the first
+executable and ~3.7 GB more per further one (prefill / decode / all-logits
+shapes) that is not physically there. `ps` adds ~8 GB more: macOS malloc's
+large-allocation cache holding the freed build-time weight copies
+(`MallocLargeCache=0` shows the real figure; the cache empties under memory
+pressure). The CPU dequant cache adds f32 copies of the experts it has used,
+up to its budget (`RLX_DEQUANT_CACHE_MAX_BYTES`).
+
+**Not yet:** the whole real model end to end — the 6-layer prefix and the
+real vision tower above are the real-weight checks; nothing has been compared
+with llama.cpp or generated from the full released checkpoint. The MTP draft heads
+(`mtp.safetensors`: a 3-layer block drafter fed by target layers 5 / 23 / 41 /
+48, `mask_embed`, block 8, a "Markov" RNN head) have no public implementation
+— transformers drops them and llama.cpp's converter skips their tensors — so
+there is nothing to port against. The ViT attends over every
+patch at once, so a 1920 × 1080 photo (1296 tiles, 5185 patches) needs
+≈ 1.7 GB of attention scores; llama.cpp caps an image at 4096 tiles. K/V state lives on the host and is copied into every run, which is
+simple but costs bandwidth at long contexts.
+
+## Inkling 1 status
 
 Scaffold + synthetic text forward + **header-only** shape probes. Inkling-Small's
 published `config.json` and full 1048-tensor manifest (names, dtypes, shapes,

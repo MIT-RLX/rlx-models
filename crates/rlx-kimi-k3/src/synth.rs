@@ -21,7 +21,11 @@ use std::path::Path;
 /// Shape of a synthetic checkpoint. [`Default`] is the smallest model that still
 /// has every feature: KDA and MLA layers, a dense first layer then LatentMoE,
 /// shared experts, and an Attention-Residual block boundary mid-stack.
-#[derive(Debug, Clone)]
+///
+/// Serializable, and written next to the checkpoint as `synth_spec.json`, so a
+/// reference fixture can record exactly which checkpoint it was made from.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct SynthSpec {
     pub layers: usize,
     pub hidden: usize,
@@ -51,6 +55,11 @@ pub struct SynthSpec {
     /// Tensors per shard file (several shards exercise the index lookup).
     pub layers_per_shard: usize,
     pub seed: u64,
+    /// Kimi-K3.1: give every MLA layer a DSA lightning indexer keeping this
+    /// many keys per query (`None` = Kimi-K3).
+    pub dsa_topk: Option<usize>,
+    pub dsa_heads: usize,
+    pub dsa_head_dim: usize,
 }
 
 impl Default for SynthSpec {
@@ -80,6 +89,9 @@ impl Default for SynthSpec {
             routed_scaling: 2.5,
             layers_per_shard: 2,
             seed: 7,
+            dsa_topk: None,
+            dsa_heads: 2,
+            dsa_head_dim: 8,
         }
     }
 }
@@ -174,7 +186,7 @@ pub fn synth_config_json(s: &SynthSpec) -> serde_json::Value {
     let full: Vec<usize> = (1..=s.layers)
         .filter(|l| !s.kda_layers.contains(l))
         .collect();
-    serde_json::json!({
+    let mut v = serde_json::json!({
         "model_type": "kimi_k3",
         "media_placeholder_token_id": 163605,
         "bos_token_id": 1,
@@ -215,7 +227,24 @@ pub fn synth_config_json(s: &SynthSpec) -> serde_json::Value {
                 "use_full_rank_gate": true
             }
         }
-    })
+    });
+    // Keys the real config.json carries that the graph does not read (llama.cpp's
+    // converter and loader need them).
+    v["architectures"] = serde_json::json!(["KimiK3ForConditionalGeneration"]);
+    if let Some(topk) = s.dsa_topk {
+        v["architectures"] = serde_json::json!(["KimiK31ForConditionalGeneration"]);
+        v["text_config"]["dsa_config"] = serde_json::json!({
+            "dsa_layers": full,
+            "index_num_heads": s.dsa_heads,
+            "index_head_dim": s.dsa_head_dim,
+            "index_topk": topk,
+        });
+    }
+    let t = &mut v["text_config"];
+    t["max_position_embeddings"] = 4096.into();
+    t["moe_renormalize"] = true.into();
+    t["moe_router_activation_func"] = "sigmoid".into();
+    v
 }
 
 /// Write a synthetic checkpoint described by `spec` into `dir` (created if
@@ -227,6 +256,10 @@ pub fn write_synthetic_checkpoint(dir: impl AsRef<Path>, spec: &SynthSpec) -> Re
         "MXFP4 experts need latent and moe_inter to be multiples of 32"
     );
     std::fs::create_dir_all(dir).with_context(|| format!("creating {dir:?}"))?;
+    std::fs::write(
+        dir.join("synth_spec.json"),
+        serde_json::to_string_pretty(spec)?,
+    )?;
     let s = spec;
     let h = s.hidden;
     let proj = s.kda_heads * s.kda_head_dim;
@@ -360,6 +393,15 @@ pub fn write_synthetic_checkpoint(dir: impl AsRef<Path>, spec: &SynthSpec) -> Re
                 s.mla_heads * s.v_head_dim,
                 0.5,
             );
+            if s.dsa_topk.is_some() {
+                let (nh, hd) = (s.dsa_heads, s.dsa_head_dim);
+                let x = format!("{a}.indexer");
+                w.linear(sh, format!("{x}.wq_b.weight"), nh * hd, s.q_lora_rank, 1.0);
+                w.linear(sh, format!("{x}.wk.weight"), hd, h, 1.0);
+                w.vec_bf16(sh, format!("{x}.k_norm.weight"), &[hd], 1.0, 0.1);
+                w.vec_bf16(sh, format!("{x}.k_norm.bias"), &[hd], 0.0, 0.1);
+                w.linear(sh, format!("{x}.weights_proj.weight"), nh, h, 1.0);
+            }
         }
         if i < s.first_k_dense || s.num_experts == 0 {
             let m = format!("{lp}.mlp");

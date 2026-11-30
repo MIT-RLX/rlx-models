@@ -57,8 +57,14 @@ fn conv_i8(xq: &[i8], sx: f32, wq: &[i8], sw: &[f32], b: &[f32], d: usize, out: 
                     acc_hi = vaddw_s16(acc_hi, vget_high_s16(prod));
                 }
                 let o0 = out.as_mut_ptr().add(o * T + p);
-                vst1q_f32(o0, vmlaq_n_f32(vdupq_n_f32(b[o]), vcvtq_f32_s32(acc_lo), scale));
-                vst1q_f32(o0.add(4), vmlaq_n_f32(vdupq_n_f32(b[o]), vcvtq_f32_s32(acc_hi), scale));
+                vst1q_f32(
+                    o0,
+                    vmlaq_n_f32(vdupq_n_f32(b[o]), vcvtq_f32_s32(acc_lo), scale),
+                );
+                vst1q_f32(
+                    o0.add(4),
+                    vmlaq_n_f32(vdupq_n_f32(b[o]), vcvtq_f32_s32(acc_hi), scale),
+                );
                 p += 8;
             }
         }
@@ -98,11 +104,18 @@ fn main() {
         let t = Instant::now();
         for _ in 0..iters {
             let sx = x.iter().fold(0.0f32, |m, v| m.max(v.abs())) / 127.0;
-            let xq: Vec<i8> = x.iter().map(|v| (v / sx).round().clamp(-127.0, 127.0) as i8).collect();
+            let xq: Vec<i8> = x
+                .iter()
+                .map(|v| (v / sx).round().clamp(-127.0, 127.0) as i8)
+                .collect();
             conv_i8(&xq, sx, &wq, &sw, &b, d, &mut out_q);
         }
         let i8_us = t.elapsed().as_secs_f64() * 1e6 / iters as f64;
-        let err = out_f.iter().zip(&out_q).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
+        let err = out_f
+            .iter()
+            .zip(&out_q)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f32, f32::max);
         let mag = out_f.iter().fold(0.0f32, |m, v| m.max(v.abs()));
         println!(
             "dilation {d}: f32 {f32_us:.1} µs, int8 {i8_us:.1} µs (input quantized per call), max error {err:.4} of {mag:.2}"

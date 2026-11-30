@@ -129,6 +129,9 @@ pub fn enabled_engine_kinds() -> Vec<&'static str> {
     if cfg!(feature = "lfm") {
         v.push("lfm");
     }
+    if cfg!(feature = "kimi-k3") {
+        v.push("kimi-k3");
+    }
     v
 }
 
@@ -143,6 +146,7 @@ pub fn load_engine(spec: &EngineSpec) -> Result<Arc<dyn Engine>> {
         "gemma" => load_gemma(spec),
         "llama32" => load_llama32(spec),
         "lfm" => load_lfm(spec),
+        "kimi-k3" => load_kimi_k3(spec),
         other => bail!(
             "unknown --engine {other:?}; enabled in this build: {}",
             enabled_engine_kinds().join(", ")
@@ -189,7 +193,9 @@ fn load_tokenizer_and_template(
         load_tokenizer(tok_path).with_context(|| format!("loading tokenizer {tok_path:?}"))?;
     let chat_template = auto_chat_template(template_dir)
         .ok()
-        .or_else(|| hf_chat_template(template_dir));
+        .or_else(|| hf_chat_template(template_dir))
+        // checkpoints that ship their renderer as code (Kimi-K3's encoding_k3.py)
+        .or_else(|| rlx_text::builtin_chat_template_for_dir(template_dir));
     if chat_template.is_none() {
         eprintln!("[rlx-openai] no chat template under {template_dir:?}; plain roles");
     }
@@ -414,6 +420,30 @@ fn load_lfm(spec: &EngineSpec) -> Result<Arc<dyn Engine>> {
             .device(device)
             .build()
             .context("building LfmRunner")?;
+        let (tokenizer, chat_template) =
+            load_tokenizer_and_template(&spec.tok_path(), &spec.template_dir())?;
+        Ok(single_lm(Box::new(runner), spec, tokenizer, chat_template))
+    }
+}
+
+/// Kimi-K3 / K3.1 from a checkpoint directory (`tiktoken.model` and the
+/// bundled chat template are picked up from it); experts are paged from disk.
+fn load_kimi_k3(spec: &EngineSpec) -> Result<Arc<dyn Engine>> {
+    #[cfg(not(feature = "kimi-k3"))]
+    {
+        let _ = spec;
+        bail!("rebuild with --features kimi-k3 for --engine kimi-k3");
+    }
+    #[cfg(feature = "kimi-k3")]
+    {
+        let device = parse_device(&spec.device)?;
+        eprintln!(
+            "[rlx-openai] loading kimi-k3 {} on {device:?} as {}",
+            spec.weights.display(),
+            spec.model_id
+        );
+        let runner = rlx_kimi_k3::serve::KimiRunner::open(&spec.weights, device)
+            .context("opening KimiRunner")?;
         let (tokenizer, chat_template) =
             load_tokenizer_and_template(&spec.tok_path(), &spec.template_dir())?;
         Ok(single_lm(Box::new(runner), spec, tokenizer, chat_template))

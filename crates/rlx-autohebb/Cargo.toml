@@ -1,0 +1,35 @@
+[package]
+name = "rlx-autohebb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "AutoHebb (arXiv:2610.40757): meta-learned neuromodulated Hebbian networks on RLX (unpublished)"
+keywords.workspace = true
+categories.workspace = true
+publish = false
+
+[dependencies]
+anyhow = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-autodiff = { workspace = true }
+rlx-optim = { workspace = true }
+
+[features]
+default = []
+metal = ["rlx-runtime/metal"]
+mlx = ["rlx-runtime/mlx"]
+cuda = ["rlx-runtime/cuda"]
+rocm = ["rlx-runtime/rocm"]
+gpu = ["rlx-runtime/gpu"]
+vulkan = ["rlx-runtime/vulkan"]
+
+[[example]]
+name = "meta_train_ti"
+path = "examples/meta_train_ti.rs"
+
+[lints]
+workspace = true

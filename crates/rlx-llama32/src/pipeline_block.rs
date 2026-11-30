@@ -116,11 +116,16 @@ impl PipelineFamily for Llama32Family {
         self.cfg.tie_word_embeddings
     }
 
-    fn decode_inputs(&self, past: usize) -> Vec<(&'static str, Vec<f32>)> {
-        // Llama's decode graph takes the position and derives the rope in
-        // the graph (`DecodeRopeParamsStage`), rather than taking cos/sin
-        // sliced on the host as qwen3's does.
-        vec![("position", vec![past as f32])]
+    fn decode_inputs(&self, past: usize, custom_mask: bool) -> Vec<(&'static str, Vec<f32>)> {
+        // Llama's bucketed decode graph takes the position and gathers its rope
+        // row, rather than taking cos/sin sliced on the host as qwen3's does.
+        // The graph built for one exact position has that row baked in
+        // (`DecodeRopeParamsStage`) and takes none.
+        if custom_mask {
+            vec![("position", vec![past as f32])]
+        } else {
+            Vec::new()
+        }
     }
 
     fn compile_options(&self, device: Device, decode: bool) -> CompileOptions {

@@ -177,7 +177,10 @@ fn causal_network_streams_exactly() {
         .collect();
     let n_mels = w.cfg.n_mels;
     let window = 160;
-    let all: Vec<f32> = frames(window + 240, n_mels).iter().map(|v| v * 0.3 + 1.2).collect();
+    let all: Vec<f32> = frames(window + 240, n_mels)
+        .iter()
+        .map(|v| v * 0.3 + 1.2)
+        .collect();
     for every in [1usize, 2] {
         let mut stream = WakeCnn::new(w.clone()).with_window_frames(window);
         let mut scored = 0;

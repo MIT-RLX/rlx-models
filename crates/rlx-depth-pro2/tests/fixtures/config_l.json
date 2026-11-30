@@ -1,0 +1,27 @@
+{
+  "backbone_preset": "vit_large_patch16_dinov3.lvd1689m",
+  "cross_frame_blocks": [
+    9,
+    11,
+    13,
+    15,
+    17,
+    19,
+    21,
+    23
+  ],
+  "dim_decoder": 256,
+  "dims_reassemble": [
+    256,
+    512,
+    1024,
+    1024
+  ],
+  "fov": false,
+  "reassembled_blocks": [
+    5,
+    11,
+    17,
+    23
+  ]
+}

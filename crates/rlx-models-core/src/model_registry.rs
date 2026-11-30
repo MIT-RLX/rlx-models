@@ -507,6 +507,36 @@ fn register_builtin_gguf_models() {
         family: None,
         hint: "rlx-flint (`FlintRunner::open(dir, RunnerOptions::new(device))`; experts paged from disk)",
     });
+    // Kimi-K3 / K3.1 — hybrid KDA + NoPE MLA (+ DSA indexer on K3.1),
+    // attention residuals, LatentMoE with MXFP4 experts. HF safetensors; the
+    // runner pages the routed experts off disk.
+    register_gguf_model(GgufModelRegistration {
+        id: "kimi-k3",
+        arches: &[],
+        hf_model_types: &["kimi_k3", "kimi_k31"],
+        runner: Some("kimi-k3"),
+        family: None,
+        hint: "rlx-kimi-k3 (`serve::KimiRunner::open(dir, device)`; experts paged from disk; \
+               tensor parallel: `KimiRunner::with_tp`)",
+    });
+    // Inkling 2 (Mini) — attention residuals over blocks, clipped value-normed
+    // attention with sinks, softcapped sigmoid MoE, looped core. A different
+    // network from Inkling 1; both GGUF layouts (`inkling2` from PR #32695,
+    // `inkling2_loop` from llama.cpp master) and the released safetensors.
+    register_gguf_model(GgufModelRegistration {
+        id: "inkling2",
+        arches: &["inkling2", "inkling2_loop"],
+        hf_model_types: &[
+            "inkling2",
+            "inkling2_text",
+            "inkling2_loop",
+            "inkling2_loop_text",
+        ],
+        runner: Some("inkling2"),
+        family: None,
+        hint: "rlx-inkling (`inkling2::Inkling2Runner::open(path, Inkling2Options)`; \
+               text only, NVFP4 experts kept packed)",
+    });
     // Mistral Large 4 — no-Q-LoRA MLA + DSA indexer, cross-layer KV sharing,
     // NoPE layers, LeRoPE, 128-expert MoE. Not a mistral3/4 delta: its own
     // `general.architecture`. GGUF only (the HF release is block-FP8
@@ -549,6 +579,17 @@ fn register_builtin_gguf_models() {
         runner: None,
         family: None,
         hint: "rlx-embed (`RlxEmbed::from_weights`)",
+    });
+    // DeBERTa / DeBERTa-v2 / v3 encoders and their classifiers. Not an
+    // `LmRunner`: `rlx-run auto` reaches the `deberta` CLI, `auto_runner`
+    // names the crate.
+    register_gguf_model(GgufModelRegistration {
+        id: "deberta",
+        arches: &[],
+        hf_model_types: &["deberta-v2", "deberta"],
+        runner: Some("deberta"),
+        family: None,
+        hint: "rlx-deberta (`Deberta::open`; `rlx-run deberta embed|classify|tag|rtd|finetune`)",
     });
 }
 

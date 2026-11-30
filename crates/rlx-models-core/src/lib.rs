@@ -146,10 +146,10 @@ pub use gguf_support::{
 pub use asset_source::{AssetProvider, AssetSource, LocalDir, SourceSpec, load_materialized};
 pub use autoregressive::{
     KvCacheState, MIN_DECODE_BUCKET, MIN_PREFILL_BUCKET, MIN_PREFILL_BUCKET_CPU,
-    compact_bucketed_kv_buffer, min_prefill_bucket, prefill_bucket_for_device,
-    compile_cache_ensure_graph, infer_prefill_kv_seq, kv_from_prefill_outputs,
-    kv_from_prefill_outputs_per_layer, packed_prefill_active_extent_enabled, pad_kv_sequences,
-    past_kv_input_names, prefill_bucket_for, prefill_cache_key, run_bucketed_kv_decode,
+    compact_bucketed_kv_buffer, compile_cache_ensure_graph, infer_prefill_kv_seq,
+    kv_from_prefill_outputs, kv_from_prefill_outputs_per_layer, min_prefill_bucket,
+    packed_prefill_active_extent_enabled, pad_kv_sequences, past_kv_input_names,
+    prefill_bucket_for, prefill_bucket_for_device, prefill_cache_key, run_bucketed_kv_decode,
     run_bucketed_kv_decode_graph_layers_scratch, run_bucketed_kv_decode_hir,
     run_bucketed_kv_decode_hir_scratch, run_bucketed_kv_decode_hir_scratch_spare,
     run_bucketed_kv_decode_hir_uniform, run_bucketed_kv_decode_keyed,

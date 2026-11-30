@@ -15,12 +15,18 @@ Kimi-K3 (Moonshot AI) for RLX — a multimodal MoE model.
 patch-merger projector, spliced into the text stream at the media placeholder token.
 
 ## Status
-Verified on synthetic configs across the RLX backends and on a single real-weight
-block; a full 93-layer real-weight forward has produced a next token, but there is
-no reference comparison for the whole model (the checkpoint is ~1.6 TB bf16 and the
-reference implementation does not run on the hardware used). Training, the
-activation/weight dumps and the distributed pipeline are verified on synthetic
-checkpoints that use the real tensor layout (below); none has run on real weights.
+Matches llama.cpp's independent Kimi-K3 and Kimi-K3.1 ports (`kimi-k3.cpp`,
+`kimi-k31.cpp`) on synthetic checkpoints in the real tensor layout: prefill logits
+at every position within 1.1e-3 (max |logit| ≈ 3) and the same greedy tokens
+through decode (`tests/llama_reference.rs`). The comparison found three KDA
+mismatches, now fixed: the decay gate with `gate_lower_bound` is
+`lb · sigmoid(exp(A_log) · x)`, not a clamp; `A_log` is one value per head (the
+checkpoint pads it); and the output norm normalizes before the sigmoid gate.
+The remaining difference is llama.cpp's own f32 error in its delta-net scan (a
+float64 recomputation agrees with rlx to 4.5e-7 and with llama.cpp to 4.7e-5).
+The full 93-layer real checkpoint has not been compared against anything: it is
+~1.6 TB and is no longer on the machines used. Training, the activation/weight
+dumps and the distributed pipeline are verified on synthetic checkpoints only.
 
 ## Command line
 
@@ -40,7 +46,25 @@ model.
 ```bash
 cargo run -p rlx-kimi-k3 --release --example decode_bench -- \
     --hidden 1024 --layers 6 --experts 16 --expert-cache-mb 512 [--dense bf16]
+# Kimi-K3's per-layer dimensions, 4 layers (3 KDA + 1 MLA), 16 of 32 experts:
+cargo run -p rlx-kimi-k3 --release --features metal --example decode_bench -- \
+    --real --dense bf16 --device metal --tokens 4 --rounds 1
 ```
+
+At the real per-layer dimensions (`--real`, Mac mini M4 Pro, 64 GB; synthetic
+weights, experts already in the page cache, so no disk reads), per decode
+token for the 4 layers with every cache on:
+
+| Device | wall | ×93/4 (full depth, excl. head and expert reads) | peak RSS |
+|--------|------|------------------------------------------------|----------|
+| Metal | 425 ms | ≈ 9.9 s | 29.5 GB |
+| CPU | 1.82 s | ≈ 42 s | 37.3 GB |
+
+Same greedy tokens on both. This is compute and runtime overhead only. The
+4 layers read ≈ 6 GB of weights per token (bf16 dense, MXFP4 experts), ≈ 30 ms
+at this machine's memory bandwidth, so Metal is ≈ 14× off that bound. The full
+model also does not fit one 64 GB node (114 GB bf16 backbone, 1.45 TB experts):
+on one Mac its time per token is set by disk reads.
 
 - **Layer caches** (`runner::LayerCache`, on by default): resident layer
   weights, compiled KDA decode graphs, and per MoE layer the dense MoE weights
@@ -52,13 +76,21 @@ cargo run -p rlx-kimi-k3 --release --example decode_bench -- \
   On the benchmark above, per decode token (CPU time, interleaved runs, CPU
   device): 128 ms with the previous caches → 87 ms with the MoE cache → 64 ms
   with resident KDA state → 50 ms with a 512 MB expert LRU. Bit-identical
-  (tests `moe_decode_cache`, `resident_kda`).
+  (tests `moe_decode_cache`, `resident_kda`). On GPU devices the cache also
+  keeps the packed-MXFP4 experts graphs (by expert count rounded up to a power
+  of two): ~110 → ~26 ms CPU per token on Metal, bit-identical
+  (`moe_decode_cache_packed`). `RLX_KIMI_EXPERTS_DEVICE=<device>` runs only the
+  experts graph elsewhere — how CoreML, which cannot run the KDA trunk, is
+  checked against CPU (`RLX_TEST_EXPERTS_DEVICE=coreml`, test
+  `packed_experts_device`).
 - **Resident KDA state** (on by default, `RLX_KIMI_NO_RESIDENT_KDA` turns it
   off): each KDA layer's `scan` matrix stays in its cached decode graph's input
   buffer between tokens — the carry op updates it in place — instead of being
   passed in and read back every token (6.3 MB per layer each way on the real
   model, ~0.9 GB per token over the 69 KDA layers). Works on CPU, Metal, CUDA,
-  ROCm, MLX and Vulkan (wgpu keeps the host path). Several sequences can share
+  ROCm, MLX and Vulkan (wgpu keeps the host path); `tests/device_decode_parity.rs`
+  (`RLX_TEST_DEVICE=…`) checks every step against CPU — it found the state
+  carried wrong on CUDA, ROCm, MLX and Vulkan, now fixed upstream. Several sequences can share
   one cache: a displaced sequence's state is parked on the host and restored.
   `DecodeState` host copies go stale while resident;
   `LayerCache::sync_kda_state` refreshes them (state-log snapshots do this).
@@ -66,8 +98,8 @@ cargo run -p rlx-kimi-k3 --release --example decode_bench -- \
   On the benchmark: CPU 86.6 → 63.6 ms per token; on Metal no measurable change
   at this size (2 MB of state per token on unified memory) — the transfer it
   removes only matters at real scale, which was not measured.
-- On GPU devices the routed experts take the packed-MXFP4 path, which the MoE
-  decode cache does not cover yet: it still rebuilds per token there.
+- On GPU devices the routed experts take the packed-MXFP4 path; the MoE decode
+  cache covers it too (see above).
 - **Dense residency** (`--dense f32|bf16|int8` on `generate` / `worker`,
   `common::set_dense_residency`): bf16 holds the checkpoint's exact values at
   half the bytes; int8 a quarter, lossy. They cut memory and, at real scale,
@@ -208,6 +240,223 @@ Writes go through a background thread with a few tokens in flight.
 Library: `state_log::{generate_logged, StateLog}` (`state_at`, `state_from`,
 `snapshot`, `record`, `verify`).
 
+## Kimi-K3.1 (DSA)
+
+A config with `dsa_config` (Kimi-K3.1) gives each listed MLA layer a lightning
+indexer (`self_attn.indexer.{wq_b, wk, k_norm, weights_proj}`): each query keeps
+its `index_topk` highest-scoring visible keys,
+`score = Σ_h weights_proj(x)_h / √(d·n_h) · relu(wq_b(q_latent)_h · LayerNorm(wk(x)))`,
+and attends only to those. When every query sees at most `index_topk` keys the
+selection is the identity and plain causal attention runs. Decode caches the
+indexer keys next to K/V. `rlx-kimi-k3 synth --spec '{"dsa_topk": 2}'` writes a
+synthetic K3.1 checkpoint. Not supported: `index_topk_freq > 1` (shared
+selections; vLLM and llama.cpp implement only 1) and the DSpark / MTP draft models.
+
+## Serving
+
+`serve::KimiRunner` implements `LmRunner`, registered as runner `kimi-k3` for
+`model_type` `kimi_k3` / `kimi_k31`, so `rlx_models::run::auto_runner(dir)` (facade
+feature `kimi-k3`, part of `runner`) and `rlx-run` load a checkpoint directory. It
+keeps one sequence's state; a prompt extending the previous one only runs the new
+tokens. `KimiRunner::with_tp` is one rank of a tensor-parallel group.
+
+```bash
+rlx-openai --engine kimi-k3 --weights /path/to/Kimi-K3 --model-id kimi   # feature kimi-k3
+```
+
+- Tokenizer: the checkpoint's `tiktoken.model` (no `tokenizer.json`) loads through
+  `rlx_text::load_tokenizer` as Kimi's TikToken BPE (`rlx_text::tiktoken`; the same
+  ids as OpenAI's `tiktoken` on 18 test strings with the real vocabulary).
+- Chat template: K3 ships its renderer as Python (`encoding_k3.py`), so
+  `rlx_text::builtin_chat_template("kimi_k3")` supplies one (llama.cpp's
+  `Kimi-K3.jinja`, `developer` messages rendered as `system`); it renders vLLM's
+  five `encoding_k3` reference requests identically. Template kwargs (`thinking`,
+  `thinking_effort`, `tool_choice`) go through `ChatRenderOptions::extra`.
+- Replies: `rlx_text::kimi_k3::split` separates the think channel, the response
+  channel and the XTML tool calls; `rlx-serve` returns them as
+  `reasoning_content`, `content` and `tool_calls`, streamed or not
+  (`rlx_text::kimi_k3::KimiStream` holds back a marker until it is complete, so
+  none reaches a delta; tool calls arrive whole in the last chunk).
+
+## Long contexts: latent MLA cache and decode context parallelism
+
+Decode caches the compressed MLA latent — `kv_lora + rope` = 576 floats per token
+per MLA layer, 55 KB per token for the model instead of 2.9 MB of per-head K/V —
+with `kv_b_proj` absorbed into the query and output (`mla::build_mla_decode_step_latent`,
+equal to the per-head path within 2.4e-7, DSA included). `RLX_KIMI_MLA_FULL_KV=1`
+restores the per-head cache.
+
+`generate --tp N --dcp` (library `tp::generate_opts(.., dcp = true, ..)`,
+`TpScope::with_dcp`) also splits that cache by token over the group: rank `r`
+keeps the tokens `t ≡ r (mod N)`, each rank scores all heads (queries
+all-gathered) against its own keys, and the partial softmaxes merge exactly
+(max all-reduce, then summed numerators and denominators) — within 7.2e-7 of one
+rank (`tests/mla_latent.rs`), same tokens through the runner. DSA (K3.1)
+layers select across the group: each rank scores its own indexer keys, the
+scores travel in the same all-gather as the queries, and every rank runs the
+same top-k (K3.1 on two ranks gives llama.cpp's tokens, `tests/serve_runner.rs`).
+Each rank's cache keeps a masked row 0 so it is never empty.
+
+## Reference fixtures
+
+```bash
+target/debug/rlx-kimi-k3 synth --out /tmp/kimi-synth            # or --spec '{"dsa_topk": 2}'
+PY=/path/to/venv/bin/python                                    # torch + numpy
+$PY scripts/kimi_k3_llama_reference.py --llama-cpp LLAMA_CPP [--llama-lib BUILD/bin] \
+    --model /tmp/kimi-synth --tokens 3,17,40,8,22 --gen 6 \
+    --out crates/rlx-kimi-k3/tests/fixtures/llama_reference.json
+```
+
+The script converts with llama.cpp's own converter, then runs
+`scripts/kimi_k3_logits.c` against libllama (token ids in, logits out; Metal by
+default, since llama.cpp's CPU path quantizes activations before MXFP4 matmuls).
+`KIMI_DUMP=1` (`KIMI_DUMP_ALL=1`) on that harness prints every named tensor, to
+compare with `rlx-kimi-k3 trace`. llama.cpp needs at least one KDA and one MLA
+layer. `RLX_KIMI_LLAMA_FIXTURE=path` points the test at another fixture.
+
+## Tensor parallelism
+
+Every layer split over a group of ranks — attention by head, dense MLP and
+shared experts by channel, the output head by vocabulary — with an all-reduce
+after each sublayer ([`src/tp.rs`](src/tp.rs) has the full split table). The
+ranks can be on different devices.
+
+```bash
+# ranks as threads of one process, one per device; work split by measured speed
+rlx-kimi-k3 generate --model-dir DIR --tokens 1,42 --tp 3 --tp-devices cpu,metal,mlx --tp-shares auto
+# one process per rank (same peer list everywhere, a different --tp-rank each);
+# with --features nccl / rccl, GPU-to-GPU collectives between CUDA / ROCm ranks
+CUDA_VISIBLE_DEVICES=0 rlx-kimi-k3 generate --model-dir DIR --tokens 1,42 \
+    --tp-peers a:29500,b:29500 --tp-rank 0 --device cuda --tp-device-collectives
+```
+
+- **Uneven shares** (`--tp-shares even|auto|1,3`, library `TpShares`,
+  `TpGroup::set_shares`): heads, channels, vocabulary and fired experts split in
+  proportion, so a fast GPU is not held to a slow one's pace, and group sizes
+  that do not divide the head counts work. `auto` times a `[64, 2048] × [2048,
+  2048]` matmul on each rank's device. Context-parallel gathers pad every rank
+  to the largest head count.
+- **Output head** split by vocabulary: each rank holds `1 / world` of `lm_head`
+  (2.35 GB bf16 on the real model) and computes its slice; one all-gather
+  assembles the logits.
+- **Routed experts** (expert parallelism): the fired experts go to ranks by
+  (row, slot) load per share — a hot expert costs its pair count — and each
+  rank pages its experts and computes only its pairs.
+- **Expert banks are capped** (`runner::set_expert_bank_bytes`, 8 GiB by
+  default): fired experts past the cap run in several graphs whose partial
+  latents add up. One expert is 132 MB in f32 at the real widths. A long
+  prompt fires most of them, so a rank's bank could pass the 16 GiB that a
+  CUDA / ROCm arena addresses with 32-bit f32 indices. That holds on one GPU
+  too, where the bank is MXFP4. The arena would then refuse the graph
+  instead of running it. Verified at one expert per graph: one rank, and 2
+  ranks with sequence parallelism on and off, give the uncapped prefill and
+  tokens.
+- **Sequence-parallel prefill** (default; `--tp-no-seq-parallel` /
+  `tp::set_seq_parallel(false)` turns it off): with at least as many prompt
+  rows as ranks, each rank routes only its rows of every MoE layer
+  (`TpGroup::rows`: by share, else as even as possible), and the routing is
+  all-gathered so the experts see every row. The routed latent partials are
+  reduce-scattered back to the rows' owners, and each rank runs the latent
+  norm, up-projection and shared experts on its rows only. The finished rows
+  are all-gathered for the next layer (`TpGroup::reduce_scatter_rows_host` /
+  `all_gather_rows_host`: ring collectives, each rank's rows padded into the
+  chunk it owns). Without it, the router, tail and shared experts — a dense
+  FFN about two routed experts wide — run on every rank for every row, and
+  rank 0's routing is broadcast. Decode (one row) keeps the replicated path.
+  The attention body still takes the whole sequence on every rank. Verified:
+  2 ranks and 3 at shares 1:2:3 give the single-rank prefill (≤ 9e-6) and
+  tokens with it on and off, and a per-thread counter
+  (`tp::seq_parallel_layers`) confirms which path ran. Measured with
+  `RLX_KIMI_BENCH=1` on a synthetic checkpoint at the real widths (hidden
+  7168, latent 3584, expert width 3072, 2 shared experts; 4 layers, 32
+  experts, top 8), with a 512-token prompt on 2 CPU ranks sharing one Mac. The
+  router and the tail's compute fall about 30–45% per rank (0.3–0.5 s of about
+  8 s). End to end is within the run-to-run noise of a shared machine, since
+  expert paging (about 3.3 s) and expert compute (about 2 s) dominate. On
+  separate GPUs the saved work is each rank's own.
+- **Wire precision** (`--tp-wire f32|bf16|f16`, `TpGroup::set_wire`): bf16 / f16
+  all-reduces send half the bytes (each hop accumulates in f64, as NCCL's bf16
+  all-reduce does). Gathers stay f32: they carry DSA scores and logits, where a
+  rounded near-tie could change the selection.
+- **Device collectives** (`--tp-device-collectives`, features `nccl` / `rccl`,
+  `rlx_runtime::device_collectives::init`): when every rank is on CUDA (or
+  every rank on ROCm), all-reduce and all-gather run GPU-to-GPU; a mixed group
+  keeps the host collectives. One GPU per process, as `torchrun` does. rlx-cuda
+  opens `libnccl.so.2` itself — the name NCCL's runtime package and NVIDIA's
+  `nvidia-nccl-cu12` wheel ship — where cudarc's loader looked only for
+  `libnccl.so` and failed on runtime-only installs. Checked on one GPU each
+  (`rlx-runtime` example `device_collectives_one_rank`, exact): NCCL 2.32.6 on
+  an RTX 3080 Ti, RCCL on a Radeon 780M. NCCL and RCCL refuse two ranks on one
+  device, so two GPUs have not run here; on a multi-GPU machine run
+  `just kimi-tp-gpus cuda 8` (or `rocm`). It runs one process per GPU and
+  passes when every rank's tokens equal a single GPU's and rank 0 reports the
+  device backend. `just kimi-tp-gpus cpu 2` checks the script itself.
+- **A rank that fails fails the group**: in-process ranks abort the shared
+  transport (the others' collectives return the first rank's error instead of
+  waiting), and `RLX_COLLECTIVE_TIMEOUT` (seconds) bounds every collective wait
+  on any transport.
+- **Training**: `train [--engine stream|whole] [--mode full|lora] --tp-devices
+  cpu,metal [--tp-shares …] [--nnodes N]` trains each rank's shard on the same
+  batches and exports one merged checkpoint or adapter. `TpScope::training`
+  marks where replicated values enter sharded computation (Megatron's `f`; the
+  all-reduces are `g`).
+  - **Where each value lives**: `tp::TpLayout` maps each local element to the
+    unsharded param. Its global index is carried through the same sharding and
+    graph build as the weights, so there is no per-split inverse to go stale.
+  - **Streamed engine** (one layer resident, the path for the real
+    checkpoint): `tp::TpSource` wraps the weight source and shards each layer
+    and each compact expert bank as it is read. On a layer's first read it
+    traces that layer's `TpLayout::for_layer` (graph builds only), and
+    `tp::merge_streamed` rebuilds the layouts one layer at a time for the
+    export. The host-routed MoE builder runs each rank's slice of every
+    expert's channels, like the in-graph one. Each rank saves and resumes its
+    own state (`state/tp<r>`).
+  - **Data parallel × TP**: with `--nnodes N` (or RANK / WORLD / PEERS) each
+    process is one replica running TP over its `--tp-devices`.
+    `rlx_tune::share_grad_comm` gives each TP thread a handle on the process's
+    data-parallel comm. One collective per step averages thread `t`'s bucket
+    with thread `t` of every other replica, over the concatenation of all
+    threads' buckets.
+  - **LoRA**: an adapter on a row-split weight splits `A` and keeps `B` whole;
+    on a column-split weight, `B` splits and `A` stays whole. The whole factor
+    is read through `f`, so its partial gradients are summed. The adapters
+    start as the single-rank run's, sharded, so both runs train the same
+    adapters.
+  - **Clipping**: the gradient-norm clip (`--clip`, on by default) sums the
+    split params' squares over the ranks and counts whole params once
+    (`rlx_tune::Trainer::tensor_parallel`, `StreamTrainer::tensor_parallel`).
+    Before, each rank clipped by its own partial norm, so the ranks used
+    different scales.
+  - **Verified** (`tests/tensor_parallel_train.rs`, `just test-kimi-tp`):
+    - Gradients equal the single-rank ones per param, on 2 ranks and on 3 at
+      uneven shares.
+    - Merging untrained shards restores the weights bit for bit.
+    - 3 clipped Adam steps of full and LoRA training merge to the single-rank
+      params on 2 ranks and on 3 uneven: whole engine within 1.2e-2·lr,
+      streamed engine within 1.2e-2·lr. Controls without the norm completion
+      or the LoRA marker are off by 1.4–5.8·lr.
+    - 2 replicas × 2 and × 3 uneven TP ranks equal one rank accumulating both
+      replicas' batches (within 1.4e-2·lr), and the replicas agree.
+    - CLI, 2 CPU ranks at shares 1:2, LoRA: the whole engine's adapter matches
+      the one-rank run to 8e-7 and the streamed engine's to 7e-7, with the
+      loss and gradient norm matching. A streamed run resumed at step 2
+      finishes bit-identical to an uninterrupted one. `--nnodes 2` × 2 TP
+      threads runs on both engines.
+    - A CPU + Metal full run's export generates the same tokens as the
+      single-rank one's.
+- KDA state and the MLA KV cache are per head, so each rank holds only its own
+  heads' state.
+- Verified: `tests/tensor_parallel.rs` (prefill on 2 and 4 ranks; KDA and MLA
+  decode steps; max |Δ| ≤ 7e-6), `tests/tensor_parallel_runner.rs` (synthetic
+  checkpoint with the real layout; 2 ranks, and 3 ranks at shares 1:2:3 with and
+  without context parallelism, K3 and K3.1), CPU + Metal + MLX ranks at every
+  wire precision give the single-rank tokens. Not run on the real checkpoint.
+- Not combined yet with `--state-log` or the expert-offload cluster (the CLI
+  refuses those mixes). Under TP the runner pages f32 experts (no packed MXFP4,
+  no expert LRU), and prequantized int8 loading is refused.
+- Library: `tp::{generate, generate_local, generate_local_with}`; graph
+  builders: `tp::{shard_flow, local_config, TpScope, enter}`.
+
 ## Distributed pipeline
 
 Each worker serves a contiguous layer range from its own checkpoint copy; the
@@ -223,6 +472,10 @@ rlx-kimi-k3 generate   --model-dir DIR --workers a:7000,b:7000 --tokens 1,42 --m
 rlx-kimi-k3 train-dist --model-dir DIR --workers a:7000,b:7000 --mode lora --accum 8 … --out runs/p
 ```
 
+- Pipeline across nodes, tensor parallelism inside each: `worker --tp-devices
+  cuda,cuda [--dcp]` runs that worker's layer range sharded over its local
+  devices (one rank thread each, kinds may differ); the coordinator is
+  unchanged. Inference only (`tests/dist_pipeline.rs`: same tokens as one node).
 - One worker process handles everything: stateless prefix forwards, stateful
   O(1)/token decode (state per sequence id), and training its range.
 - `generate --prompts-file` (library `dist::generate_batch`) pipelines several

@@ -204,7 +204,7 @@ impl WeightSource for CheckpointSource {
         let attn = if tc.is_kda_layer(i) {
             AttnWeights::Kda(Box::new(ck.load_kda(&lp, cfg.kda)?))
         } else {
-            AttnWeights::Mla(Box::new(ck.load_mla(&lp, cfg.mla)?))
+            AttnWeights::Mla(Box::new(ck.load_mla_layer(tc, i, &lp, cfg.mla)?))
         };
         let ffn = if tc.is_moe_layer(i) {
             FfnWeights::Moe(Box::new(ck.load_moe_dense(&lp, cfg.moe)?))

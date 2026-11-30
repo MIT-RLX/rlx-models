@@ -1,0 +1,42 @@
+[package]
+name = "rlx-deepdream-web"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "DeepDream in the browser: rlx-deepdream compiled to wasm32, on the CPU or WebGPU"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# No `image-io`: the page decodes and draws images itself (canvas RGBA).
+rlx-deepdream = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+wasm-bindgen-futures = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1"
+
+[[example]]
+name = "selftest_native"
+path = "examples/selftest_native.rs"
+
+[features]
+default = []
+# WebGPU through wgpu (`backend: "webgpu"`); needs `init_webgpu()` first.
+webgpu = ["rlx-runtime/webgpu"]
+
+[lints]
+workspace = true

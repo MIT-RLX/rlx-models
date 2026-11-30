@@ -479,9 +479,9 @@ fn attn_causal(
 /// on local layers of an interleaved local/global arch (Muse Glimmer), plain
 /// causal everywhere else.
 ///
-/// [`MaskKind::SlidingWindow(w)`] keeps keys with `q_pos - k_pos <= w` — the
-/// same inclusive convention as llama.cpp's `LLAMA_SWA_TYPE_STANDARD`
-/// (`masked = p0 < p1 - n_swa`), so `w` is `n_swa` verbatim. The CPU executor
+/// [`MaskKind::SlidingWindow(w)`] keeps keys with `q_pos - k_pos <= w`, and
+/// llama.cpp's `LLAMA_SWA_TYPE_STANDARD` those with `q_pos - k_pos < n_swa`
+/// (`masked = p1 - p0 >= n_swa`), so `w` is `n_swa - 1`. The CPU executor
 /// derives the query's absolute position as `q_offset = s_k - s_q`, which makes
 /// this correct for prefill (`q_offset = 0`) and for a KV-cache decode step
 /// (`s_q = 1`, `q_offset = past_seq`) alike.
@@ -505,7 +505,7 @@ fn attn_for_layer(
             v,
             nh,
             dh,
-            MaskKind::SlidingWindow(w),
+            MaskKind::SlidingWindow(w - 1),
             shape,
             score_scale,
             None,

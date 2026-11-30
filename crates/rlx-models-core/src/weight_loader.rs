@@ -511,7 +511,9 @@ pub fn ggml_type_to_quant_scheme(dtype: rlx_gguf::GgmlType) -> Option<QuantSchem
         // PrismML Bonsai 1-bit / Ternary 2-bit — keep packed so the
         // 27B never expands to ~108 GB of F32 weights.
         GgmlType::Q1_0 => Some(QuantScheme::GgufQ1_0),
-        GgmlType::Q2_0 => Some(QuantScheme::GgufQ2_0),
+        // ggml's Q2_0 is group 64; PrismML's group-128 block is PQ2_0 (and
+        // old type-42 files are read as PQ2_0 by rlx-gguf).
+        GgmlType::Q2_0 => Some(QuantScheme::GgufQ2_0G64),
         // Fermion five-value ternary (Neutrino-8B) — keep packed so the 8B
         // stays ~4 GB instead of expanding to ~32 GB of F32 weights.
         GgmlType::FV5 => Some(QuantScheme::GgufFV5),
@@ -542,6 +544,10 @@ pub fn ggml_type_to_quant_scheme(dtype: rlx_gguf::GgmlType) -> Option<QuantSchem
         GgmlType::IQ3S => Some(QuantScheme::GgufIQ3S),
         GgmlType::IQ1S => Some(QuantScheme::GgufIQ1S),
         GgmlType::IQ1M => Some(QuantScheme::GgufIQ1M),
+        // ggml's microscaling FP4 blocks, decoded exactly as ggml lays them out
+        // (`block_mxfp4` / `block_nvfp4`) by every backend.
+        GgmlType::MXFP4 => Some(QuantScheme::GgufMXFP4),
+        GgmlType::NVFP4 => Some(QuantScheme::GgufNVFP4),
         _ => None,
     }
 }
@@ -2250,6 +2256,10 @@ mod tests {
         );
         assert_eq!(
             ggml_type_to_quant_scheme(GgmlType::Q2_0),
+            Some(rlx_ir::quant::QuantScheme::GgufQ2_0G64)
+        );
+        assert_eq!(
+            ggml_type_to_quant_scheme(GgmlType::PQ2_0),
             Some(rlx_ir::quant::QuantScheme::GgufQ2_0)
         );
         assert!(dequant_matmul_supported(

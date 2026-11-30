@@ -1,0 +1,55 @@
+[package]
+name = "rlx-svreg"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "SVReg and Slow SVReg JEPA world models (Ren, Wang, Hoang, Kuang, LeCun 2026, \"The Content-Geometry Tradeoff in World Models\") — losses, training, metrics, CEM planning and the linear experiments (unpublished)"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+publish = false
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `dsl` is not needed: the objectives are plain `Tensor` method chains.
+# `optim` = autodiff + CPU eval + the rlx_optim optimizers (`Func::train_step*`).
+rlx-tensor = { workspace = true, features = ["optim"] }
+
+[features]
+default = []
+metal = ["rlx-tensor/eval-metal"]
+mlx = ["rlx-tensor/eval-mlx"]
+gpu = ["rlx-tensor/eval-gpu"]
+cuda = ["rlx-tensor/eval-cuda"]
+rocm = ["rlx-tensor/eval-rocm"]
+vulkan = ["rlx-tensor/eval-vulkan"]
+all-backends = ["metal", "mlx", "gpu", "cuda", "rocm", "vulkan"]
+apple-silicon = ["metal", "mlx"]
+
+[[example]]
+name = "circle"
+path = "examples/circle.rs"
+
+[[example]]
+name = "content_capacity"
+path = "examples/content_capacity.rs"
+
+[[example]]
+name = "point_nav"
+path = "examples/point_nav.rs"
+
+[lints]
+workspace = true
+
+[[example]]
+name = "maze"
+path = "examples/maze.rs"
+
+[[example]]
+name = "content_dynamics"
+path = "examples/content_dynamics.rs"

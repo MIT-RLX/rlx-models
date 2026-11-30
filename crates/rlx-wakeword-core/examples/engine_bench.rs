@@ -34,7 +34,10 @@ fn main() {
         w
     };
     // The fully streaming (causal) form, over a window long enough to pool the same ~2 s.
-    let causal = five(WakeCnnConfig { causal: true, ..cfg.clone() });
+    let causal = five(WakeCnnConfig {
+        causal: true,
+        ..cfg.clone()
+    });
     let w = five(cfg);
     let mut s = 0x1234_5678u32;
     let frames: Vec<f32> = (0..4 * 3000 * 32)
@@ -44,12 +47,40 @@ fn main() {
         })
         .collect();
     let all = EngineOpts::default();
-    let none = EngineOpts { reuse_pad: false, stem_blocked: false, fast_math: false };
+    let none = EngineOpts {
+        reuse_pad: false,
+        stem_blocked: false,
+        fast_math: false,
+    };
     let variants: [(&str, EngineOpts, usize, bool); 9] = [
         ("baseline (all off)", none, 1, false),
-        ("+ reuse pad buffer", EngineOpts { reuse_pad: true, ..none }, 1, false),
-        ("+ stem 4-channel blocking", EngineOpts { stem_blocked: true, ..none }, 1, false),
-        ("+ fast exp/ln (PCEN, attention)", EngineOpts { fast_math: true, ..none }, 1, false),
+        (
+            "+ reuse pad buffer",
+            EngineOpts {
+                reuse_pad: true,
+                ..none
+            },
+            1,
+            false,
+        ),
+        (
+            "+ stem 4-channel blocking",
+            EngineOpts {
+                stem_blocked: true,
+                ..none
+            },
+            1,
+            false,
+        ),
+        (
+            "+ fast exp/ln (PCEN, attention)",
+            EngineOpts {
+                fast_math: true,
+                ..none
+            },
+            1,
+            false,
+        ),
         ("all three", all, 1, false),
         ("baseline, every other hop", none, 2, false),
         ("all three, every other hop", all, 2, false),
@@ -61,8 +92,14 @@ fn main() {
     let mut sinks = [0.0f32; 9];
     for _round in 0..3 {
         for (v, (_, opts, every, is_causal)) in variants.iter().enumerate() {
-            let (net_w, win) = if *is_causal { (&causal, 332) } else { (&w, 200) };
-            let mut net = WakeCnn::new(net_w.clone()).with_window_frames(win).with_opts(*opts);
+            let (net_w, win) = if *is_causal {
+                (&causal, 332)
+            } else {
+                (&w, 200)
+            };
+            let mut net = WakeCnn::new(net_w.clone())
+                .with_window_frames(win)
+                .with_opts(*opts);
             let hop = 4 * 32;
             // Fill the window, then time 2000 hops (40 ms each: 80 s of audio).
             net.push_mel_frames_all(&frames[..win * 32]);

@@ -51,6 +51,7 @@ fn run(vdim: bool) -> Vec<f32> {
         kv_b_proj: fill(d.kv_lora_rank * nh * (d.qk_nope_head_dim + d.v_head_dim), 4),
         g_proj: fill(d.hidden * nh * d.v_head_dim, 5),
         o_proj: fill(nh * d.v_head_dim * d.hidden, 6),
+        indexer: None,
     };
     let mut hir = HirModule::new("mla");
     let mut g = HirMut::new(&mut hir);

@@ -26,6 +26,11 @@ options:
   --weights <dtype>     matmul weights as f32 (default), f16 or bf16
   --embed-weights       copy every weight into the package (default: reference
                         the checkpoint's files beside it)
+  --prefill <N,…>       prompt function sizes (16,64,256 by default)
+  --train               add a `train` function (each row's logits, no cache)
+                        and LoRA training defaults, for open_trainer
+  --no-pack             widen a GGUF's quantized matmul weights to f32 (by
+                        default they are read as stored: DequantMatMul)
   --no-prefill          no prompt function: prompts go through the step
   --no-batch            the step is not symbolic in its batch
   --speculate <n>       draft tokens a check function takes (0: none)
@@ -106,7 +111,10 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Option<Args>> {
                 })
             }
             "--embed-weights" => a.opts.embed_weights = true,
+            "--no-pack" => a.opts.pack = false,
+            "--train" => a.opts.train = true,
             "--no-prefill" => a.opts.prefill.clear(),
+            "--prefill" => a.opts.prefill = list(&value("--prefill")?)?,
             "--no-batch" => a.opts.batch = false,
             "--speculate" => a.opts.speculate = value("--speculate")?.parse()?,
             "--frontend" => a.opts.frontend_package = Some(value("--frontend")?.into()),

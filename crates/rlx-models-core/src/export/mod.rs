@@ -65,6 +65,14 @@ pub struct ExportOptions {
     /// Copy every weight into the package instead of referencing the
     /// checkpoint.
     pub embed_weights: bool,
+    /// A GGUF checkpoint's quantized matmul weights read as stored
+    /// (`Op::DequantMatMul` on their blocks) instead of widened to f32
+    /// (on by default).
+    pub pack: bool,
+    /// Add a `train` function to a decoder package (the logits at every row
+    /// of one sequence, no cache) and the model block's `train` defaults,
+    /// for `rlx_runtime::model::trainer::open_trainer`.
+    pub train: bool,
     /// The dtype of the matmul weights (`F16` / `BF16` halve the bytes a
     /// decode reads; the checkpoint's are converted at bind). `F32` keeps
     /// them as the checkpoint widens to; unset, as the exporter says the
@@ -129,6 +137,8 @@ impl Default for ExportOptions {
         Self {
             version: "1.0.0".into(),
             embed_weights: false,
+            pack: true,
+            train: false,
             weight_dtype: None,
             symbolic: true,
             variant: None,

@@ -7,7 +7,14 @@
 //!
 //!   cargo run -p rlx-kimi-k3 --release --example decode_bench -- \
 //!       [--hidden 1024] [--layers 6] [--experts 16] [--tokens 16] [--device cpu]
-//!       [--expert-cache-mb 0] [--rounds 3] [--dense f32|bf16|int8]
+//!       [--expert-cache-mb 0] [--rounds 3] [--dense f32|bf16|int8] [--real]
+//!
+//! `--real`: Kimi-K3's per-layer dimensions (hidden 7168, 96 KDA / MLA heads,
+//! the real MLA ranks, 16 routed + 2 shared experts of width 3072 / 3584);
+//! `--layers` (default 4: three KDA, one MLA, as in the model's 3:1 pattern)
+//! and `--experts` (default 32) stay free, so per-token compute is the real
+//! model's per layer while the checkpoint stays a few GB. The vocabulary stays
+//! small: the output head is measured separately.
 //!   RLX_KIMI_BENCH=1 …   # per-step breakdown (router / paging / experts / body)
 //!
 //! Then decode steps with and without the per-layer caches (resident backbone,
@@ -31,9 +38,10 @@ fn arg(args: &[String], k: &str, d: usize) -> usize {
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
-    let hidden = arg(&args, "--hidden", 1024);
-    let layers = arg(&args, "--layers", 6);
-    let experts = arg(&args, "--experts", 16);
+    let real = args.iter().any(|a| a == "--real");
+    let hidden = arg(&args, "--hidden", if real { 7168 } else { 1024 });
+    let layers = arg(&args, "--layers", if real { 4 } else { 6 });
+    let experts = arg(&args, "--experts", if real { 32 } else { 16 });
     let n_gen = arg(&args, "--tokens", 16).max(2);
     let device = rlx_cli::parse_device(
         args.iter()
@@ -50,30 +58,59 @@ fn main() -> Result<()> {
         rlx_kimi_k3::common::set_dense_residency(Some(d.parse()?));
     }
     let heads = (hidden / 128).max(1);
-    let spec = SynthSpec {
-        layers,
-        hidden,
-        vocab: 4096,
-        kda_layers: (1..=layers).filter(|l| l % 3 != 0).collect(),
-        kda_heads: heads,
-        kda_head_dim: 128,
-        mla_heads: heads,
-        q_lora_rank: hidden / 2,
-        kv_lora_rank: 128,
-        qk_nope_head_dim: 64,
-        qk_rope_head_dim: 32,
-        v_head_dim: 64,
-        num_experts: experts,
-        top_k: 4.min(experts),
-        num_shared: 1,
-        moe_inter: (hidden / 2).div_ceil(32) * 32,
-        latent: (hidden / 2).div_ceil(32) * 32,
-        dense_inter: hidden * 3,
-        attn_res_block_size: 3,
-        layers_per_shard: 2,
-        ..SynthSpec::default()
+    let spec = if real {
+        SynthSpec {
+            layers,
+            hidden,
+            vocab: 4096,
+            kda_layers: (1..=layers).filter(|l| l % 4 != 0).collect(),
+            kda_heads: 96,
+            kda_head_dim: 128,
+            mla_heads: 96,
+            q_lora_rank: 1536,
+            kv_lora_rank: 512,
+            qk_nope_head_dim: 128,
+            qk_rope_head_dim: 64,
+            v_head_dim: 128,
+            num_experts: experts,
+            top_k: 16.min(experts),
+            num_shared: 2,
+            moe_inter: 3072,
+            latent: 3584,
+            dense_inter: 33792,
+            first_k_dense: 0,
+            attn_res_block_size: 12,
+            layers_per_shard: 1,
+            ..SynthSpec::default()
+        }
+    } else {
+        SynthSpec {
+            layers,
+            hidden,
+            vocab: 4096,
+            kda_layers: (1..=layers).filter(|l| l % 3 != 0).collect(),
+            kda_heads: heads,
+            kda_head_dim: 128,
+            mla_heads: heads,
+            q_lora_rank: hidden / 2,
+            kv_lora_rank: 128,
+            qk_nope_head_dim: 64,
+            qk_rope_head_dim: 32,
+            v_head_dim: 64,
+            num_experts: experts,
+            top_k: 4.min(experts),
+            num_shared: 1,
+            moe_inter: (hidden / 2).div_ceil(32) * 32,
+            latent: (hidden / 2).div_ceil(32) * 32,
+            dense_inter: hidden * 3,
+            attn_res_block_size: 3,
+            layers_per_shard: 2,
+            ..SynthSpec::default()
+        }
     };
-    let dir = std::env::temp_dir().join(format!("rlx-kimi-bench-h{hidden}-l{layers}-e{experts}"));
+    let tag = if real { "real" } else { "h" };
+    let dir =
+        std::env::temp_dir().join(format!("rlx-kimi-bench-{tag}{hidden}-l{layers}-e{experts}"));
     if !dir.join("config.json").exists() {
         write_synthetic_checkpoint(&dir, &spec)?;
     }

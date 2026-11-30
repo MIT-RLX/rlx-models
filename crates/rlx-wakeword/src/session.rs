@@ -303,7 +303,10 @@ impl WakewordSession {
     /// The logged hops since the last call: `(time ms, score per phrase in [`Self::phrase_ids`]
     /// order)`; an empty score list marks a reset.
     pub fn take_scores(&mut self) -> Vec<(f32, Vec<f32>)> {
-        self.score_log.as_mut().map(std::mem::take).unwrap_or_default()
+        self.score_log
+            .as_mut()
+            .map(std::mem::take)
+            .unwrap_or_default()
     }
 
     pub fn reset(&mut self) {
@@ -410,7 +413,7 @@ impl WakewordSession {
 
             // Only every `score_every_hops`-th hop scores; the others queue their frames.
             self.hops += 1;
-            if self.hops % self.cfg.score_every_hops.max(1) != 0 {
+            if !self.hops.is_multiple_of(self.cfg.score_every_hops.max(1)) {
                 for n in &mut self.nets {
                     n.queue_frames(&frames);
                 }
@@ -429,7 +432,10 @@ impl WakewordSession {
                 })
                 .collect();
             if let Some(log) = &mut self.score_log {
-                log.push((t_ms, self.heads.iter().map(|h| scores[h.net][h.output]).collect()));
+                log.push((
+                    t_ms,
+                    self.heads.iter().map(|h| scores[h.net][h.output]).collect(),
+                ));
             }
             let mut fires: Vec<(String, f32)> = Vec::new();
             // The verifier's scores, computed at most once a hop, when something fires.

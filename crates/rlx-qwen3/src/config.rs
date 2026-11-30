@@ -174,6 +174,11 @@ impl Qwen3Config {
         if !explicit_bias && model_type == "qwen2" {
             cfg.attention_bias = true;
         }
+        // Mistral has no switch: a window it names is every layer's.
+        if model_type == "mistral" && cfg.sliding_window.is_some() {
+            cfg.use_sliding_window = true;
+            cfg.max_window_layers = 0;
+        }
         cfg.fill_derived_defaults()?;
         Ok(cfg)
     }
@@ -261,6 +266,12 @@ impl Qwen3Config {
         } else {
             0
         }
+    }
+
+    /// Tokens layer `idx` sees, its own included; `None` for all before it.
+    pub fn layer_window(&self, idx: usize) -> Option<usize> {
+        self.sliding_window
+            .filter(|&w| w > 0 && self.layer_uses_swa(idx))
     }
 
     /// Does layer `idx` use sliding-window attention?
@@ -379,6 +390,28 @@ mod tests {
         let cfg: Qwen3Config = serde_json::from_str(json).unwrap();
         assert!(!cfg.layer_uses_swa(0));
         assert!(!cfg.layer_uses_swa(1));
+    }
+
+    /// Mistral's config has a `sliding_window` and nothing to switch it on;
+    /// `null` (v0.2 on) is no window. Qwen's needs `use_sliding_window`.
+    #[test]
+    fn a_mistral_window_is_every_layers() {
+        let parse = |model_type: &str, window: &str| {
+            Qwen3Config::from_json_str(&format!(
+                r#"{{
+                    "model_type": "{model_type}", "sliding_window": {window},
+                    "vocab_size": 100, "hidden_size": 64, "intermediate_size": 128,
+                    "num_hidden_layers": 3, "num_attention_heads": 4,
+                    "num_key_value_heads": 2, "max_position_embeddings": 512
+                }}"#
+            ))
+            .unwrap()
+        };
+        let windows = |cfg: &Qwen3Config| (0..3).map(|l| cfg.layer_window(l)).collect::<Vec<_>>();
+        assert_eq!(windows(&parse("mistral", "5")), [Some(5); 3]);
+        assert_eq!(windows(&parse("mistral", "null")), [None; 3]);
+        assert_eq!(windows(&parse("qwen2", "5")), [None; 3]);
+        assert_eq!(windows(&parse("qwen3", "5")), [None; 3]);
     }
 
     #[test]

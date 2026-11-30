@@ -4682,6 +4682,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "lz4_flex"
+version = "0.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f56455fff36934a9500d69062aec1c77037179b6f0669e4d5d6b72b84722d6a3"
+
+[[package]]
 name = "lzma-rust2"
 version = "0.15.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6005,7 +6011,7 @@ dependencies = [
  "flate2",
  "half",
  "hashbrown 0.16.1",
- "lz4_flex",
+ "lz4_flex 0.11.6",
  "num",
  "num-bigint",
  "paste",
@@ -7193,6 +7199,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-autohebb"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-autodiff",
+ "rlx-ir",
+ "rlx-optim",
+ "rlx-runtime",
+]
+
+[[package]]
 name = "rlx-bert"
 version = "0.2.20"
 dependencies = [
@@ -7372,6 +7389,7 @@ dependencies = [
 name = "rlx-collectives"
 version = "0.2.20"
 dependencies = [
+ "half",
  "rlx-cpu",
  "rlx-driver",
  "rlx-ir",
@@ -7551,6 +7569,54 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-deberta"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-autodiff",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-text",
+ "rlx-torch-ckpt",
+ "rlx-tune",
+ "serde_json",
+ "tempfile",
+ "tokenizers",
+]
+
+[[package]]
+name = "rlx-deepdream"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-autodiff",
+ "rlx-ir",
+ "rlx-runtime",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
+name = "rlx-deepdream-web"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "console_error_panic_hook",
+ "js-sys",
+ "rlx-deepdream",
+ "rlx-ir",
+ "rlx-runtime",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "rlx-deepseek"
 version = "0.2.20"
 dependencies = [
@@ -7583,6 +7649,23 @@ dependencies = [
  "rlx-autodiff",
  "rlx-ir",
  "rlx-runtime",
+]
+
+[[package]]
+name = "rlx-depth-pro2"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-dinov3",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -8465,12 +8548,16 @@ version = "0.2.20"
 dependencies = [
  "anyhow",
  "hf-hub",
+ "image",
  "rlx-cli",
  "rlx-flow",
  "rlx-gguf",
  "rlx-ir",
+ "rlx-macros",
  "rlx-models-core",
  "rlx-runtime",
+ "rlx-tensor",
+ "safetensors 0.7.0",
  "serde",
  "serde_json",
  "ureq 2.12.1",
@@ -8603,6 +8690,7 @@ dependencies = [
  "rayon",
  "rlx-autodiff",
  "rlx-cli",
+ "rlx-collectives",
  "rlx-deepseek",
  "rlx-distributed",
  "rlx-flow",
@@ -9422,6 +9510,8 @@ dependencies = [
  "rlx-d1",
  "rlx-dac",
  "rlx-dan",
+ "rlx-deberta",
+ "rlx-depth-pro2",
  "rlx-diamond",
  "rlx-diarize",
  "rlx-dinov2",
@@ -9454,6 +9544,7 @@ dependencies = [
  "rlx-jina-ocr",
  "rlx-jina-v5",
  "rlx-kev",
+ "rlx-kimi-k3",
  "rlx-kittentts",
  "rlx-kittentts2",
  "rlx-kokoro",
@@ -9499,6 +9590,7 @@ dependencies = [
  "rlx-neutrino",
  "rlx-neutts",
  "rlx-nllb",
+ "rlx-nmfp",
  "rlx-nomic",
  "rlx-ocr",
  "rlx-omnicoder",
@@ -9642,6 +9734,7 @@ dependencies = [
  "getrandom 0.2.17",
  "getrandom 0.3.4",
  "js-sys",
+ "rlx-deberta",
  "rlx-embed",
  "rlx-embeddinggemma",
  "rlx-fish",
@@ -9993,6 +10086,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-nmfp"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "rayon",
+ "rlx-cli",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+ "symphonia",
+]
+
+[[package]]
 name = "rlx-nomic"
 version = "0.2.20"
 dependencies = [
@@ -10126,6 +10235,7 @@ version = "0.2.20"
 dependencies = [
  "anyhow",
  "rlx-gemma",
+ "rlx-kimi-k3",
  "rlx-laguna",
  "rlx-lfm",
  "rlx-llama32",
@@ -10313,6 +10423,7 @@ version = "0.2.20"
 dependencies = [
  "anyhow",
  "bincode 1.3.3",
+ "lz4_flex 0.14.2",
  "memmap2",
  "rayon",
  "rlx-dduf",
@@ -10323,6 +10434,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "sha2 0.10.9",
  "xxhash-rust",
  "zip 9.1.3",
  "zstd-rs",
@@ -10451,6 +10563,36 @@ dependencies = [
  "half",
  "rlx-gguf",
  "tempfile",
+]
+
+[[package]]
+name = "rlx-quantc"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "rlx-cpu",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-runtime",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rlx-quantc-lm"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-gguf",
+ "rlx-inkling",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-quantc",
+ "rlx-qwen3",
+ "rlx-runtime",
+ "serde_json",
+ "tokenizers",
 ]
 
 [[package]]
@@ -11055,6 +11197,16 @@ dependencies = [
  "serde_json",
  "tempfile",
  "unicode-normalization",
+]
+
+[[package]]
+name = "rlx-svreg"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-tensor",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -12941,8 +13093,10 @@ dependencies = [
  "symphonia-bundle-mp3",
  "symphonia-codec-aac",
  "symphonia-codec-pcm",
+ "symphonia-codec-vorbis",
  "symphonia-core",
  "symphonia-format-isomp4",
+ "symphonia-format-ogg",
  "symphonia-format-riff",
  "symphonia-metadata",
 ]
@@ -12993,6 +13147,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "symphonia-codec-vorbis"
+version = "0.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f025837c309cd69ffef572750b4a2257b59552c5399a5e49707cc5b1b85d1c73"
+dependencies = [
+ "log",
+ "symphonia-core",
+ "symphonia-utils-xiph",
+]
+
+[[package]]
 name = "symphonia-core"
 version = "0.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -13012,6 +13177,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "243739585d11f81daf8dac8d9f3d18cc7898f6c09a259675fc364b382c30e0a5"
 dependencies = [
  "encoding_rs",
+ "log",
+ "symphonia-core",
+ "symphonia-metadata",
+ "symphonia-utils-xiph",
+]
+
+[[package]]
+name = "symphonia-format-ogg"
+version = "0.5.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b4955c67c1ed3aa8ae8428d04ca8397fbef6a19b2b051e73b5da8b1435639cb"
+dependencies = [
  "log",
  "symphonia-core",
  "symphonia-metadata",

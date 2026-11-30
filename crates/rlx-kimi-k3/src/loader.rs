@@ -475,6 +475,56 @@ impl CheckpointLoader {
             kv_b_proj: self.lin(&format!("{a}.kv_b_proj.weight"), h * (nope + vd), kvl)?,
             g_proj: self.lin(&format!("{a}.g_proj.weight"), h * vd, hidden)?,
             o_proj: self.lin(&format!("{a}.o_proj.weight"), hidden, h * vd)?,
+            indexer: None,
+        })
+    }
+
+    /// [`Self::load_mla`] plus layer `i`'s DSA indexer when the config gives it
+    /// one (Kimi-K3.1).
+    pub fn load_mla_layer(
+        &mut self,
+        tc: &crate::config::KimiLinearConfig,
+        i: usize,
+        layer_prefix: &str,
+        d: MlaDims,
+    ) -> Result<MlaWeights> {
+        let mut w = self.load_mla(layer_prefix, d)?;
+        if let Some(dsa) = tc.dsa_layer(i) {
+            w.indexer = Some(Box::new(self.load_indexer(
+                layer_prefix,
+                dsa,
+                d,
+                tc.rms_norm_eps,
+            )?));
+        }
+        Ok(w)
+    }
+
+    /// A Kimi-K3.1 lightning indexer (`self_attn.indexer.*`).
+    pub fn load_indexer(
+        &mut self,
+        layer_prefix: &str,
+        dsa: &crate::config::DsaConfig,
+        d: MlaDims,
+        eps: f32,
+    ) -> Result<crate::mla::IndexerWeights> {
+        let (nh, hd) = (dsa.index_num_heads, dsa.index_head_dim);
+        anyhow::ensure!(
+            dsa.index_topk_freq == 1,
+            "index_topk_freq {} (shared indexer selections) is not supported",
+            dsa.index_topk_freq
+        );
+        let p = format!("{layer_prefix}.self_attn.indexer");
+        Ok(crate::mla::IndexerWeights {
+            wq_b: self.linear_t(&format!("{p}.wq_b.weight"), nh * hd, d.q_lora_rank)?,
+            wk: self.linear_t(&format!("{p}.wk.weight"), hd, d.hidden)?,
+            k_norm: self.tensor_f32(&format!("{p}.k_norm.weight"))?,
+            k_norm_bias: self.tensor_f32(&format!("{p}.k_norm.bias"))?,
+            weights_proj: self.linear_t(&format!("{p}.weights_proj.weight"), nh, d.hidden)?,
+            n_heads: nh,
+            head_dim: hd,
+            topk: dsa.index_topk,
+            eps: dsa.index_norm_eps.unwrap_or(eps),
         })
     }
 

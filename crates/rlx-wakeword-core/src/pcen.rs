@@ -42,10 +42,20 @@ pub fn pcen_inplace(frames: &mut [f32], n_mels: usize, m: &mut alloc::vec::Vec<f
                 let v = vld1q_f32(fr.as_ptr().add(b));
                 let e = exp4(vmulq_f32(vsubq_f32(v, vdupq_n_f32(2.0)), vdupq_n_f32(10.0)));
                 let l = vld1q_f32(m.as_ptr().add(b));
-                let l = vfmaq_f32(vmulq_f32(vdupq_n_f32(1.0 - PCEN_S), l), vdupq_n_f32(PCEN_S), e);
+                let l = vfmaq_f32(
+                    vmulq_f32(vdupq_n_f32(1.0 - PCEN_S), l),
+                    vdupq_n_f32(PCEN_S),
+                    e,
+                );
                 vst1q_f32(m.as_mut_ptr().add(b), l);
-                let g = exp4(vmulq_f32(vdupq_n_f32(-PCEN_ALPHA), ln4(vaddq_f32(vdupq_n_f32(PCEN_EPS), l))));
-                let y = vsubq_f32(vsqrtq_f32(vfmaq_f32(vdupq_n_f32(PCEN_DELTA), e, g)), vdupq_n_f32(offset));
+                let g = exp4(vmulq_f32(
+                    vdupq_n_f32(-PCEN_ALPHA),
+                    ln4(vaddq_f32(vdupq_n_f32(PCEN_EPS), l)),
+                ));
+                let y = vsubq_f32(
+                    vsqrtq_f32(vfmaq_f32(vdupq_n_f32(PCEN_DELTA), e, g)),
+                    vdupq_n_f32(offset),
+                );
                 vst1q_f32(fr.as_mut_ptr().add(b), y);
             }
             b += 4;
@@ -108,8 +118,9 @@ mod tests {
     /// The fast form stays within rounding of the library form.
     #[test]
     fn fast_matches_the_library_form() {
-        let mut a: alloc::vec::Vec<f32> =
-            (0..600).map(|i| 0.3 + ((i * 37) % 200) as f32 / 100.0).collect();
+        let mut a: alloc::vec::Vec<f32> = (0..600)
+            .map(|i| 0.3 + ((i * 37) % 200) as f32 / 100.0)
+            .collect();
         let mut b = a.clone();
         pcen_inplace(&mut a, 6, &mut alloc::vec::Vec::new());
         pcen_inplace_libm(&mut b, 6, &mut alloc::vec::Vec::new());

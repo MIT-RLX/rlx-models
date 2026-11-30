@@ -57,6 +57,7 @@ fn run_case(device: Device) -> Vec<f32> {
         kv_b_proj: fill(kvl * h * (nope + vd), 4),
         g_proj: fill(hidden * h * vd, 5),
         o_proj: fill(h * vd * hidden, 6),
+        indexer: None,
     };
 
     let mut hir = HirModule::new("mla_smoke");

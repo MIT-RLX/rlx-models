@@ -1,0 +1,65 @@
+MODEL:
+  ARCHITECTURE:
+    BN: layer_norm2d
+    EMB_SZ: 128
+  AUDIO:
+    FS: 8000
+    SEGMENT_DUR: 1.0
+  INPUT:
+    F_MAX: 4000.0
+    F_MIN: 160.0
+    N_MELS: 256
+    SCALE: true
+    STFT_HOP: 256
+    STFT_WIN: 1024
+    DYNAMIC_RANGE: 80
+  LOG_ROOT_DIR: logs/nmfp/fma-nmfp_deg/
+  NAME: nmfp-triplet
+TIME: 2025-03-11_23-11-35
+TRAIN:
+  AUDIO:
+    MAX_OFFSET_DUR_ANCHOR: 0.25
+    MAX_OFFSET_DUR_POS: 0.25
+    PAST_CONTEXT_DUR: 1.0
+    CHUNK_DUR: 30
+    SEGMENT_HOP_DUR: 0.5
+  DEGRADATION:
+    SPEC:
+      CHAIN:
+      - cutout
+      - horizontal
+      HOLE_FILL: zeros
+      N_HOLES: 1
+      PROBS: 1.0
+    TD:
+      BG: true
+      BG_ROOT: ../datasets/neural-music-fp-dataset/degradation/bg/dev/
+      BG_SNR:
+      - 0
+      - 10
+      MIR: true
+      MIR_ROOT: ../datasets/neural-music-fp-dataset/degradation/microphone_ir/dev/
+      PRE_MIR_AMP_RANGE:
+      - 0.1
+      - 1
+      PRE_RIR_AMP_RANGE:
+      - 0.1
+      - 1
+      RIR: true
+      RIR_ROOT: ../datasets/neural-music-fp-dataset/degradation/room_ir/dev/
+  LOSS:
+    LOSS_MODE: triplet
+    MARGIN: 0.5
+    NEG_MODE: semi-hard
+    POS_MODE: hard
+    SQUARED: true
+  LR:
+    ALPHA: 1e-6
+    INITIAL_RATE: 1e-4
+    SCHEDULE: cos
+  MAX_EPOCH: 100
+  MIXED_PRECISION: true
+  MUSIC_DIR: ../datasets/neural-music-fp-dataset/music/dev/train/
+  N_ANCHORS: 512
+  N_POSITIVES_PER_ANCHOR: 2
+  OPTIMIZER: Adam

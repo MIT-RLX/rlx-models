@@ -70,6 +70,7 @@ fn weights(d: MlaDims) -> MlaWeights {
         kv_b_proj: fill(kvl * h * (nope + vd), 4),
         g_proj: fill(hidden * h * vd, 5),
         o_proj: fill(h * vd * hidden, 6),
+        indexer: None,
     }
 }
 
@@ -112,9 +113,19 @@ fn mla_decode_kv_cache_matches_prefill() {
         let ck = g.input("ck", Shape::new(&[1, s_past, hq], DType::F32));
         let cv = g.input("cv", Shape::new(&[1, s_past, hv], DType::F32));
         let mut params = HashMap::new();
-        let (out, nk, nv) =
-            build_mla_decode_step(&mut g, &mut params, "mla", h_node, ck, cv, &w, dims(1))
-                .expect("decode step");
+        let (out, nk, nv, _) = build_mla_decode_step(
+            &mut g,
+            &mut params,
+            "mla",
+            h_node,
+            ck,
+            cv,
+            None,
+            s_past,
+            &w,
+            dims(1),
+        )
+        .expect("decode step");
         g.set_outputs(vec![out, nk, nv]);
         let built = built_from_hir(hir, params).expect("step built");
         let mut c = compile_built(built, d).expect("step compile");

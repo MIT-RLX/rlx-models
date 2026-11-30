@@ -21,12 +21,14 @@ use crate::layer_exec::{
     LayerRouting, LayerSpec, backward_layer, forward_layer_weights, head_loss_backward,
 };
 use crate::source::{HeadWeights, WeightSource};
+use crate::tp::{StreamTpState, TpGroup};
 use crate::train::{AdamW, Batch, TrainSpec, global_norm};
 use anyhow::{Context, Result, ensure};
 use rlx_runtime::Device;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 pub type Params = HashMap<String, Vec<f32>>;
 
@@ -93,6 +95,9 @@ pub struct Stage {
     cache: HashMap<usize, LayerWeights>,
     /// Compiled graphs reused across steps when `opts.cache_layers` is set.
     graphs: std::cell::RefCell<crate::layer_exec::GraphCache>,
+    /// Tensor parallelism: what the [`crate::tp::TpSource`] reading this
+    /// stage's layers learned (see [`StreamTrainer::tensor_parallel`]).
+    tp: Option<(TpGroup, Arc<Mutex<StreamTpState>>)>,
 }
 
 impl Stage {
@@ -119,6 +124,17 @@ impl Stage {
             stashes: HashMap::new(),
             cache: HashMap::new(),
             graphs: Default::default(),
+            tp: None,
+        }
+    }
+
+    /// Initial values the tensor-parallel source has for params `store` does
+    /// not hold yet (each adapter's slice of the single-rank init).
+    fn take_pending(&self, store: &mut Params) {
+        if let Some((_, st)) = &self.tp {
+            for (k, v) in st.lock().expect("tp state").pending.drain() {
+                store.entry(k).or_insert(v);
+            }
         }
     }
 
@@ -159,10 +175,11 @@ impl Stage {
             snaps,
         };
         let mut h = h;
-        let store = std::mem::take(&mut self.store);
+        let mut store = std::mem::take(&mut self.store);
         let res = (|| -> Result<()> {
             for i in self.range.clone() {
                 let lw = self.layer(i)?;
+                self.take_pending(&mut store);
                 let m = stash.snaps.len();
                 let spec = layer_spec(&self.cfg, &self.opts, &self.spec, &store, &self.graphs);
                 let out =
@@ -256,9 +273,29 @@ impl Stage {
     }
 
     /// Sum of squared gradient entries (for a global-norm clip across stages).
+    /// Under tensor parallelism, over the whole model: the split params'
+    /// squares summed across the group (a collective), whole ones once.
     pub fn grad_sq_norm(&self) -> f64 {
-        let n = global_norm(self.grads.values()) as f64;
-        n * n
+        let Some((tp, st)) = &self.tp else {
+            let n = global_norm(self.grads.values()) as f64;
+            return n * n;
+        };
+        let sq = |g: &Vec<f32>| g.iter().map(|x| f64::from(*x) * f64::from(*x)).sum::<f64>();
+        let st = st.lock().expect("tp state");
+        let mut names: Vec<&String> = self.grads.keys().collect();
+        names.sort();
+        let (mut split, mut whole) = (0f64, 0f64);
+        for k in names {
+            if st.sharded.contains(k) {
+                split += sq(&self.grads[k]);
+            } else {
+                whole += sq(&self.grads[k]);
+            }
+        }
+        let mut v = [split as f32];
+        tp.all_reduce_host(&mut v)
+            .unwrap_or_else(|e| panic!("tensor-parallel gradient norm: {e}"));
+        f64::from(v[0]) + whole
     }
 
     /// Apply the accumulated gradients scaled by `scale` (e.g. `1/accum ·
@@ -391,6 +428,18 @@ impl StreamTrainer {
         self
     }
 
+    /// Train one tensor-parallel rank: the trainer was built over a
+    /// [`crate::tp::TpSource`] with the local config, and `state` is that
+    /// source's [`crate::tp::TpSource::state`]. Adapters start as the
+    /// single-rank run's slices and the clip norm spans the group. Combine
+    /// with [`Self::with_comm`] (one [`rlx_tune::share_grad_comm`] handle per
+    /// rank) for data parallel × tensor parallel. Build and run it inside
+    /// [`crate::tp::TpScope::training`].
+    pub fn tensor_parallel(mut self, tp: TpGroup, state: Arc<Mutex<StreamTpState>>) -> Self {
+        self.stage.tp = Some((tp, state));
+        self
+    }
+
     fn head(&mut self) -> Result<HeadWeights> {
         if let Some(h) = &self.head {
             return Ok(h.clone());
@@ -476,7 +525,10 @@ impl StreamTrainer {
                 off += len;
             }
         }
-        let norm = global_norm(self.stage.grads.values()) / n;
+        let norm = match self.stage.tp {
+            Some(_) => self.stage.grad_sq_norm().sqrt() as f32 / n,
+            None => global_norm(self.stage.grads.values()) / n,
+        };
         let clip = match self.stage.opts.clip {
             Some(c) if norm > c && norm.is_finite() => c / norm,
             _ => 1.0,

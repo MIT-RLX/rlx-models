@@ -462,6 +462,24 @@ impl GemmaConfig {
         }
     }
 
+    /// The window prefill's mask gives layer `layer`, `None` when it attends to
+    /// everything before it.
+    pub fn layer_mask_window(&self, layer: usize) -> Option<usize> {
+        match self.layer_attn_options(layer).0 {
+            MaskKind::SlidingWindow(w) => Some(w),
+            _ => None,
+        }
+    }
+
+    /// The window of the sliding layers when a decode graph of `past` cached
+    /// rows can reach beyond it, so those layers need a mask of their own
+    /// (`mask_sliding`). Up to the window, one mask serves every layer.
+    pub fn decode_sliding_window(&self, past: usize) -> Option<usize> {
+        (0..self.num_hidden_layers)
+            .find_map(|l| self.layer_mask_window(l))
+            .filter(|&w| past > w)
+    }
+
     /// Per-layer `(kv_dim, window)` trim spec for `LayerKvCache::trim_sliding_window_per_layer`.
     pub fn sliding_kv_trim_spec(&self, kv_dims: &[usize]) -> Vec<Option<(usize, usize)>> {
         (0..self.num_hidden_layers)
@@ -1131,6 +1149,9 @@ mod tests {
         assert_eq!(cfg.layer_types.len(), 48);
         // Stride-6 sliding-window pattern carried over from Gemma 3.
         assert_eq!(cfg.arch.sliding_window_stride(), 6);
+        // 1024 tokens with the query's own; every sixth layer sees all.
+        assert_eq!(cfg.layer_mask_window(0), Some(1023));
+        assert_eq!(cfg.layer_mask_window(5), None);
     }
 
     /// Regression: Gemma 4 31B Q4_K_M GGUF (unsloth) encodes

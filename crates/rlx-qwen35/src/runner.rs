@@ -795,6 +795,7 @@ impl Qwen35RunnerBuilder {
                         | rlx_gguf::GgmlType::Q8K
                         | rlx_gguf::GgmlType::Q1_0
                         | rlx_gguf::GgmlType::Q2_0
+                        | rlx_gguf::GgmlType::PQ2_0
                 )
             }) {
                 return true;
@@ -1447,7 +1448,9 @@ fn finish_build(
     let initial_prefill_bucket = rlx_ir::env::var("RLX_QWEN35_PREFILL_BUCKET0")
         .and_then(|v| v.parse::<usize>().ok())
         .map(|v| v.clamp(1, prefill_seq))
-        .unwrap_or_else(|| prefill_bucket_for(rlx_core::min_prefill_bucket(device), prefill_seq, device));
+        .unwrap_or_else(|| {
+            prefill_bucket_for(rlx_core::min_prefill_bucket(device), prefill_seq, device)
+        });
 
     // A hidden-prefill runner takes its prompts as embeddings: the text
     // prefill graph may never run, and compiled at load it holds a whole copy

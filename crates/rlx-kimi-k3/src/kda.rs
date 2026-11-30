@@ -5,10 +5,10 @@
 //!
 //! Per KimiDeltaAttention (modeling_kimi_linear.py): q/k/v projections, each
 //! through a causal short conv (kernel 4) + silu; L2-normed q/k; a **per-channel**
-//! log-decay gate `-exp(A_log)·softplus(f_b(f_a(x)) + dt_bias)` (clamped to
-//! `gate_lower_bound`); sigmoid `beta`; the [`Op::GatedDeltaNet`] recurrence with
+//! log-decay gate (`gate_lower_bound · sigmoid(exp(A_log)·(f_b(f_a(x)) + dt_bias))`
+//! on Kimi-K3); sigmoid `beta`; the [`Op::GatedDeltaNet`] recurrence with
 //! the per-channel gate (`gated_delta_net_pc`); a gated-RMSNorm output
-//! (`rms_norm(scan · sigmoid(g_proj(x)))`); `o_proj`; residual add.
+//! (`rms_norm(scan) · sigmoid(g_proj(x))`); `o_proj`; residual add.
 
 use crate::common::{
     WeightQuant, act, bf16_backbone_active, emit_int8_resident, fake_quant_weight,
@@ -76,7 +76,7 @@ pub struct KdaWeights {
     pub f_a: Vec<f32>,     // [hidden, head_dim]
     pub f_b: Vec<f32>,     // [head_dim, proj]
     pub dt_bias: Vec<f32>, // [proj]
-    pub a_log: Vec<f32>,   // [head_dim] (per channel-within-head)
+    pub a_log: Vec<f32>,   // [≥ num_heads] (one per head; the checkpoint pads it)
     pub b_proj: Vec<f32>,  // [hidden, num_heads]
     pub g_proj: Vec<f32>,  // [hidden, proj]
     pub o_norm: Vec<f32>,  // [head_dim]
@@ -149,16 +149,19 @@ fn fused_input_proj(
     // channel scales are column-independent); the bf16-backbone path is untouched.
     if crate::common::canonical_params() {
         // One matmul per checkpoint tensor, under its checkpoint module name.
-        let mut lin = |name: &str, wi: &[f32], out: usize| {
-            linear(g, params, prefix, name, x2d, wi, hidden, out)
+        // The head-sharded projections read the input through `enter`; `f_a`
+        // is replicated and reads it plain (see `crate::tp::enter`).
+        let xs = crate::tp::enter(g, x2d);
+        let mut lin = |name: &str, x: HirNodeId, wi: &[f32], out: usize| {
+            linear(g, params, prefix, name, x, wi, hidden, out)
         };
         return (
-            lin("q_proj", &w.q_proj, proj),
-            lin("k_proj", &w.k_proj, proj),
-            lin("v_proj", &w.v_proj, proj),
-            lin("f_a_proj", &w.f_a, hd),
-            lin("b_proj", &w.b_proj, h),
-            lin("g_proj", &w.g_proj, proj),
+            lin("q_proj", xs, &w.q_proj, proj),
+            lin("k_proj", xs, &w.k_proj, proj),
+            lin("v_proj", xs, &w.v_proj, proj),
+            lin("f_a_proj", x2d, &w.f_a, hd),
+            lin("b_proj", xs, &w.b_proj, h),
+            lin("g_proj", xs, &w.g_proj, proj),
         );
     }
     let parts: [(&[f32], usize, &str); 6] = [
@@ -359,6 +362,107 @@ fn depthwise_conv1d_causal(
     acc.expect("conv kernel size >= 1") // [b, s, channels]
 }
 
+/// KDA's output norm: `rms_norm(scan, o_norm) · sigmoid(g2)` over each head's
+/// `head_dim` channels — normalize **then** gate, as Moonshot's
+/// `FusedRMSNormGated(activation="sigmoid")` does. `g2` is the `[rows, proj]`
+/// gate projection. Returns `(output [b,s,h,hd], sigmoid(g2))`.
+fn gated_out_norm(
+    g: &mut HirMut,
+    params: &mut Params,
+    prefix: &str,
+    scan: HirNodeId,
+    g2: HirNodeId,
+    w: &KdaWeights,
+    d: KdaDims,
+) -> (HirNodeId, HirNodeId) {
+    let (b, s, h, hd) = (d.batch, d.seq, d.num_heads, d.head_dim);
+    let g2 = g.reshape_(g2, vec![b as i64, s as i64, h as i64, hd as i64]);
+    let g2_sig = sigmoid(g, g2, Shape::new(&[b, s, h, hd], DType::F32));
+    let o_norm_w = reg(
+        g,
+        params,
+        &format!("{prefix}.o_norm"),
+        w.o_norm.clone(),
+        &[hd],
+    );
+    let zero_beta = reg(
+        g,
+        params,
+        &format!("{prefix}.o_norm.zero_beta"),
+        vec![0f32; hd],
+        &[hd],
+    );
+    // replicated params applied to each rank's heads
+    let o_norm_w = crate::tp::enter(g, o_norm_w);
+    let zero_beta = crate::tp::enter(g, zero_beta);
+    let normed = g.rms_norm(scan, o_norm_w, zero_beta, d.eps);
+    (g.mul(normed, g2_sig), g2_sig)
+}
+
+/// The per-channel log-decay `g_log [b,s,h,hd]` from the `f_a` projection
+/// (`[rows, head_dim]`), as Moonshot's KDA kernels compute it
+/// (`fused_recurrent_kda` / `chunk_kda`, `use_gate_in_kernel`):
+///
+/// * with `gate_lower_bound` (Kimi-K3, -5): `lb · sigmoid(exp(A_log[h]) · x)`,
+/// * without (Kimi-Linear): `-exp(A_log[h]) · softplus(x)`,
+///
+/// where `x = f_b(f_a) + dt_bias`. The bound is not a clamp: it switches the
+/// activation, so the decay is in `(lb, 0)` and smooth. `A_log` holds one value
+/// per **head**; the checkpoint pads it (128 entries for fewer heads), and only
+/// the first `num_heads` are read — as vLLM's loader and llama.cpp's converter do.
+fn decay_gate(
+    g: &mut HirMut,
+    params: &mut Params,
+    prefix: &str,
+    f_a: HirNodeId,
+    w: &KdaWeights,
+    d: KdaDims,
+) -> HirNodeId {
+    let (b, s, h, hd) = (d.batch, d.seq, d.num_heads, d.head_dim);
+    let proj = d.proj();
+    let bshd = [b, s, h, hd];
+    let f = DType::F32;
+    let f_a_in = crate::tp::enter(g, f_a);
+    let f_b = linear(g, params, prefix, "f_b_proj", f_a_in, &w.f_b, hd, proj);
+    let x = g.reshape_(f_b, vec![b as i64, s as i64, h as i64, hd as i64]);
+    let dt = reg(
+        g,
+        params,
+        &format!("{prefix}.dt_bias"),
+        w.dt_bias.clone(),
+        &[proj],
+    );
+    let dt = g.reshape_(dt, vec![1, 1, h as i64, hd as i64]);
+    let x = g.add(x, dt);
+    assert!(
+        w.a_log.len() >= h,
+        "{prefix}.A_log has {} entries for {h} heads",
+        w.a_log.len()
+    );
+    let a_log = reg(
+        g,
+        params,
+        &format!("{prefix}.A_log"),
+        w.a_log[..h].to_vec(),
+        &[h],
+    );
+    let a_log = g.reshape_(a_log, vec![1, 1, h as i64, 1]);
+    let a = act(g, Activation::Exp, a_log, Shape::new(&[1, 1, h, 1], f));
+    match d.gate_lower_bound {
+        Some(lb) => {
+            let ax = g.mul(a, x);
+            let sg = sigmoid(g, ax, Shape::new(&bshd, f));
+            let lb_c = scalar_const(g, lb);
+            g.mul(sg, lb_c)
+        }
+        None => {
+            let sp = softplus(g, x, &bshd);
+            let neg_a = act(g, Activation::Neg, a, Shape::new(&[1, 1, h, 1], f));
+            g.mul(neg_a, sp)
+        }
+    }
+}
+
 /// Build one KDA layer on the (already input-normed) `h_in` `[batch, seq, hidden]`;
 /// returns the **raw** attention output `[batch, seq, hidden]` (no residual — the
 /// caller / AttnRes accumulation owns it).
@@ -432,51 +536,7 @@ pub fn build_kda_layer(
     tap(g, format!("{prefix}.v"), vh);
 
     // (4) per-channel log-decay gate g_log [b,s,h,hd]  (f_a from the fused proj)
-    let f_b = linear(g, params, prefix, "f_b_proj", f_a, &w.f_b, hd, proj);
-    let gate = g.reshape_(f_b, vec![b as i64, s as i64, h as i64, hd as i64]);
-    let dt = reg(
-        g,
-        params,
-        &format!("{prefix}.dt_bias"),
-        w.dt_bias.clone(),
-        &[proj],
-    );
-    let dt = g.reshape_(dt, vec![1, 1, h as i64, hd as i64]);
-    let biased = g.add(gate, dt);
-    let sp = softplus(g, biased, &bshd);
-    // A_log is `[head_dim]` (per channel-within-head, shared across heads) in the
-    // real checkpoint — broadcast as `[1,1,1,hd]`, not per-head.
-    let a_log = reg(
-        g,
-        params,
-        &format!("{prefix}.A_log"),
-        w.a_log.clone(),
-        &[hd],
-    );
-    let a_log = g.reshape_(a_log, vec![1, 1, 1, hd as i64]);
-    let a_exp = act(
-        g,
-        Activation::Exp,
-        a_log,
-        Shape::new(&[1, 1, 1, hd], DType::F32),
-    );
-    let neg_a = act(
-        g,
-        Activation::Neg,
-        a_exp,
-        Shape::new(&[1, 1, 1, hd], DType::F32),
-    );
-    let mut g_log = g.mul(neg_a, sp); // -exp(A_log) * softplus(...)  [b,s,h,hd]
-    if let Some(lb) = d.gate_lower_bound {
-        // g_log ≤ 0 always (−exp·softplus), so max(g_log, lb) == clamp(lb, 0):
-        // one native Clamp instead of sub→relu→add (3 elementwise passes over
-        // [b,s,h,hd] × 69 KDA layers).
-        g_log = g.add_node(
-            Op::Clamp { min: lb, max: 0.0 },
-            vec![g_log],
-            Shape::new(&bshd, DType::F32),
-        );
-    }
+    let g_log = decay_gate(g, params, prefix, f_a, w, d);
 
     // (5) beta = sigmoid(b_proj(x)) [b,s,h]  (b_proj from the fused proj)
     let beta = sigmoid(g, beta, Shape::new(&[rows, h], DType::F32));
@@ -517,27 +577,10 @@ pub fn build_kda_layer(
         )
     };
 
-    // (7) FusedRMSNormGated(sigmoid): rms_norm(scan * sigmoid(g_proj(x)))  (g from fused)
-    let g2 = g.reshape_(g2, vec![b as i64, s as i64, h as i64, hd as i64]);
-    let g2_sig = sigmoid(g, g2, Shape::new(&bshd, DType::F32));
+    // (7) FusedRMSNormGated(sigmoid): rms_norm(scan, o_norm) * sigmoid(g_proj(x))
     tap(g, format!("{prefix}.scan"), scan);
+    let (o, g2_sig) = gated_out_norm(g, params, prefix, scan, g2, w, d);
     tap(g, format!("{prefix}.out_gate"), g2_sig);
-    let gated = g.mul(scan, g2_sig);
-    let o_norm_w = reg(
-        g,
-        params,
-        &format!("{prefix}.o_norm"),
-        w.o_norm.clone(),
-        &[hd],
-    );
-    let zero_beta = reg(
-        g,
-        params,
-        &format!("{prefix}.o_norm.zero_beta"),
-        vec![0f32; hd],
-        &[hd],
-    );
-    let o = g.rms_norm(gated, o_norm_w, zero_beta, d.eps);
     tap(g, format!("{prefix}.o_norm_out"), o);
 
     // (8) o_proj → raw attention output (the residual is added by the caller /
@@ -700,45 +743,7 @@ pub fn build_kda_decode_step(
     let q_l2 = l2_norm(g, qh, &bshd, d.eps);
     let k_l2 = l2_norm(g, kh, &bshd, d.eps);
 
-    let f_b = linear(g, params, prefix, "f_b_proj", f_a, &w.f_b, hd, proj);
-    let gate = g.reshape_(f_b, vec![b as i64, s as i64, h as i64, hd as i64]);
-    let dt = reg(
-        g,
-        params,
-        &format!("{prefix}.dt_bias"),
-        w.dt_bias.clone(),
-        &[proj],
-    );
-    let dt = g.reshape_(dt, vec![1, 1, h as i64, hd as i64]);
-    let biased = g.add(gate, dt);
-    let sp = softplus(g, biased, &bshd);
-    let a_log = reg(
-        g,
-        params,
-        &format!("{prefix}.A_log"),
-        w.a_log.clone(),
-        &[hd],
-    );
-    let a_log = g.reshape_(a_log, vec![1, 1, 1, hd as i64]);
-    let a_exp = act(
-        g,
-        Activation::Exp,
-        a_log,
-        Shape::new(&[1, 1, 1, hd], DType::F32),
-    );
-    let neg_a = act(
-        g,
-        Activation::Neg,
-        a_exp,
-        Shape::new(&[1, 1, 1, hd], DType::F32),
-    );
-    let mut g_log = g.mul(neg_a, sp);
-    if let Some(lb) = d.gate_lower_bound {
-        let lb_c = scalar_const(g, lb);
-        let shifted = g.sub(g_log, lb_c);
-        let relu = g.relu(shifted);
-        g_log = g.add(lb_c, relu);
-    }
+    let g_log = decay_gate(g, params, prefix, f_a, w, d);
 
     let beta = sigmoid(g, beta, Shape::new(&[rows, h], DType::F32));
     let beta = g.reshape_(beta, vec![b as i64, s as i64, h as i64]);
@@ -761,24 +766,7 @@ pub fn build_kda_decode_step(
         Shape::new(&bshd, DType::F32),
     );
 
-    let g2 = g.reshape_(g2, vec![b as i64, s as i64, h as i64, hd as i64]);
-    let g2_sig = sigmoid(g, g2, Shape::new(&bshd, DType::F32));
-    let gated = g.mul(scan, g2_sig);
-    let o_norm_w = reg(
-        g,
-        params,
-        &format!("{prefix}.o_norm"),
-        w.o_norm.clone(),
-        &[hd],
-    );
-    let zero_beta = reg(
-        g,
-        params,
-        &format!("{prefix}.o_norm.zero_beta"),
-        vec![0f32; hd],
-        &[hd],
-    );
-    let o = g.rms_norm(gated, o_norm_w, zero_beta, d.eps);
+    let (o, _) = gated_out_norm(g, params, prefix, scan, g2, w, d);
     let o2d = g.reshape_(o, vec![rows as i64, proj as i64]);
     let attn = linear(g, params, prefix, "o_proj", o2d, &w.o_proj, proj, hidden);
     let out = g.reshape_(attn, vec![b as i64, s as i64, hidden as i64]);

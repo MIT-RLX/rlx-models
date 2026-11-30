@@ -880,7 +880,7 @@ impl<'a> GemmaFlow<'a> {
         let moe_n_ff = cfg.expert_ffn_dim();
         // The sliding layers that mask with `mask_local`.
         let local: Vec<bool> = (0..num_layers)
-            .map(|i| windowed && !cfg.is_full_attention_layer(i))
+            .map(|i| windowed && cfg.layer_mask_window(i).is_some())
             .collect();
         flow = flow.repeat_layers(num_layers, {
             let sink = kv_out.clone();
@@ -1153,6 +1153,9 @@ impl<'a> GemmaFlow<'a> {
         if o.use_custom_mask {
             f = f.custom_mask();
         }
+        if o.windowed_mask && cfg.decode_sliding_window(o.past_seq).is_some() {
+            f = f.windowed_mask();
+        }
         if let Some(p) = o.profile.clone() {
             f = f.profile(p);
         }
@@ -1200,6 +1203,9 @@ pub struct GemmaDecodeOpts {
     pub past_seq: usize,
     pub dynamic_past: bool,
     pub use_custom_mask: bool,
+    /// With `use_custom_mask`: sliding layers read `mask_local` when the cache
+    /// can outgrow their window ([`GemmaConfig::decode_sliding_window`]).
+    pub windowed_mask: bool,
     pub profile: Option<CompileProfile>,
     /// EAGLE3 layer-input tap: target layer indices whose
     /// pre-attention-norm hidden states should be emitted as extra
@@ -1218,6 +1224,7 @@ impl GemmaDecodeOpts {
             past_seq,
             dynamic_past: false,
             use_custom_mask: false,
+            windowed_mask: false,
             profile: None,
             aux_hidden_layer_ids: Vec::new(),
         }

@@ -81,7 +81,10 @@ pub mod neon {
         // SAFETY: NEON is part of aarch64.
         unsafe {
             let x = vminq_f32(vmaxq_f32(x, vdupq_n_f32(-87.3)), vdupq_n_f32(88.7));
-            let n = vrndmq_f32(vaddq_f32(vmulq_f32(x, vdupq_n_f32(LOG2E)), vdupq_n_f32(0.5)));
+            let n = vrndmq_f32(vaddq_f32(
+                vmulq_f32(x, vdupq_n_f32(LOG2E)),
+                vdupq_n_f32(0.5),
+            ));
             let r = vfmaq_f32(x, n, vdupq_n_f32(-LN2_HI));
             let r = vfmaq_f32(r, n, vdupq_n_f32(-LN2_LO));
             let mut p = vdupq_n_f32(EXP_P[0]);
@@ -90,7 +93,10 @@ pub mod neon {
             }
             let r2 = vmulq_f32(r, r);
             let y = vaddq_f32(vfmaq_f32(r, p, r2), vdupq_n_f32(1.0));
-            let scale = vreinterpretq_f32_s32(vshlq_n_s32::<23>(vaddq_s32(vcvtq_s32_f32(n), vdupq_n_s32(127))));
+            let scale = vreinterpretq_f32_s32(vshlq_n_s32::<23>(vaddq_s32(
+                vcvtq_s32_f32(n),
+                vdupq_n_s32(127),
+            )));
             vmulq_f32(y, scale)
         }
     }
@@ -105,7 +111,10 @@ pub mod neon {
                 vreinterpretq_s32_u32(vandq_u32(vshrq_n_u32::<23>(bits), vdupq_n_u32(0xff))),
                 vdupq_n_s32(126),
             );
-            let m = vreinterpretq_f32_u32(vorrq_u32(vandq_u32(bits, vdupq_n_u32(0x007f_ffff)), vdupq_n_u32(0x3f00_0000)));
+            let m = vreinterpretq_f32_u32(vorrq_u32(
+                vandq_u32(bits, vdupq_n_u32(0x007f_ffff)),
+                vdupq_n_u32(0x3f00_0000),
+            ));
             let small = vcltq_f32(m, vdupq_n_f32(SQRT_HALF));
             let e = vsubq_s32(e, vreinterpretq_s32_u32(vandq_u32(small, vdupq_n_u32(1))));
             // m + m − 1 where small, else m − 1.
@@ -136,7 +145,10 @@ mod tests {
             assert!(((a - b) / b).abs() < 3e-7, "exp({x}) = {a}, want {b}");
             let y = 1e-30f32 * (1.0 + i as f32).powf(6.0);
             let (a, b) = (ln(y), y.ln());
-            assert!((a - b).abs() <= 3e-7 * b.abs().max(1.0), "ln({y}) = {a}, want {b}");
+            assert!(
+                (a - b).abs() <= 3e-7 * b.abs().max(1.0),
+                "ln({y}) = {a}, want {b}"
+            );
         }
     }
 
@@ -146,7 +158,12 @@ mod tests {
     fn neon_matches_scalar_bit_for_bit() {
         use core::arch::aarch64::*;
         for i in 0..5_000 {
-            let xs = [-60.0 + i as f32 * 0.024, 0.37 * i as f32 - 900.0, 1.5, -0.25 - i as f32 * 1e-3];
+            let xs = [
+                -60.0 + i as f32 * 0.024,
+                0.37 * i as f32 - 900.0,
+                1.5,
+                -0.25 - i as f32 * 1e-3,
+            ];
             let ys = xs.map(|x| x.abs() + 1e-6);
             let (mut e, mut l) = ([0.0f32; 4], [0.0f32; 4]);
             // SAFETY: NEON is part of aarch64; four-float arrays.

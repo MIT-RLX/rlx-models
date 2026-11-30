@@ -84,6 +84,16 @@ pub async fn chat_completions(
     };
     let model = req.model.clone();
 
+    // Kimi-K3 prompts end in its channel markers; then whether the reply
+    // starts inside the think channel.
+    let tail: String = genreq.prompt_ids[genreq.prompt_ids.len().saturating_sub(4)..]
+        .iter()
+        .map(|&t| engine.decode_token(t))
+        .collect();
+    let kimi = tail
+        .contains("<|sep|>")
+        .then(|| rlx_text::kimi_k3::KimiStream::prompt_opens_think(&tail));
+
     if req.stream {
         let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(64);
         let eng = engine.clone();
@@ -96,34 +106,81 @@ pub async fn chat_completions(
                 &model,
                 Delta {
                     role: Some("assistant"),
-                    content: None,
+                    ..Delta::default()
                 },
                 None,
             )));
+            // Kimi-K3 replies are split into channels as they arrive.
+            let mut kimi = kimi.map(rlx_text::kimi_k3::KimiStream::new);
+            let send_delta = |d: rlx_text::kimi_k3::StreamDelta| -> bool {
+                let some = |s: String| (!s.is_empty()).then_some(s);
+                if d.reasoning.is_empty() && d.content.is_empty() {
+                    return true;
+                }
+                tx.blocking_send(Ok(chunk_event(
+                    &id,
+                    created,
+                    &model,
+                    Delta {
+                        content: some(d.content),
+                        reasoning_content: some(d.reasoning),
+                        ..Delta::default()
+                    },
+                    None,
+                )))
+                .is_ok()
+            };
             let mut emit = |item: StreamItem| -> bool {
                 match item {
-                    StreamItem::Token { text, .. } => tx
-                        .blocking_send(Ok(chunk_event(
-                            &id,
-                            created,
-                            &model,
-                            Delta {
-                                role: None,
-                                content: Some(text),
-                            },
-                            None,
-                        )))
-                        .is_ok(),
+                    StreamItem::Token { text, .. } => match kimi.as_mut() {
+                        Some(k) => send_delta(k.push(&text)),
+                        None => tx
+                            .blocking_send(Ok(chunk_event(
+                                &id,
+                                created,
+                                &model,
+                                Delta {
+                                    content: Some(text),
+                                    ..Delta::default()
+                                },
+                                None,
+                            )))
+                            .is_ok(),
+                    },
                     StreamItem::Done { finish_reason, .. } => {
+                        let mut finish = finish_reason.as_str().to_string();
+                        if let Some(k) = kimi.take() {
+                            let (d, calls) = k.finish();
+                            send_delta(d);
+                            if !calls.is_empty() {
+                                let out = tool_calls_out(&calls, "call");
+                                let _ = tx.blocking_send(Ok(chunk_event(
+                                    &id,
+                                    created,
+                                    &model,
+                                    Delta {
+                                        tool_calls: Some(
+                                            out.into_iter()
+                                                .enumerate()
+                                                .map(|(i, call)| ToolCallDelta {
+                                                    index: i as u32,
+                                                    call,
+                                                })
+                                                .collect(),
+                                        ),
+                                        ..Delta::default()
+                                    },
+                                    None,
+                                )));
+                                finish = "tool_calls".into();
+                            }
+                        }
                         let _ = tx.blocking_send(Ok(chunk_event(
                             &id,
                             created,
                             &model,
-                            Delta {
-                                role: None,
-                                content: None,
-                            },
-                            Some(finish_reason.as_str().to_string()),
+                            Delta::default(),
+                            Some(finish),
                         )));
                         let _ = tx.blocking_send(Ok(Event::default().data("[DONE]")));
                         true
@@ -189,8 +246,24 @@ pub async fn chat_completions(
         content: lp_content,
     });
 
-    // Detect tool calls in the completed text and surface them OpenAI-style.
-    let parsed = rlx_text::tool_parse::detect_and_parse(&content);
+    // Kimi-K3 replies carry their channels as markers: report the response
+    // channel as content and the think channel as `reasoning_content`.
+    let (content, reasoning_content, parsed) =
+        if kimi.is_some() || rlx_text::kimi_k3::is_kimi_output(&content) {
+            let mut k = rlx_text::kimi_k3::KimiStream::new(kimi == Some(true));
+            let first = k.push(&content);
+            let (rest, calls) = k.finish();
+            let reasoning = first.reasoning + &rest.reasoning;
+            (
+                first.content + &rest.content,
+                (!reasoning.is_empty()).then_some(reasoning),
+                calls,
+            )
+        } else {
+            // Detect tool calls in the completed text and surface them OpenAI-style.
+            let parsed = rlx_text::tool_parse::detect_and_parse(&content);
+            (content, None, parsed)
+        };
     let (tool_calls, finish) = if parsed.is_empty() {
         (None, finish)
     } else {
@@ -210,6 +283,7 @@ pub async fn chat_completions(
             message: RespMessage {
                 role: "assistant",
                 content,
+                reasoning_content,
                 tool_calls,
             },
             finish_reason: finish,

@@ -25,6 +25,7 @@ rlx-qwen35 = { workspace = true, optional = true }
 rlx-gemma = { workspace = true, optional = true }
 rlx-llama32 = { workspace = true, optional = true }
 rlx-lfm = { workspace = true, optional = true }
+rlx-kimi-k3 = { workspace = true, optional = true }
 
 [features]
 default = []
@@ -33,8 +34,9 @@ qwen35 = ["dep:rlx-qwen35"]
 gemma = ["dep:rlx-gemma"]
 llama32 = ["dep:rlx-llama32"]
 lfm = ["dep:rlx-lfm"]
+kimi-k3 = ["dep:rlx-kimi-k3"]
 # All chat LM engines known to this binary.
-all-engines = ["laguna", "qwen35", "gemma", "llama32", "lfm"]
+all-engines = ["laguna", "qwen35", "gemma", "llama32", "lfm", "kimi-k3"]
 metal = [
     "rlx-qwen3/metal",
     "rlx-runtime/metal",
@@ -43,6 +45,7 @@ metal = [
     "rlx-gemma?/metal",
     "rlx-llama32?/metal",
     "rlx-lfm?/metal",
+    "rlx-kimi-k3?/metal",
 ]
 mlx = [
     "rlx-qwen3/mlx",
@@ -52,6 +55,7 @@ mlx = [
     "rlx-gemma?/mlx",
     "rlx-llama32?/mlx",
     "rlx-lfm?/mlx",
+    "rlx-kimi-k3?/mlx",
 ]
 cuda = [
     "rlx-qwen3/cuda",
@@ -61,6 +65,7 @@ cuda = [
     "rlx-gemma?/cuda",
     "rlx-llama32?/cuda",
     "rlx-lfm?/cuda",
+    "rlx-kimi-k3?/cuda",
 ]
 gpu = [
     "rlx-qwen3/gpu",
@@ -70,6 +75,7 @@ gpu = [
     "rlx-gemma?/gpu",
     "rlx-llama32?/gpu",
     "rlx-lfm?/gpu",
+    "rlx-kimi-k3?/gpu",
 ]
 coreml = [
     "rlx-qwen3/coreml",

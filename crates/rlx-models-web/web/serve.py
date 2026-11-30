@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    server_root = ROOT  # `--root` replaces it
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         ".wasm": "application/wasm",
@@ -23,7 +24,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     }
 
     def __init__(self, *a, **kw):
-        super().__init__(*a, directory=str(ROOT), **kw)
+        super().__init__(*a, directory=str(self.server_root), **kw)
 
     def end_headers(self):
         # A dev server: never let the browser keep a stale module. Chrome
@@ -97,7 +98,9 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--once", action="store_true", help="exit after the first POST /__result")
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--root", type=Path, default=ROOT, help="directory to serve (default: the repo root)")
     args = ap.parse_args()
+    Handler.server_root = args.root.resolve()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     srv.once, srv.verbose = args.once, args.verbose
     print(f"http://127.0.0.1:{args.port}/crates/rlx-models-web/web/", file=sys.stderr, flush=True)

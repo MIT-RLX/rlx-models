@@ -835,6 +835,14 @@ pub struct Trainer<'c> {
     /// the optimizer apply from `opt` when present.
     muon: Option<MuonGroup>,
     step: usize,
+    tp: Option<TpNorm<'c>>,
+}
+
+/// How [`Trainer::tensor_parallel`] completes the gradient norm.
+struct TpNorm<'c> {
+    sum: Box<dyn Fn(&mut [f32]) + Send + Sync + 'c>,
+    /// Per `wrt` slot: this rank holds a slice of it.
+    sharded: Vec<bool>,
 }
 
 impl<'c> Trainer<'c> {
@@ -952,7 +960,30 @@ impl<'c> Trainer<'c> {
             opt,
             muon,
             step: 0,
+            tp: None,
         })
+    }
+
+    /// Train one rank of a tensor-parallel model: `sharded` says which
+    /// trainable params this rank holds a slice of; every other one is whole,
+    /// with the same gradient on every rank. `sum` adds a buffer across the
+    /// ranks (all of them call it together). Only the gradient-norm clip
+    /// changes: the global norm is the slices' squares summed over ranks plus
+    /// the whole params' once, so every rank applies one scale.
+    pub fn tensor_parallel(
+        &mut self,
+        sum: Box<dyn Fn(&mut [f32]) + Send + Sync + 'c>,
+        sharded: &dyn Fn(&str) -> bool,
+    ) -> Result<()> {
+        if self.sharded || self.overlap_dp || self.muon.is_some() {
+            bail!(
+                "tensor parallelism trains with the plain optimizer step: no \
+                 optimizer-state sharding, overlapped reduce or Muon"
+            );
+        }
+        let sharded = self.wrt.iter().map(|s| sharded(&s.name)).collect();
+        self.tp = Some(TpNorm { sum, sharded });
+        Ok(())
     }
 
     /// Run one optimization step: `grad_accum` micro-batches from `next_batch`,
@@ -1098,7 +1129,26 @@ impl<'c> Trainer<'c> {
             // The reduced gradient is identical on every rank, so the global
             // norm (and clip scale) match without any extra communication.
             if let Some(max) = self.cfg.max_grad_norm {
-                let ss = self.gbucket[..real_len].iter().map(|g| g * g).sum::<f32>();
+                let ss = match &self.tp {
+                    Some(tp) => {
+                        let (mut part, mut whole) = (0f32, 0f32);
+                        for (&(off, len), &sh) in self.layout.iter().zip(&tp.sharded) {
+                            let s = self.gbucket[off..off + len]
+                                .iter()
+                                .map(|g| g * g)
+                                .sum::<f32>();
+                            if sh {
+                                part += s;
+                            } else {
+                                whole += s;
+                            }
+                        }
+                        let mut v = [part];
+                        (tp.sum)(&mut v);
+                        v[0] + whole
+                    }
+                    None => self.gbucket[..real_len].iter().map(|g| g * g).sum::<f32>(),
+                };
                 let s = clip_scale(ss, max);
                 if s != 1.0 {
                     self.gbucket[..real_len].iter_mut().for_each(|g| *g *= s);

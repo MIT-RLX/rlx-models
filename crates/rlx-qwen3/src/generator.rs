@@ -840,7 +840,11 @@ impl Qwen3Generator {
         native_packed_gguf: Option<String>,
         device: Device,
     ) -> Self {
-        let max_past = cfg.max_position_embeddings.clamp(1, 4096);
+        // Twice a window, so a resident cache has room to grow between trims
+        // (`rotate_cache_if_sliding`).
+        let max_past = cfg
+            .max_position_embeddings
+            .clamp(1, 4096.max(2 * cfg.layer_window(0).unwrap_or(0)));
         let retention = retention_from_env(cfg.kv_proj_dim());
         // `rotate_cache_if_sliding` drains the host mirror; the CPU resident
         // handle is not rebound after a rotation, so windowed models keep the
@@ -1709,7 +1713,7 @@ impl Qwen3Generator {
         cache_mut.past_len = past_seq + 1;
         cache_mut.layers_k = new_k;
         cache_mut.layers_v = new_v;
-        // Sliding-window: keep only the last `window` cached positions.
+        // Sliding-window: keep only the positions the next token still sees.
         self.rotate_cache_if_sliding();
         // Selective retention (Stage 2): reshape the resident K/V per policy.
         self.apply_retention();
@@ -1956,19 +1960,36 @@ impl Qwen3Generator {
         compiled
     }
 
-    /// For sliding-window models, trim the KV cache to its last `window`
-    /// positions (a rotating cache). With absolute-position RoPE in the decode
-    /// step, this gives windowed attention at O(window) memory instead of
-    /// O(sequence). A no-op for non-windowed models.
+    /// For sliding-window models, trim the KV cache to its last `window - 1`
+    /// positions (a rotating cache): with the next token, the window. With
+    /// absolute-position RoPE in the decode step, this gives windowed attention
+    /// at O(window) memory instead of O(sequence). A no-op for non-windowed
+    /// models. A device-resident cache is bound again, whole, after a trim, so it
+    /// first grows to two windows (or the last bucket); the step's own mask hides
+    /// the rows past the window.
     fn rotate_cache_if_sliding(&mut self) {
         let w = match (self.cfg.use_sliding_window, self.cfg.sliding_window) {
-            (true, Some(w)) if w > 0 => w,
+            (true, Some(w)) if w > 0 => w - 1,
             _ => return,
         };
+        // A layer that sees everything needs the rows; the windowed ones mask
+        // theirs in the graph.
+        if (0..self.cfg.num_hidden_layers).any(|l| !self.cfg.layer_uses_swa(l)) {
+            return;
+        }
         let kv_dim = self.cfg.kv_proj_dim();
+        if self.use_gpu_kv
+            && let Some(past) = self.cache.as_ref().map(|c| c.past_len)
+            && past < 2 * (w + 1)
+            && let Some(c) = self.decode_compile_cache.as_ref()
+            && c.bucket_for(decode_key(past)).is_some()
+        {
+            return;
+        }
         if let Some(cache) = self.cache.as_mut()
             && cache.past_len > w
         {
+            self.gpu_kv_binding = GpuKvBinding::default();
             let drop = (cache.past_len - w) * kv_dim;
             for k in cache.layers_k.iter_mut() {
                 k.drain(0..drop.min(k.len()));
@@ -2703,9 +2724,9 @@ impl Qwen3Generator {
             })
             .unwrap_or(past_seq);
         // Standard full causal decode mask: every cached key is valid. For
-        // sliding-window models the cache is *rotated* to hold only the last
-        // `window` keys (see `rotate_cache_if_sliding`), so the windowing is
-        // already in the cache and the plain mask suffices.
+        // sliding-window models the cache is *rotated* to hold only the keys in
+        // the window (see `rotate_cache_if_sliding`), or masked in the graph
+        // where only some layers are windowed; the plain mask suffices.
         let mask = bucket_decode_mask(past_seq, upper);
         // GPU-resident row-feed path (async-MLX decode fix): keep K/V on device,
         // fold only the new row in place each step — no host round-trip, no handle
@@ -4903,6 +4924,7 @@ mod tests {
         // generating past the window so the masking actually bites.
         let mut cfg = tiny_cfg();
         cfg.use_sliding_window = true;
+        cfg.max_window_layers = 0;
         cfg.sliding_window = Some(3);
         let prompt: Vec<u32> = vec![1, 2, 3, 5, 4];
         let steps = 5;
@@ -4931,20 +4953,284 @@ mod tests {
 
     #[test]
     fn sliding_window_rotates_cache_to_bound_memory() {
-        // The rotating cache stays at `window` rows no matter how long the
+        // The rotating cache stays at `window - 1` rows no matter how long the
         // prompt + generation get — O(window) memory instead of O(sequence).
         let mut cfg = tiny_cfg();
         cfg.use_sliding_window = true;
+        cfg.max_window_layers = 0;
         cfg.sliding_window = Some(3);
         let mut wm = synthetic_weights(&cfg);
         let mut gn = Qwen3Generator::from_loader(cfg, &mut wm, Device::Cpu).unwrap();
         gn.prefill(&[1, 2, 3, 5, 4, 6, 7]); // prompt len 7 > window 3
         let _ = gn.generate_cached(5, SampleOpts::greedy()).unwrap();
         let cache = gn.cache.as_ref().unwrap();
-        assert_eq!(cache.past_len, 3, "cache must be bounded to the window");
-        // And each layer's K/V buffer holds exactly `window` rows.
+        assert_eq!(cache.past_len, 2, "cache must be bounded to the window");
+        // And each layer's K/V buffer holds exactly as many rows.
         let kv_dim = gn.cfg.kv_proj_dim();
-        assert_eq!(cache.layers_k[0].len(), 3 * kv_dim);
+        assert_eq!(cache.layers_k[0].len(), 2 * kv_dim);
+    }
+
+    /// A window of `w` is `w` tokens with the query's own (HF's
+    /// `kv_idx > q_idx - w`, vLLM's `w - 1` retained tokens): in one layer, the
+    /// token `w` back cannot matter and the one `w - 1` back does.
+    #[test]
+    fn sliding_window_counts_the_query_itself() {
+        let mut cfg = tiny_cfg();
+        cfg.num_hidden_layers = 1;
+        cfg.use_sliding_window = true;
+        cfg.max_window_layers = 0;
+        cfg.sliding_window = Some(3);
+        let last_row = |prompt: &[u32]| {
+            let mut wm = synthetic_weights(&cfg);
+            let mut g = Qwen3Generator::from_loader(cfg.clone(), &mut wm, Device::Cpu).unwrap();
+            let all = g.sequence_logits(prompt).unwrap();
+            all[all.len() - cfg.vocab_size..].to_vec()
+        };
+        let diff =
+            |a: &[f32], b: &[f32]| -> f32 { a.iter().zip(b).map(|(x, y)| (x - y).abs()).sum() };
+        let base = last_row(&[1, 2, 3, 5, 4]);
+        // The last token is at 4: 2, 3 and 4 are in its window.
+        assert!(
+            diff(&base, &last_row(&[1, 7, 3, 5, 4])) < 1e-5,
+            "token 3 back"
+        );
+        assert!(
+            diff(&base, &last_row(&[1, 2, 7, 5, 4])) > 1e-4,
+            "token 2 back"
+        );
+    }
+
+    /// A Mistral `config.json` decodes with its window: past it the logits are
+    /// one windowed pass's and not those of the same model without one.
+    fn mistral_config_decodes_windowed(device: Device, window: usize, buckets: usize) {
+        let cfg = |window: &str| {
+            Qwen3Config::from_json_str(&format!(
+                r#"{{
+                    "model_type": "mistral", "sliding_window": {window},
+                    "vocab_size": 16, "hidden_size": 16, "intermediate_size": 32,
+                    "num_hidden_layers": 2, "num_attention_heads": 2,
+                    "num_key_value_heads": 1, "max_position_embeddings": 32,
+                    "rope_theta": 10000.0, "tie_word_embeddings": true
+                }}"#
+            ))
+            .unwrap()
+        };
+        let ids: Vec<u32> = (0..16u32).map(|i| (i * 7 + i * i * 3 + 1) % 16).collect();
+        let pass = |cfg: &Qwen3Config| {
+            let mut wm = synthetic_weights(cfg);
+            Qwen3Generator::from_loader(cfg.clone(), &mut wm, Device::Cpu)
+                .unwrap()
+                .sequence_logits(&ids)
+                .unwrap()
+        };
+        let (windowed, full) = (cfg(&window.to_string()), cfg("null"));
+        let (want, unwindowed) = (pass(&windowed), pass(&full));
+        let mut wm = synthetic_weights(&windowed);
+        let mut g = Qwen3Generator::from_loader(windowed.clone(), &mut wm, device)
+            .unwrap()
+            .with_decode_cache(buckets);
+        let v = windowed.vocab_size;
+        let last = g.decode_compile_cache.as_ref().unwrap().buckets().last();
+        let most = if g.use_gpu_kv {
+            // Never past the ladder: a packed runner has no step out there.
+            (2 * window - 1).min(last.unwrap().end as usize - 1)
+        } else {
+            window - 1
+        };
+        g.prefill_get_last_logits(&ids[..6]).unwrap();
+        for pos in 6..ids.len() {
+            g.tokens.push(ids[pos]);
+            let got = g.decode_pending_logits().unwrap();
+            let want = &want[pos * v..(pos + 1) * v];
+            let scale = want.iter().fold(1e-3f32, |a, x| a.max(x.abs()));
+            let d = max_abs_diff(&got[..v], want);
+            assert!(d <= 2e-3 * scale, "{device:?} at {pos}: {d} of {scale}");
+            let rows = g.cache.as_ref().unwrap().past_len;
+            assert!(
+                (window - 1..=most).contains(&rows),
+                "{device:?}: {rows} cached rows"
+            );
+            let gap = max_abs_diff(&unwindowed[pos * v..(pos + 1) * v], want);
+            assert!(gap > 1e-2 * scale, "the window changes nothing at {pos}");
+        }
+    }
+
+    #[test]
+    fn mistral_config_decodes_windowed_on_cpu() {
+        for window in 2..=5 {
+            // Room for two windows, and a ladder that ends at the first.
+            mistral_config_decodes_windowed(Device::Cpu, window, 32);
+            mistral_config_decodes_windowed(Device::Cpu, window, window);
+        }
+    }
+
+    #[cfg(all(feature = "metal", target_os = "macos"))]
+    #[test]
+    fn mistral_config_decodes_windowed_on_metal() {
+        for window in 2..=5 {
+            // Room for two windows, and a ladder that ends at the first.
+            mistral_config_decodes_windowed(Device::Metal, window, 32);
+            mistral_config_decodes_windowed(Device::Metal, window, window);
+        }
+    }
+
+    /// Every decode path, well past the window, against `sequence_logits` (one
+    /// causal pass, its window in the attention op): a window on every layer,
+    /// and on those past `max_window_layers` only.
+    fn windowed_decode_matches_one_pass(device: Device) {
+        for full_layers in [0usize, 1, 2] {
+            let mut cfg = tiny_cfg();
+            cfg.num_hidden_layers = 3;
+            cfg.max_position_embeddings = 32;
+            cfg.use_sliding_window = true;
+            cfg.sliding_window = Some(3);
+            cfg.max_window_layers = full_layers;
+            let gen_on = |device| {
+                let mut wm = synthetic_weights(&cfg);
+                Qwen3Generator::from_loader(cfg.clone(), &mut wm, device).unwrap()
+            };
+            let ids: Vec<u32> = (0..16u32).map(|i| (i * 7 + i * i * 3 + 1) % 16).collect();
+            let other: Vec<u32> = ids.iter().rev().copied().collect();
+            let v = cfg.vocab_size;
+            let mut reference = gen_on(Device::Cpu);
+            let want = reference.sequence_logits(&ids).unwrap();
+            let want_other = reference.sequence_logits(&other).unwrap();
+            let same = |got: &[f32], want: &[f32], pos: usize, who: &str| {
+                let want = &want[pos * v..(pos + 1) * v];
+                let scale = want.iter().fold(1e-3f32, |a, x| a.max(x.abs()));
+                let d = max_abs_diff(&got[..v], want);
+                assert!(
+                    d <= 2e-3 * scale,
+                    "{device:?} {full_layers} full layers, {who} at {pos}: {d} of {scale}"
+                );
+            };
+            let prompt = 5;
+
+            // One sequence, per bucket and recompiled each step.
+            for bucketed in [true, false] {
+                let mut g = gen_on(device);
+                if !bucketed {
+                    g.decode_compile_cache = None;
+                }
+                g.prefill_get_last_logits(&ids[..prompt]).unwrap();
+                for pos in prompt..ids.len() {
+                    g.tokens.push(ids[pos]);
+                    let got = g.decode_pending_logits().unwrap();
+                    same(
+                        &got,
+                        &want,
+                        pos,
+                        if bucketed { "bucketed" } else { "oneshot" },
+                    );
+                }
+                let rows = g.cache.as_ref().unwrap().past_len;
+                if full_layers > 0 {
+                    assert_eq!(rows, ids.len(), "cached rows");
+                } else {
+                    let most = if g.use_gpu_kv && bucketed { 5 } else { 2 };
+                    assert!((2..=most).contains(&rows), "{device:?}: {rows} cached rows");
+                }
+            }
+
+            // Batches keep every row, so the window is the graph's alone.
+            let mut g = gen_on(device);
+            let seed = |g: &mut Qwen3Generator, ids: &[u32]| {
+                g.prefill_get_last_logits(ids).unwrap();
+                g.export_cache().unwrap().0
+            };
+            let mut a = seed(&mut g, &ids[..prompt]);
+            let mut b = seed(&mut g, &other[..prompt]);
+            for pos in prompt..ids.len() {
+                let out = g
+                    .decode_batched_uniform(&[(ids[pos], &a), (other[pos], &b)], pos, pos)
+                    .unwrap();
+                same(&out[0].0, &want, pos, "batch row 0");
+                same(&out[1].0, &want_other, pos, "batch row 1");
+                (a, b) = (out[0].1.clone(), out[1].1.clone());
+            }
+            let mut a = seed(&mut g, &ids[..prompt]);
+            let mut b = seed(&mut g, &other[..prompt + 3]);
+            for pos in prompt..ids.len() - 3 {
+                let out = g
+                    .decode_batched_ragged(&[(ids[pos], &a), (other[pos + 3], &b)])
+                    .unwrap();
+                same(&out[0].0, &want, pos, "ragged row 0");
+                same(&out[1].0, &want_other, pos + 3, "ragged row 1");
+                (a, b) = (out[0].1.clone(), out[1].1.clone());
+            }
+
+            // Three tokens in one step, as a speculative check, after a
+            // six-row cache in an eight-row bucket.
+            let (past, upper, tokens) = (6usize, 8usize, 3usize);
+            let kv = seed(&mut g, &ids[..past]);
+            let opts = crate::flow::Qwen3DecodeOpts {
+                past_seq: upper,
+                use_custom_mask: true,
+                ..Default::default()
+            };
+            let mut wm = synthetic_weights(&cfg);
+            let built = crate::flow::build_qwen3_check_built(&cfg, &mut wm, &opts, tokens).unwrap();
+            let (graph, params) = rlx_core::flow_util::graph_from_built(built).unwrap();
+            let mut c = Session::new(device).compile(graph);
+            for (n, d) in &params {
+                c.set_param(n, d);
+            }
+            let keys = upper + tokens;
+            let mut mask = Vec::new();
+            for _ in 0..cfg.num_attention_heads {
+                for q in 0..tokens {
+                    mask.extend((0..keys).map(|k| {
+                        let seen = k < past || (upper..=upper + q).contains(&k);
+                        if seen { 0.0 } else { -1e9 }
+                    }));
+                }
+            }
+            let (mut cos, mut sin) = (Vec::new(), Vec::new());
+            for q in 0..tokens {
+                let (c, s) = compute_rope_slice(&cfg, past + q);
+                cos.extend(c);
+                sin.extend(s);
+            }
+            let step: Vec<f32> = ids[past..past + tokens].iter().map(|&t| t as f32).collect();
+            let kd = cfg.kv_proj_dim();
+            let caches: Vec<(String, Vec<f32>)> = (0..cfg.num_hidden_layers)
+                .flat_map(|l| {
+                    let pad = |rows: &[f32]| {
+                        let mut r = rows.to_vec();
+                        r.resize(upper * kd, 0.0);
+                        r
+                    };
+                    [
+                        (format!("past_k_{l}"), pad(&kv.layers_k[l])),
+                        (format!("past_v_{l}"), pad(&kv.layers_v[l])),
+                    ]
+                })
+                .collect();
+            let mut inputs: Vec<(&str, &[f32])> = vec![
+                ("input_ids", &step),
+                ("rope_cos", &cos),
+                ("rope_sin", &sin),
+                ("mask", &mask),
+            ];
+            inputs.extend(caches.iter().map(|(n, d)| (n.as_str(), d.as_slice())));
+            let got = c.run(&inputs).remove(0);
+            for q in 0..tokens {
+                same(&got[q * v..], &want, past + q, "check");
+            }
+        }
+    }
+
+    #[test]
+    fn windowed_decode_matches_one_pass_on_cpu() {
+        windowed_decode_matches_one_pass(Device::Cpu);
+    }
+
+    #[cfg(feature = "metal")]
+    #[test]
+    fn windowed_decode_matches_one_pass_on_metal() {
+        if rlx_runtime::is_available(Device::Metal) {
+            windowed_decode_matches_one_pass(Device::Metal);
+        }
     }
 
     #[test]
@@ -4956,6 +5242,7 @@ mod tests {
 
         let logits = |mut cfg: Qwen3Config, use_sw: bool, win: Option<usize>| {
             cfg.use_sliding_window = use_sw;
+            cfg.max_window_layers = 0;
             cfg.sliding_window = win;
             let mut wm = synthetic_weights(&cfg);
             let mut g = Qwen3Generator::from_loader(cfg, &mut wm, Device::Cpu).unwrap();

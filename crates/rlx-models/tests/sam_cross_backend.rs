@@ -25,6 +25,13 @@
 //!   - relative L2         (‖a-b‖₂ / ‖a‖₂)
 //!   - binary mask agreement %
 
+// The comparisons need a second backend (`metal` / `mlx`); with neither feature
+// the test only runs the CPU, and the report helpers go unused.
+#![cfg_attr(
+    not(any(feature = "metal", feature = "mlx")),
+    allow(dead_code, unused_variables)
+)]
+
 mod compile_support;
 
 use anyhow::Result;

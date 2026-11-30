@@ -368,3 +368,23 @@ fn a_text_only_builtin_refuses_an_mmproj_before_touching_the_weights() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A DeBERTa checkpoint is an encoder, not an `LmRunner`: the sniff knows
+/// its `model_type`, and the error names the crate (and the `rlx-run`
+/// subcommand) that runs it.
+#[cfg(all(feature = "runner", feature = "deberta"))]
+#[test]
+fn a_deberta_checkpoint_is_sent_to_its_crate() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("config.json"),
+        r#"{"model_type": "deberta-v2", "architectures": ["DebertaV2ForSequenceClassification"]}"#,
+    )
+    .unwrap();
+    std::fs::write(dir.path().join("model.safetensors"), b"").unwrap();
+    let err = match rlx_models::run::auto_runner(dir.path()) {
+        Ok(_) => panic!("a DeBERTa checkpoint built an LmRunner"),
+        Err(e) => e.to_string(),
+    };
+    assert!(err.contains("rlx-deberta"), "{err}");
+}

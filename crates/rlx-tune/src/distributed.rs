@@ -351,9 +351,205 @@ pub fn from_env() -> Result<Option<Box<dyn GradComm>>> {
     Ok(Some(Box::new(ProcessGroupGradComm::new(group))))
 }
 
+/// `world` data-parallel comms joined in this process (one per replica
+/// thread), over an in-process channel mesh — replicas on one machine, and
+/// tests.
+pub fn in_process_grad_comms(world: u32) -> Vec<Box<dyn GradComm>> {
+    rlx_driver::InProcessTransport::fan_out(world)
+        .into_iter()
+        .map(|t| {
+            let group = Arc::new(ProcessGroup::new(t));
+            Box::new(ProcessGroupGradComm::new(group)) as Box<dyn GradComm>
+        })
+        .collect()
+}
+
+/// One process's [`GradComm`] shared by `locals` threads that each hold a
+/// different part of the model — tensor-parallel ranks under data
+/// parallelism. Thread `t` of every process pairs with thread `t` of the
+/// others: each call gathers the threads' buffers (sizes may differ), runs
+/// **one** collective over their concatenation on `inner`, and hands every
+/// thread its part back. So the processes see one collective per call in the
+/// same order, however the threads are scheduled. Every thread must make the
+/// same calls; a thread that panics fails the others' next call instead of
+/// leaving them waiting.
+///
+/// Sharded optimizer state is not supported (each thread's bucket would be
+/// split across processes, not across threads).
+pub fn share_grad_comm(inner: Box<dyn GradComm>, locals: usize) -> Vec<LocalGradComm> {
+    assert!(locals >= 1, "share_grad_comm: no local ranks");
+    let shared = Arc::new(SharedComm {
+        inner,
+        slots: std::sync::Mutex::new(vec![Vec::new(); locals]),
+        gate: Gate::new(locals),
+    });
+    (0..locals)
+        .map(|index| LocalGradComm {
+            shared: shared.clone(),
+            index,
+        })
+        .collect()
+}
+
+/// One thread's handle of [`share_grad_comm`].
+pub struct LocalGradComm {
+    shared: Arc<SharedComm>,
+    index: usize,
+}
+
+struct SharedComm {
+    inner: Box<dyn GradComm>,
+    slots: std::sync::Mutex<Vec<Vec<f32>>>,
+    gate: Gate,
+}
+
+/// A reusable barrier that a panicking thread breaks for everyone.
+struct Gate {
+    n: usize,
+    state: std::sync::Mutex<(usize, u64, bool)>, // arrived, generation, failed
+    cv: std::sync::Condvar,
+}
+
+impl Gate {
+    fn new(n: usize) -> Self {
+        Self {
+            n,
+            state: std::sync::Mutex::new((0, 0, false)),
+            cv: std::sync::Condvar::new(),
+        }
+    }
+
+    fn wait(&self) {
+        let mut st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        assert!(!st.2, "a local rank sharing this gradient comm failed");
+        st.0 += 1;
+        if st.0 == self.n {
+            st.0 = 0;
+            st.1 += 1;
+            self.cv.notify_all();
+            return;
+        }
+        let generation = st.1;
+        while st.1 == generation && !st.2 {
+            st = self.cv.wait(st).unwrap_or_else(|e| e.into_inner());
+        }
+        assert!(!st.2, "a local rank sharing this gradient comm failed");
+    }
+
+    fn fail(&self) {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).2 = true;
+        self.cv.notify_all();
+    }
+}
+
+impl Drop for LocalGradComm {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.shared.gate.fail();
+        }
+    }
+}
+
+impl LocalGradComm {
+    /// Gather every thread's `v`, run `op` once on the concatenation (thread
+    /// 0's `op`), scatter the parts back.
+    fn joint(&self, v: &mut [f32], op: impl FnOnce(&dyn GradComm, &mut [f32])) {
+        let sh = &self.shared;
+        if sh.gate.n == 1 {
+            return op(sh.inner.as_ref(), v);
+        }
+        sh.slots.lock().unwrap_or_else(|e| e.into_inner())[self.index] = v.to_vec();
+        sh.gate.wait();
+        if self.index == 0 {
+            let mut slots = sh.slots.lock().unwrap_or_else(|e| e.into_inner());
+            let mut all: Vec<f32> = slots.concat();
+            op(sh.inner.as_ref(), &mut all);
+            let mut rest = &all[..];
+            for s in slots.iter_mut() {
+                let (head, tail) = rest.split_at(s.len());
+                s.copy_from_slice(head);
+                rest = tail;
+            }
+        }
+        sh.gate.wait();
+        v.copy_from_slice(&sh.slots.lock().unwrap_or_else(|e| e.into_inner())[self.index]);
+    }
+}
+
+impl GradComm for LocalGradComm {
+    fn world_size(&self) -> u32 {
+        self.shared.inner.world_size()
+    }
+
+    fn rank(&self) -> u32 {
+        self.shared.inner.rank()
+    }
+
+    fn all_reduce_mean(&self, v: &mut [f32]) {
+        self.joint(v, |c, all| c.all_reduce_mean(all));
+    }
+
+    fn all_reduce_mean_typed(&self, v: &mut [f32], dtype: ReduceDtype) {
+        self.joint(v, |c, all| c.all_reduce_mean_typed(all, dtype));
+    }
+
+    fn broadcast(&self, root: u32, v: &mut [f32]) {
+        self.joint(v, |c, all| c.broadcast(root, all));
+    }
+
+    fn reduce_scatter_mean(&self, _full: &[f32], _shard_out: &mut [f32]) {
+        panic!("share_grad_comm: sharded optimizer state is not supported");
+    }
+
+    fn all_gather_into(&self, _shard: &[f32], _out: &mut [f32]) {
+        panic!("share_grad_comm: sharded optimizer state is not supported");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two replicas × three local threads with different bucket sizes: each
+    /// thread gets the mean of its own counterpart's buffers, and a
+    /// broadcast reaches every thread's part.
+    #[test]
+    fn shared_comm_reduces_each_thread_with_its_counterpart() {
+        let replicas: Vec<_> = in_process_grad_comms(2)
+            .into_iter()
+            .enumerate()
+            .map(|(r, comm)| {
+                std::thread::spawn(move || {
+                    let locals = share_grad_comm(comm, 3);
+                    let threads: Vec<_> = locals
+                        .into_iter()
+                        .enumerate()
+                        .map(|(t, c)| {
+                            std::thread::spawn(move || {
+                                let mut v: Vec<f32> =
+                                    (0..t + 2).map(|i| (r * 100 + t * 10 + i) as f32).collect();
+                                c.all_reduce_mean(&mut v);
+                                let mut b = vec![r as f32 + 1.0; t + 1];
+                                c.broadcast(1, &mut b);
+                                (v, b)
+                            })
+                        })
+                        .collect();
+                    threads
+                        .into_iter()
+                        .map(|h| h.join().unwrap())
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        for (r, h) in replicas.into_iter().enumerate() {
+            for (t, (v, b)) in h.join().unwrap().into_iter().enumerate() {
+                let want: Vec<f32> = (0..t + 2).map(|i| (50 + t * 10 + i) as f32).collect();
+                assert_eq!(v, want, "replica {r} thread {t}");
+                assert_eq!(b, vec![2.0; t + 1], "replica {r} thread {t} broadcast");
+            }
+        }
+    }
     use crate::trainer::{
         Adam, AdamConfig, Checkpoint, DpConfig, ParamSlot, Trainer, lora_linear, train, train_dp,
         train_dp_with,

@@ -28,6 +28,7 @@ rlx-nomic = { workspace = true, optional = true }
 rlx-vision = { workspace = true, optional = true }
 rlx-dinov2 = { workspace = true, optional = true }
 rlx-dinov3 = { workspace = true, optional = true }
+rlx-depth-pro2 = { workspace = true, optional = true }
 rlx-trellis2 = { workspace = true, optional = true }
 rlx-uni2 = { workspace = true, optional = true }
 rlx-hoct = { workspace = true, optional = true }
@@ -44,6 +45,7 @@ rlx-llada2 = { workspace = true, optional = true }
 rlx-qwen35 = { workspace = true, optional = true }
 rlx-qwen4exp = { workspace = true, optional = true }
 rlx-flint = { workspace = true, optional = true }
+rlx-kimi-k3 = { workspace = true, optional = true }
 rlx-mistral-large4 = { workspace = true, optional = true }
 rlx-minimax = { workspace = true, optional = true }
 rlx-fara = { workspace = true, optional = true }
@@ -81,6 +83,7 @@ rlx-wespeaker = { workspace = true, optional = true }
 rlx-whisper = { workspace = true, optional = true, features = ["tokenizer", "timestamps"] }
 rlx-vad = { workspace = true, optional = true }
 rlx-ten-vad = { workspace = true, optional = true }
+rlx-nmfp = { workspace = true, optional = true }
 rlx-wake = { workspace = true, optional = true }
 rlx-wakeword-core = { workspace = true, optional = true }
 rlx-wakeword = { workspace = true, optional = true }
@@ -160,6 +163,7 @@ rlx-moonshine = { workspace = true, optional = true }
 rlx-moonshine-streaming = { workspace = true, optional = true }
 rlx-embeddinggemma = { workspace = true, optional = true }
 rlx-jina-v5 = { workspace = true, optional = true }
+rlx-deberta = { workspace = true, optional = true }
 rlx-timesfm3 = { workspace = true, optional = true }
 rlx-timestral = { workspace = true, optional = true }
 rlx-pplx-decider = { workspace = true, optional = true }
@@ -230,6 +234,7 @@ nomic = ["dep:rlx-nomic"]
 vision = ["dep:rlx-vision"]
 dinov2 = ["dep:rlx-dinov2"]
 dinov3 = ["dep:rlx-dinov3"]
+depth-pro2 = ["dep:rlx-depth-pro2"]
 trellis2 = ["dep:rlx-trellis2"]
 uni2 = ["dep:rlx-uni2"]
 hoct = ["dep:rlx-hoct"]
@@ -241,7 +246,7 @@ flux2 = ["dep:rlx-flux2"]
 diamond = ["dep:rlx-diamond"]
 qwen3 = ["dep:rlx-qwen3"]
 # Fine-tuning / quantization-aware training of LMs (`rlx_models::lm_train`, `rlx-run qat`).
-train = ["runner", "dep:rlx-tune", "dep:tokenizers"]
+train = ["runner", "dep:rlx-tune", "dep:tokenizers", "rlx-deberta?/train"]
 hy-mt = ["dep:rlx-hy-mt", "qwen3"]
 translategemma = ["dep:rlx-translategemma", "gemma"]
 # On-device system NMT: reads what the OS installed, ships no weights.
@@ -251,6 +256,7 @@ moonshine = ["dep:rlx-moonshine"]
 moonshine-streaming = ["dep:rlx-moonshine-streaming"]
 embeddinggemma = ["dep:rlx-embeddinggemma"]
 jina-v5 = ["dep:rlx-jina-v5"]
+deberta = ["dep:rlx-deberta"]
 timesfm3 = ["dep:rlx-timesfm3"]
 timestral = ["dep:rlx-timestral"]
 pplx-decider = ["dep:rlx-pplx-decider"]
@@ -267,6 +273,7 @@ dual-encoder = ["mmap-kv", "rlx-qwen3?/dual-encoder"]
 qwen35 = ["dep:rlx-qwen35"]
 qwen4exp = ["dep:rlx-qwen4exp"]
 flint = ["dep:rlx-flint"]
+kimi-k3 = ["dep:rlx-kimi-k3"]
 mistral-large4 = ["dep:rlx-mistral-large4"]
 minimax = ["dep:rlx-minimax"]
 fara = ["dep:rlx-fara", "qwen35"]
@@ -355,6 +362,7 @@ export = [
     "rlx-uni2?/export",
     "rlx-embeddinggemma?/export",
     "rlx-jina-v5?/export",
+    "rlx-deberta?/export",
     "rlx-snac?/export",
     "rlx-nanocodec?/export",
     "rlx-wavtokenizer?/export",
@@ -427,6 +435,8 @@ export = [
 ]
 vad = ["dep:rlx-vad"]
 ten-vad = ["dep:rlx-ten-vad"]
+# NMFP neural music fingerprinting (TF checkpoints read natively).
+nmfp = ["dep:rlx-nmfp"]
 wake = ["dep:rlx-wake"]
 wakeword = ["dep:rlx-wakeword", "dep:rlx-wakeword-core", "wake"]
 openwakeword = ["dep:rlx-openwakeword", "wake"]
@@ -512,9 +522,11 @@ runner = [
     "mllama",
     "minimax",
     "flint",
+    "kimi-k3",
     "mistral-large4",
     "dinov2",
     "dinov3",
+    "depth-pro2",
     "uni2",
     "vjepa2",
     "flux2",
@@ -533,6 +545,7 @@ encoders = [
     "embed",
     "embeddinggemma",
     "jina-v5",
+    "deberta",
     "dinov2",
     "uni2",
     "bioclip2",
@@ -588,6 +601,7 @@ asr = [
     "voxrt",
     "f0",
     "voice-gender",
+    "nmfp",
 ]
 tts = ["kyutai-tts", "kittentts", "rlx-tts", "kokoro", "supertonic", "luxtts", "zipvoice", "moss-nano", "maya1", "miratts", "f5tts", "piper", "orpheus", "neutts", "qwen3-tts", "voxtral-tts", "tsac", "melotts", "openvoice", "parlertts", "metavoice", "chatterbox", "gepard"]
 vision-models = [
@@ -660,6 +674,7 @@ metal = [
     "rlx-cohere?/metal",
     "rlx-dinov2?/metal",
     "rlx-dinov3?/metal",
+    "rlx-depth-pro2?/metal",
     "rlx-trellis2?/metal",
     "rlx-uni2?/metal",
     "rlx-hoct?/metal",
@@ -672,7 +687,9 @@ metal = [
     "rlx-granite?/metal",
     "rlx-llada2?/metal",
     "rlx-flint?/metal",
+    "rlx-kimi-k3?/metal",
     "rlx-mistral-large4?/metal",
+    "rlx-inkling?/metal",
     "rlx-llama32?/metal",
     "rlx-lfm?/metal",
     "rlx-locateanything?/metal",
@@ -689,6 +706,7 @@ metal = [
     "rlx-moonshine-streaming?/metal",
     "rlx-embeddinggemma?/metal",
     "rlx-jina-v5?/metal",
+    "rlx-deberta?/metal",
     "rlx-voice-gender?/metal",
     "rlx-mistral?/metal",
     "rlx-moshi?/metal",
@@ -726,6 +744,7 @@ metal = [
     "rlx-vibevoice-asr?/metal",
     "rlx-vad?/metal",
     "rlx-ten-vad?/metal",
+    "rlx-nmfp?/metal",
     "rlx-nemotron-asr?/metal",
     "rlx-funasr?/metal",
     "rlx-conformer-ctc?/metal",
@@ -756,6 +775,7 @@ mlx = [
     "rlx-cohere?/mlx",
     "rlx-dinov2?/mlx",
     "rlx-dinov3?/mlx",
+    "rlx-depth-pro2?/mlx",
     "rlx-trellis2?/mlx",
     "rlx-uni2?/mlx",
     "rlx-hoct?/mlx",
@@ -768,7 +788,9 @@ mlx = [
     "rlx-granite?/mlx",
     "rlx-llada2?/mlx",
     "rlx-flint?/mlx",
+    "rlx-kimi-k3?/mlx",
     "rlx-mistral-large4?/mlx",
+    "rlx-inkling?/mlx",
     "rlx-llama32?/mlx",
     "rlx-lfm?/mlx",
     "rlx-locateanything?/mlx",
@@ -785,6 +807,7 @@ mlx = [
     "rlx-moonshine-streaming?/mlx",
     "rlx-embeddinggemma?/mlx",
     "rlx-jina-v5?/mlx",
+    "rlx-deberta?/mlx",
     "rlx-voice-gender?/mlx",
     "rlx-mistral?/mlx",
     "rlx-moshi?/mlx",
@@ -822,6 +845,7 @@ mlx = [
     "rlx-vibevoice-asr?/mlx",
     "rlx-vad?/mlx",
     "rlx-ten-vad?/mlx",
+    "rlx-nmfp?/mlx",
     "rlx-nemotron-asr?/mlx",
     "rlx-funasr?/mlx",
     "rlx-conformer-ctc?/mlx",
@@ -870,9 +894,11 @@ coreml = [
     "rlx-nemotron-asr?/coreml",
     "rlx-funasr?/coreml",
     "rlx-piper?/coreml",
+    "rlx-inkling?/coreml",
 ]
 gpu = [
     "rlx-mistral-large4?/gpu",
+    "rlx-inkling?/gpu",
     "embed",
     "ocr",
     "dep:rlx-wgpu",
@@ -886,6 +912,7 @@ gpu = [
     "rlx-cohere?/gpu",
     "rlx-dinov2?/gpu",
     "rlx-dinov3?/gpu",
+    "rlx-depth-pro2?/gpu",
     "rlx-trellis2?/gpu",
     "rlx-uni2?/gpu",
     "rlx-hoct?/gpu",
@@ -913,6 +940,7 @@ gpu = [
     "rlx-moonshine-streaming?/gpu",
     "rlx-embeddinggemma?/gpu",
     "rlx-jina-v5?/gpu",
+    "rlx-deberta?/gpu",
     "rlx-voice-gender?/gpu",
     "rlx-mistral?/gpu",
     "rlx-moshi?/gpu",
@@ -950,6 +978,7 @@ gpu = [
     "rlx-vibevoice-asr?/gpu",
     "rlx-vad?/gpu",
     "rlx-ten-vad?/gpu",
+    "rlx-nmfp?/gpu",
     "rlx-nemotron-asr?/gpu",
     "rlx-funasr?/gpu",
     "rlx-conformer-ctc?/gpu",
@@ -972,6 +1001,7 @@ amd-gpu = ["rocm"]
 portable-gpu = ["gpu"]
 vulkan = [
     "rlx-mistral-large4?/vulkan",
+    "rlx-inkling?/vulkan",
     "embed",
     "ocr",
     "dep:rlx-wgpu",
@@ -985,6 +1015,7 @@ vulkan = [
     "rlx-cohere?/vulkan",
     "rlx-dinov2?/vulkan",
     "rlx-dinov3?/vulkan",
+    "rlx-depth-pro2?/vulkan",
     "rlx-trellis2?/vulkan",
     "rlx-uni2?/vulkan",
     "rlx-hoct?/vulkan",
@@ -1012,6 +1043,7 @@ vulkan = [
     "rlx-moonshine-streaming?/vulkan",
     "rlx-embeddinggemma?/vulkan",
     "rlx-jina-v5?/vulkan",
+    "rlx-deberta?/vulkan",
     "rlx-voice-gender?/vulkan",
     "rlx-mistral?/vulkan",
     "rlx-moshi?/vulkan",
@@ -1037,6 +1069,7 @@ vulkan = [
     "rlx-vibevoice-asr?/vulkan",
     "rlx-vad?/vulkan",
     "rlx-ten-vad?/vulkan",
+    "rlx-nmfp?/vulkan",
     "rlx-nemotron-asr?/vulkan",
     "rlx-funasr?/vulkan",
     "rlx-conformer-ctc?/vulkan",
@@ -1054,6 +1087,7 @@ vulkan = [
 ]
 cuda = [
     "rlx-mistral-large4?/cuda",
+    "rlx-inkling?/cuda",
     "embed",
     "ocr",
     "rlx-runtime/cuda",
@@ -1066,6 +1100,7 @@ cuda = [
     "rlx-cohere?/cuda",
     "rlx-dinov2?/cuda",
     "rlx-dinov3?/cuda",
+    "rlx-depth-pro2?/cuda",
     "rlx-trellis2?/cuda",
     "rlx-uni2?/cuda",
     "rlx-hoct?/cuda",
@@ -1093,6 +1128,7 @@ cuda = [
     "rlx-moonshine-streaming?/cuda",
     "rlx-embeddinggemma?/cuda",
     "rlx-jina-v5?/cuda",
+    "rlx-deberta?/cuda",
     "rlx-voice-gender?/cuda",
     "rlx-mistral?/cuda",
     "rlx-moshi?/cuda",
@@ -1130,6 +1166,7 @@ cuda = [
     "rlx-vibevoice-asr?/cuda",
     "rlx-vad?/cuda",
     "rlx-ten-vad?/cuda",
+    "rlx-nmfp?/cuda",
     "rlx-nemotron-asr?/cuda",
     "rlx-funasr?/cuda",
     "rlx-conformer-ctc?/cuda",
@@ -1148,6 +1185,7 @@ cuda = [
 ]
 rocm = [
     "rlx-mistral-large4?/rocm",
+    "rlx-inkling?/rocm",
     "embed",
     "ocr",
     "rlx-runtime/rocm",
@@ -1160,6 +1198,7 @@ rocm = [
     "rlx-cohere?/rocm",
     "rlx-dinov2?/rocm",
     "rlx-dinov3?/rocm",
+    "rlx-depth-pro2?/rocm",
     "rlx-trellis2?/rocm",
     "rlx-uni2?/rocm",
     "rlx-hoct?/rocm",
@@ -1187,6 +1226,7 @@ rocm = [
     "rlx-moonshine-streaming?/rocm",
     "rlx-embeddinggemma?/rocm",
     "rlx-jina-v5?/rocm",
+    "rlx-deberta?/rocm",
     "rlx-voice-gender?/rocm",
     "rlx-mistral?/rocm",
     "rlx-moshi?/rocm",
@@ -1217,6 +1257,7 @@ rocm = [
     "rlx-vibevoice-asr?/rocm",
     "rlx-vad?/rocm",
     "rlx-ten-vad?/rocm",
+    "rlx-nmfp?/rocm",
     "rlx-nemotron-asr?/rocm",
     "rlx-funasr?/rocm",
     "rlx-conformer-ctc?/rocm",
@@ -1392,6 +1433,10 @@ harness = false
 name = "minicpm5_inference"
 required-features = ["llama32", "minicpm5"]
 harness = false
+
+[[test]]
+name = "kimi_auto_runner"
+required-features = ["runner"]
 
 [[test]]
 name = "diamond_methods"

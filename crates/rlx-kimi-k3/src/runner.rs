@@ -18,6 +18,7 @@ use crate::moe::{
     MoeDims, MoeWeights, build_dense_mlp, build_moe_experts_paged, build_moe_experts_paged_packed,
     build_moe_route,
 };
+use crate::tp::HirTpExt;
 use anyhow::{Context, Result, bail};
 use rlx_core::flow_util::{built_from_hir, compile_built};
 use rlx_ir::hir::{HirModule, HirMut};
@@ -177,6 +178,29 @@ pub fn run_moe_paged(
     }
     let remapped: Vec<f32> = ids.iter().map(|&e| remap[&e] as f32).collect();
 
+    // More fired experts than one graph should hold (a long prompt fires
+    // most of them; CUDA / ROCm arenas stop at 16 GiB): run them in chunks
+    // under [`expert_bank_bytes`] and sum the partial latents, then the tail.
+    let per_expert = if packed_moe(device) {
+        3 * l * mi * 17 / 32 // MXFP4: 4 bits a weight + a scale byte per 32
+    } else {
+        3 * l * mi * std::mem::size_of::<f32>()
+    };
+    if n_uniq * per_expert > expert_bank_bytes() {
+        let single = crate::tp::TpGroup::single();
+        let routed = routed_expert_parallel(
+            ck,
+            layer_prefix,
+            &h_lat_v,
+            &top_idx_v,
+            &top_probs_v,
+            d,
+            device,
+            &single,
+        )?;
+        return run_moe_tail(&prefix, h_in, &routed, &w, d, device);
+    }
+
     // OPT #2: run the routed experts as a fused DequantGroupedMatMul{MlxMxfp4}
     // straight off the RAW MXFP4 bytes — no CPU dequant, no 4× f32 materialize, no
     // transpose, and the experts stay 4× smaller in RAM. Bit-exact vs the f32 path.
@@ -303,6 +327,361 @@ fn packed_moe(device: Device) -> bool {
             || !matches!(experts_dev, Device::Cpu))
 }
 
+/// The fired experts rank `tp.rank()` runs for routing `ids` (one expert per
+/// (row, slot), the same on every rank): heaviest expert first, each to the
+/// rank whose load per unit of share stays lowest (shares from
+/// [`crate::tp::TpGroup::set_shares`], else equal; ties to the lower rank).
+/// Balances the (row, slot) pairs each rank computes — a hot expert costs its
+/// pair count, not one — and is decided afresh every step from the routing,
+/// since paged experts can run on any rank.
+fn assign_experts(ids: &[usize], tp: &crate::tp::TpGroup) -> Vec<usize> {
+    let world = tp.world() as usize;
+    let mut count: HashMap<usize, usize> = HashMap::new();
+    for &e in ids {
+        *count.entry(e).or_default() += 1;
+    }
+    let mut experts: Vec<(usize, usize)> = count.into_iter().collect();
+    experts.sort_unstable_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let share: Vec<f64> = match tp.shares() {
+        Some(s) => s.to_vec(),
+        None => vec![1.0; world],
+    };
+    let mut load = vec![0f64; world];
+    let mut mine = Vec::new();
+    for (e, c) in experts {
+        let r = (0..world)
+            .min_by(|&a, &b| {
+                ((load[a] + c as f64) / share[a])
+                    .total_cmp(&((load[b] + c as f64) / share[b]))
+                    .then(a.cmp(&b))
+            })
+            .unwrap_or(0);
+        load[r] += c as f64;
+        if r == tp.rank() as usize {
+            mine.push(e);
+        }
+    }
+    mine.sort_unstable();
+    mine
+}
+
+/// One MoE layer under tensor parallelism, **expert-parallel** inside the group:
+/// every rank routes (rank 0's choice is broadcast, so ranks on different
+/// devices cannot pick different experts on a near tie), pages and runs only
+/// its share of the distinct fired experts (every `world`-th), and the
+/// pre-norm latent partials are summed across the group. The tail (latent
+/// norm, up-projection, shared experts) then runs on every rank. Each rank
+/// reads `1 / world` of the layer's expert bytes from disk. Returns the full
+/// `[rows * hidden]` FFN output, identical on every rank.
+fn run_moe_tp(
+    ck: &mut CheckpointLoader,
+    layer_prefix: &str,
+    h_in: &[f32],
+    d: MoeDims,
+    device: Device,
+    tp: &crate::tp::TpGroup,
+) -> Result<Vec<f32>> {
+    let prefix = format!("{layer_prefix}.block_sparse_moe");
+    let (rows, hidden, k) = (d.batch * d.seq, d.hidden, d.top_k);
+    let f = DType::F32;
+    let w = ck.load_moe_dense(layer_prefix, d)?;
+
+    // ── route (replicated), then agree on rank 0's routing ──
+    let mut hir = HirModule::new("moe_route");
+    let mut g = HirMut::new(&mut hir);
+    let h_node = g.input("h", Shape::new(&[d.batch, d.seq, hidden], f));
+    let mut params = HashMap::new();
+    let (h_lat, top_idx, top_probs) = build_moe_route(
+        &mut g,
+        &mut params,
+        &prefix,
+        h_node,
+        &w.router,
+        &w.e_score_bias,
+        &w.down_latent,
+        d,
+    )?;
+    g.set_outputs(vec![h_lat, top_idx, top_probs]);
+    let mut a = timed("moe:router", || -> Result<Vec<Vec<f32>>> {
+        let built = built_from_hir(hir, params)?;
+        let mut c = compile_built(built, dev_override("RLX_KIMI_ROUTER_DEVICE", device))?;
+        Ok(c.run(&[("h", h_in)]))
+    })?;
+    let h_lat_v = std::mem::take(&mut a[0]);
+    let mut routing = [a[1].as_slice(), a[2].as_slice()].concat();
+    tp.broadcast_host(0, &mut routing)?;
+    let (ids_f, probs) = routing.split_at(rows * k);
+
+    let mut routed =
+        routed_expert_parallel(ck, layer_prefix, &h_lat_v, ids_f, probs, d, device, tp)?;
+    timed("moe:all_reduce", || tp.all_reduce_host(&mut routed))?;
+
+    // ── tail (replicated) ──
+    run_moe_tail(&prefix, h_in, &routed, &w, d, device)
+}
+
+/// The MoE after the routed experts, on `h_in` `[rows·hidden]` and the summed
+/// routed latent `routed` `[rows·L]`: latent norm, up-projection and shared
+/// experts ([`crate::moe::build_moe_tail`]).
+fn run_moe_tail(
+    prefix: &str,
+    h_in: &[f32],
+    routed: &[f32],
+    w: &MoeWeights,
+    d: MoeDims,
+    device: Device,
+) -> Result<Vec<f32>> {
+    let (rows, hidden, l) = (d.batch * d.seq, d.hidden, d.latent);
+    let f = DType::F32;
+    let mut hir = HirModule::new("moe_tail");
+    let mut g = HirMut::new(&mut hir);
+    let h_node = g.input("h", Shape::new(&[d.batch, d.seq, hidden], f));
+    let routed_node = g.input("routed", Shape::new(&[rows, l], f));
+    let h2d = g.reshape_(h_node, vec![rows as i64, hidden as i64]);
+    let mut params = HashMap::new();
+    let out = crate::moe::build_moe_tail(&mut g, &mut params, prefix, routed_node, h2d, w, d)?;
+    g.set_outputs(vec![out]);
+    {
+        let mut c = timed("moe:tail(compile)", || -> Result<_> {
+            compile_built(
+                built_from_hir(hir, params)?,
+                dev_override("RLX_KIMI_EXPERTS_DEVICE", device),
+            )
+        })?;
+        Ok(timed("moe:tail(run)", || {
+            c.run(&[("h", h_in), ("routed", routed)]).remove(0)
+        }))
+    }
+}
+
+thread_local! {
+    static EXPERT_BANK_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(8 << 30) };
+}
+
+/// The most expert weight (f32 bytes) one expert-parallel graph holds on
+/// this thread; more fired experts run in several graphs whose partial
+/// latents add up. 8 GiB by default — under the 16 GiB a CUDA / ROCm arena
+/// addresses, with room for the activations. Smaller bounds peak memory too.
+pub fn set_expert_bank_bytes(bytes: usize) {
+    EXPERT_BANK_BYTES.with(|c| c.set(bytes));
+}
+
+/// See [`set_expert_bank_bytes`].
+pub fn expert_bank_bytes() -> usize {
+    EXPERT_BANK_BYTES.with(std::cell::Cell::get)
+}
+
+/// The expert-parallel half of a tensor-parallel MoE layer: every rank holds
+/// the routing of all `rows` (`ids_f` / `probs` `[rows·k]`, `h_lat_v`
+/// `[rows·L]`), computes only the `(row, slot)` pairs of the experts it owns
+/// ([`assign_experts`]) and returns its partial routed latent `[rows·L]` —
+/// the group's partials sum to the whole.
+#[allow(clippy::too_many_arguments)]
+fn routed_expert_parallel(
+    ck: &mut CheckpointLoader,
+    layer_prefix: &str,
+    h_lat_v: &[f32],
+    ids_f: &[f32],
+    probs: &[f32],
+    d: MoeDims,
+    device: Device,
+    tp: &crate::tp::TpGroup,
+) -> Result<Vec<f32>> {
+    let prefix = format!("{layer_prefix}.block_sparse_moe");
+    let (rows, l, mi, k) = (d.batch * d.seq, d.latent, d.moe_inter, d.top_k);
+    let f = DType::F32;
+    // ── this rank's share of the distinct fired experts ──
+    let ids: Vec<usize> = ids_f.iter().map(|&x| x.round().max(0.0) as usize).collect();
+    // ── expert parallelism: this rank's experts and only their (row, slot) pairs ──
+    let owned = assign_experts(&ids, tp);
+    let mut routed = vec![0f32; rows * l];
+    // A bank of every owned expert can pass what one graph should hold (each
+    // is `3·L·mi` f32 — 132 MB at the real widths; CUDA / ROCm address an
+    // arena with 32-bit f32 indices, 16 GiB): run the experts in chunks under
+    // [`expert_bank_bytes`] and sum their partial latents, like the ranks do.
+    let per_expert = 3 * l * mi * std::mem::size_of::<f32>();
+    let per_chunk = (expert_bank_bytes() / per_expert).max(1);
+    for chunk in owned.chunks(per_chunk) {
+        let remap: HashMap<usize, usize> = chunk.iter().enumerate().map(|(j, &e)| (e, j)).collect();
+        let pairs: Vec<usize> = (0..rows * k)
+            .filter(|p| remap.contains_key(&ids[*p]))
+            .collect();
+        if pairs.is_empty() {
+            continue;
+        }
+        let (gate_up, down) = timed("moe:paging(disk+dequant)", || -> Result<_> {
+            use rayon::prelude::*;
+            let ranges: Vec<_> = chunk
+                .iter()
+                .map(|&e| ck.expert_ranges(layer_prefix, e))
+                .collect::<Result<_>>()?;
+            let loaded: Vec<(Vec<f32>, Vec<f32>)> = ranges
+                .par_iter()
+                .map(|r| crate::loader::load_expert_ranges(r, l, mi))
+                .collect::<Result<_>>()?;
+            let (mut gu, mut dn) = (Vec::new(), Vec::new());
+            for (a, b) in loaded {
+                gu.extend(a);
+                dn.extend(b);
+            }
+            Ok((gu, dn))
+        })?;
+        // one row per owned pair, one slot each
+        let np = pairs.len();
+        let hlat_c: Vec<f32> = pairs
+            .iter()
+            .flat_map(|&p| h_lat_v[(p / k) * l..(p / k + 1) * l].iter().copied())
+            .collect();
+        let idx_c: Vec<f32> = pairs.iter().map(|&p| remap[&ids[p]] as f32).collect();
+        let prob_c: Vec<f32> = pairs.iter().map(|&p| probs[p]).collect();
+        let dc = MoeDims {
+            batch: 1,
+            seq: np,
+            top_k: 1,
+            ..d
+        };
+        let mut hir = HirModule::new("moe_experts_tp");
+        let mut g = HirMut::new(&mut hir);
+        let hlat_node = g.input("hlat", Shape::new(&[np, l], f));
+        let idx_node = g.input("idx", Shape::new(&[np, 1], f));
+        let prob_node = g.input("prob", Shape::new(&[np, 1], f));
+        let mut params = HashMap::new();
+        let partial = crate::moe::build_paged_routed_latent(
+            &mut g,
+            &mut params,
+            &prefix,
+            hlat_node,
+            idx_node,
+            prob_node,
+            &gate_up,
+            &down,
+            chunk.len(),
+            dc,
+        );
+        g.set_outputs(vec![partial]);
+        let per_pair = timed("moe:experts(compute)", || -> Result<Vec<f32>> {
+            let built = built_from_hir(hir, params)?;
+            let mut c = compile_built(built, dev_override("RLX_KIMI_EXPERTS_DEVICE", device))?;
+            Ok(
+                c.run(&[("hlat", &hlat_c), ("idx", &idx_c), ("prob", &prob_c)])
+                    .remove(0),
+            )
+        })?;
+        // back to each pair's row (rows' slots summed, as the full graph does)
+        for (j, &p) in pairs.iter().enumerate() {
+            let row = &mut routed[(p / k) * l..(p / k + 1) * l];
+            for (o, v) in row.iter_mut().zip(&per_pair[j * l..(j + 1) * l]) {
+                *o += v;
+            }
+        }
+    }
+    Ok(routed)
+}
+
+/// [`run_moe_tp`] with **sequence parallelism** (prefill, `rows ≥ world`):
+/// rank `r` routes and finishes only its rows (`tp.rows(rows)`: in
+/// proportion to the shares, else as even as possible) — router, latent norm, up-projection and shared
+/// experts run once per row instead of on every rank. The routing is
+/// all-gathered so the expert-parallel half sees every row, and its partial
+/// latent is reduce-scattered back to the rows' owners; the finished rows
+/// are all-gathered for the next layer. No routing broadcast is needed: each
+/// row is routed by one rank only.
+fn run_moe_tp_seq(
+    ck: &mut CheckpointLoader,
+    layer_prefix: &str,
+    h_in: &[f32],
+    d: MoeDims,
+    device: Device,
+    tp: &crate::tp::TpGroup,
+) -> Result<Vec<f32>> {
+    let prefix = format!("{layer_prefix}.block_sparse_moe");
+    let (rows, hidden, l, k) = (d.batch * d.seq, d.hidden, d.latent, d.top_k);
+    let f = DType::F32;
+    crate::tp::count_seq_parallel_layer();
+    let w = ck.load_moe_dense(layer_prefix, d)?;
+    let my = tp.rows(rows)?;
+    let nm = my.len();
+    let dm = MoeDims {
+        batch: 1,
+        seq: nm,
+        ..d
+    };
+    let h_mine = &h_in[my.start * hidden..my.end * hidden];
+
+    // ── route this rank's rows, then share the routing of all rows ──
+    let mut hir = HirModule::new("moe_route_sp");
+    let mut g = HirMut::new(&mut hir);
+    let h_node = g.input("h", Shape::new(&[1, nm, hidden], f));
+    let mut params = HashMap::new();
+    let (h_lat, top_idx, top_probs) = build_moe_route(
+        &mut g,
+        &mut params,
+        &prefix,
+        h_node,
+        &w.router,
+        &w.e_score_bias,
+        &w.down_latent,
+        dm,
+    )?;
+    g.set_outputs(vec![h_lat, top_idx, top_probs]);
+    let a = timed("moe:router", || -> Result<Vec<Vec<f32>>> {
+        let built = built_from_hir(hir, params)?;
+        let mut c = compile_built(built, dev_override("RLX_KIMI_ROUTER_DEVICE", device))?;
+        Ok(c.run(&[("h", h_mine)]))
+    })?;
+    let width = l + 2 * k;
+    let mut packed = Vec::with_capacity(nm * width);
+    for r in 0..nm {
+        packed.extend_from_slice(&a[0][r * l..(r + 1) * l]);
+        packed.extend_from_slice(&a[1][r * k..(r + 1) * k]);
+        packed.extend_from_slice(&a[2][r * k..(r + 1) * k]);
+    }
+    let all = timed("moe:all_gather(routing)", || {
+        tp.all_gather_rows_host(&packed, rows, width)
+    })?;
+    let (mut h_lat_v, mut ids_f, mut probs) = (
+        Vec::with_capacity(rows * l),
+        Vec::with_capacity(rows * k),
+        Vec::with_capacity(rows * k),
+    );
+    for row in all.chunks_exact(width) {
+        h_lat_v.extend_from_slice(&row[..l]);
+        ids_f.extend_from_slice(&row[l..l + k]);
+        probs.extend_from_slice(&row[l + k..]);
+    }
+
+    // ── experts over all rows, then each row's sum to its owner ──
+    let routed = routed_expert_parallel(ck, layer_prefix, &h_lat_v, &ids_f, &probs, d, device, tp)?;
+    let routed_mine = timed("moe:reduce_scatter", || {
+        tp.reduce_scatter_rows_host(&routed, l)
+    })?;
+
+    // ── tail on this rank's rows ──
+    let mut hir = HirModule::new("moe_tail_sp");
+    let mut g = HirMut::new(&mut hir);
+    let h_node = g.input("h", Shape::new(&[1, nm, hidden], f));
+    let routed_node = g.input("routed", Shape::new(&[nm, l], f));
+    let h2d = g.reshape_(h_node, vec![nm as i64, hidden as i64]);
+    let mut params = HashMap::new();
+    let out = crate::moe::build_moe_tail(&mut g, &mut params, &prefix, routed_node, h2d, &w, dm)?;
+    g.set_outputs(vec![out]);
+    let out_mine = {
+        let mut c = timed("moe:tail(compile)", || -> Result<_> {
+            compile_built(
+                built_from_hir(hir, params)?,
+                dev_override("RLX_KIMI_EXPERTS_DEVICE", device),
+            )
+        })?;
+        timed("moe:tail(run)", || {
+            c.run(&[("h", h_mine), ("routed", routed_mine.as_slice())])
+                .remove(0)
+        })
+    };
+    Ok(timed("moe:all_gather(out)", || {
+        tp.all_gather_rows_host(&out_mine, rows, hidden)
+    })?)
+}
+
 /// Is a cluster expert offload installed (MoE runs remotely)?
 fn moe_offloaded() -> bool {
     #[cfg(feature = "cluster")]
@@ -361,6 +740,7 @@ fn run_moe_cached(
             w,
             route,
             experts: HashMap::new(),
+            packed: HashMap::new(),
         });
     }
     let mc = cache.moe.get_mut(&layer).expect("inserted above");
@@ -384,6 +764,54 @@ fn run_moe_cached(
         return Ok(vec![0.0; rows * hidden]);
     }
     let remapped: Vec<f32> = ids.iter().map(|&e| remap[&e] as f32).collect();
+
+    // GPU devices: the raw MXFP4 experts, dequantized inside the matmul.
+    if packed_moe(device) {
+        let n = uniq.len().next_power_of_two().max(1);
+        let mut bank = page_packed_bank(ck, layer_prefix, &uniq)?;
+        bank.pad_to(n);
+        let mc = cache.moe.get_mut(&layer).expect("inserted above");
+        if let std::collections::hash_map::Entry::Vacant(e) = mc.packed.entry(n) {
+            let mut hir = HirModule::new("moe_experts_packed");
+            let mut g = HirMut::new(&mut hir);
+            let h_node = g.input("h", Shape::new(&[d.batch, d.seq, hidden], DType::F32));
+            let hlat_node = g.input("hlat", Shape::new(&[rows, l], DType::F32));
+            let idx_node = g.input("idx", Shape::new(&[rows, k], DType::F32));
+            let prob_node = g.input("prob", Shape::new(&[rows, k], DType::F32));
+            let mut params = HashMap::new();
+            let out = build_moe_experts_paged_packed(
+                &mut g,
+                &mut params,
+                &prefix,
+                h_node,
+                hlat_node,
+                idx_node,
+                prob_node,
+                n,
+                &mc.w,
+                d,
+            )?;
+            g.set_outputs(vec![out]);
+            let cb = timed("moe:experts(compile)", || -> Result<_> {
+                compile_built(
+                    built_from_hir(hir, params)?,
+                    dev_override("RLX_KIMI_EXPERTS_DEVICE", device),
+                )
+            })?;
+            e.insert(cb);
+        }
+        let cb = mc.packed.get_mut(&n).expect("inserted above");
+        bank.upload(cb);
+        return Ok(timed("moe:experts(packed-gpu)", || {
+            cb.run(&[
+                ("h", h_in),
+                ("hlat", h_lat_v.as_slice()),
+                ("idx", &remapped),
+                ("prob", &top_probs_v),
+            ])
+            .remove(0)
+        }));
+    }
 
     // Experts: LRU hits first, the rest paged concurrently.
     let mut got: Vec<Option<(std::sync::Arc<Vec<f32>>, std::sync::Arc<Vec<f32>>)>> = uniq
@@ -483,25 +911,69 @@ fn run_moe_cached(
     }))
 }
 
-/// OPT #2 expert FFN: stack the fired experts' RAW MXFP4 bytes (codes as-is,
-/// E8M0 scales → `bf16(e<<7)`, zero biases — Kimi's format IS `MlxMxfp4`), build
-/// the [`build_moe_experts_paged_packed`] graph, and feed the packed weights via
-/// `set_param_typed` so the GPU does the fused dequant+matmul. No CPU dequant.
-#[allow(clippy::too_many_arguments)]
-fn run_moe_experts_packed(
+/// The fired experts' raw MXFP4 bytes stacked for the packed experts graph
+/// (codes as-is, E8M0 scales as `bf16(e<<7)`, zero biases), `n` experts.
+pub(crate) struct PackedBank {
+    gc: Vec<u8>,
+    gsc: Vec<u8>,
+    uc: Vec<u8>,
+    usc: Vec<u8>,
+    dc: Vec<u8>,
+    dsc: Vec<u8>,
+    n: usize,
+}
+
+impl PackedBank {
+    /// Grow to `n` experts with all-zero ones (zero codes and scales are zero
+    /// weights; the graph never indexes them).
+    fn pad_to(&mut self, n: usize) {
+        if n <= self.n || self.n == 0 {
+            return;
+        }
+        for v in [
+            &mut self.gc,
+            &mut self.gsc,
+            &mut self.uc,
+            &mut self.usc,
+            &mut self.dc,
+            &mut self.dsc,
+        ] {
+            let per = v.len() / self.n;
+            v.resize(per * n, 0);
+        }
+        self.n = n;
+    }
+
+    /// Feed the bank into a compiled packed experts graph.
+    fn upload(&self, cb: &mut CompiledGraph) {
+        for (name, data) in [
+            ("moe.gate_codes", &self.gc),
+            ("moe.up_codes", &self.uc),
+            ("moe.down_codes", &self.dc),
+        ] {
+            cb.set_param_typed(name, data, DType::U8);
+        }
+        let zeros = |v: &Vec<u8>| vec![0u8; v.len()];
+        for (name, data) in [
+            ("moe.gate_scales", self.gsc.clone()),
+            ("moe.gate_biases", zeros(&self.gsc)),
+            ("moe.up_scales", self.usc.clone()),
+            ("moe.up_biases", zeros(&self.usc)),
+            ("moe.down_scales", self.dsc.clone()),
+            ("moe.down_biases", zeros(&self.dsc)),
+        ] {
+            cb.set_param_typed(name, &data, DType::BF16);
+        }
+    }
+}
+
+/// Page experts `uniq` of `layer_prefix` as a [`PackedBank`] (concurrent
+/// reads, the persistent expert cache when on, parallel assembly).
+fn page_packed_bank(
     ck: &mut CheckpointLoader,
-    prefix: &str,
     layer_prefix: &str,
-    h_in: &[f32],
-    h_lat_v: &[f32],
-    remapped: &[f32],
-    top_probs_v: &[f32],
     uniq: &[usize],
-    w: &MoeWeights,
-    d: MoeDims,
-    device: Device,
-) -> Result<Vec<f32>> {
-    let (rows, hidden, l, k) = (d.batch * d.seq, d.hidden, d.latent, d.top_k);
+) -> Result<PackedBank> {
     let e8m0_bf16 = |s: &[u8]| -> Vec<u8> {
         s.iter()
             .flat_map(|&b| half::bf16::from_bits((b as u16) << 7).to_le_bytes())
@@ -612,6 +1084,45 @@ fn run_moe_experts_packed(
         }
         Ok(())
     })?;
+    Ok(PackedBank {
+        gc,
+        gsc,
+        uc,
+        usc,
+        dc,
+        dsc,
+        n: uniq.len(),
+    })
+}
+
+/// OPT #2 expert FFN: stack the fired experts' RAW MXFP4 bytes (codes as-is,
+/// E8M0 scales → `bf16(e<<7)`, zero biases — Kimi's format IS `MlxMxfp4`), build
+/// the [`build_moe_experts_paged_packed`] graph, and feed the packed weights via
+/// `set_param_typed` so the GPU does the fused dequant+matmul. No CPU dequant.
+#[allow(clippy::too_many_arguments)]
+fn run_moe_experts_packed(
+    ck: &mut CheckpointLoader,
+    prefix: &str,
+    layer_prefix: &str,
+    h_in: &[f32],
+    h_lat_v: &[f32],
+    remapped: &[f32],
+    top_probs_v: &[f32],
+    uniq: &[usize],
+    w: &MoeWeights,
+    d: MoeDims,
+    device: Device,
+) -> Result<Vec<f32>> {
+    let (rows, hidden, l, k) = (d.batch * d.seq, d.hidden, d.latent, d.top_k);
+    let PackedBank {
+        gc,
+        gsc,
+        uc,
+        usc,
+        dc,
+        dsc,
+        ..
+    } = page_packed_bank(ck, layer_prefix, uniq)?;
     let (gb, ub, db) = (
         vec![0u8; gsc.len()],
         vec![0u8; usc.len()],
@@ -863,7 +1374,26 @@ fn route_experts_host(
 /// work per layer — run AHEAD on a producer thread by [`run_layer_range_streaming`]
 /// so it overlaps the previous layer's compute. Kept a free fn so the producer
 /// thread can call it with its OWN [`CheckpointLoader`].
+///
+/// Inside a [`crate::tp::TpScope`] it returns this rank's shard: the layer is
+/// read at the checkpoint's full shapes (`cfg` is the rank-local config) and
+/// sliced with [`crate::tp::shard_layer`].
 pub fn load_layer_backbone(
+    ck: &mut CheckpointLoader,
+    tc: &KimiLinearConfig,
+    cfg: &FlowConfig,
+    i: usize,
+) -> Result<LayerWeights> {
+    let tp = crate::tp::current();
+    if tp.is_single() {
+        return load_layer_backbone_full(ck, tc, cfg, i);
+    }
+    let global = tc.flow_config(cfg.batch, cfg.seq);
+    let full = load_layer_backbone_full(ck, tc, &global, i)?;
+    crate::tp::shard_layer(&full, &global, &tp)
+}
+
+fn load_layer_backbone_full(
     ck: &mut CheckpointLoader,
     tc: &KimiLinearConfig,
     cfg: &FlowConfig,
@@ -873,7 +1403,7 @@ pub fn load_layer_backbone(
     let attn = if tc.is_kda_layer(i) {
         AttnWeights::Kda(Box::new(ck.load_kda(&lp, cfg.kda)?))
     } else {
-        AttnWeights::Mla(Box::new(ck.load_mla(&lp, cfg.mla)?))
+        AttnWeights::Mla(Box::new(ck.load_mla_layer(tc, i, &lp, cfg.mla)?))
     };
     let ffn = if tc.is_moe_layer(i) {
         FfnWeights::Dense(Box::default()) // paged in run_moe_paged
@@ -944,6 +1474,8 @@ struct MoeDecodeCache {
     w: MoeWeights,
     route: CompiledGraph,
     experts: HashMap<usize, CompiledGraph>,
+    /// Packed-MXFP4 experts graphs (GPU devices), by padded bank size.
+    packed: HashMap<usize, CompiledGraph>,
 }
 
 /// Byte-budgeted LRU of dequantized experts `(gate_up [L,2mi], down [mi,L])`.
@@ -1131,13 +1663,13 @@ impl LayerCache {
 /// `default`. Used to bisect backend bugs (e.g. run the MoE router on CPU while
 /// the rest runs on Metal) without touching the call sites.
 fn dev_override(key: &str, default: Device) -> Device {
-    match rlx_ir::env::read(key).ok().as_deref() {
-        Some("cpu") => Device::Cpu,
-        Some("metal") | Some("mtl") => Device::Metal,
-        Some("mlx") => Device::Mlx,
-        Some("gpu") | Some("wgpu") => Device::Gpu,
-        _ => default,
-    }
+    rlx_ir::env::read(key)
+        .ok()
+        .and_then(|d| match d.as_str() {
+            "mtl" => Some(Device::Metal),
+            d => rlx_cli::parse_device(d).ok(),
+        })
+        .unwrap_or(default)
 }
 
 /// **Single-node STREAMING forward** through the first `n_layers` REAL layers:
@@ -1429,8 +1961,17 @@ fn build_head_graph(
     // route it through `emit_int8_resident` like the layers so its codes are
     // recorded / mmapped by the prequant path. `ck.lin` returns empty in LOAD mode
     // (the codes are mmapped by name) → the 8.8 s bf16 head:load disappears.
-    let int8_head = crate::common::int8_backbone_requested() && !bf16_head;
-    let (final_norm, out_res_norm, out_res_proj, lm_head, lm_bf16) =
+    // Tensor parallelism splits the vocabulary: this rank keeps its range of
+    // lm_head's columns, and one all-gather assembles the logits.
+    let tp = crate::tp::current();
+    let vocab_split = if tp.is_single() {
+        None
+    } else {
+        Some(tp.split(cfg.vocab)?)
+    };
+    // the int8 head reads codes by tensor name, whole; under TP it slices f32
+    let int8_head = crate::common::int8_backbone_requested() && !bf16_head && vocab_split.is_none();
+    let (final_norm, out_res_norm, out_res_proj, mut lm_head, mut lm_bf16) =
         timed("head:load(lm_head+norms)", || -> Result<_> {
             let lm_bf16 = if bf16_head {
                 Some(ck.lm_head_bf16_kn("language_model.lm_head.weight", cfg.vocab, hidden)?)
@@ -1450,6 +1991,24 @@ fn build_head_graph(
                 lm_bf16,
             ))
         })?;
+    let mut local_cfg = cfg.clone();
+    if let Some(split) = &vocab_split {
+        let mine = split[tp.rank() as usize].clone();
+        local_cfg.vocab = mine.len();
+        if let Some(bytes) = &lm_bf16 {
+            let u: Vec<u16> = bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|b| u16::from_le_bytes(*b))
+                .collect();
+            let u = rlx_collectives::tp::shard_cols(&u, hidden, cfg.vocab, mine.clone());
+            lm_bf16 = Some(u.iter().flat_map(|x| x.to_le_bytes()).collect());
+        }
+        if !lm_head.is_empty() {
+            lm_head = rlx_collectives::tp::shard_cols(&lm_head, hidden, cfg.vocab, mine);
+        }
+    }
     if int8_head {
         crate::common::int8_backbone_begin();
     }
@@ -1475,8 +2034,12 @@ fn build_head_graph(
         &out_res_proj,
         &lm_head,
         bf16_head,
-        cfg,
+        &local_cfg,
     );
+    let logits = match &vocab_split {
+        None => logits,
+        Some(split) => gather_vocab(&mut g, &mut params, logits, split, seq, &tp),
+    };
     g.set_outputs(vec![logits]);
     timed("head:compile", || -> Result<_> {
         let built = built_from_hir(hir, params)?;
@@ -1496,6 +2059,36 @@ fn build_head_graph(
         }
         Ok(compiled)
     })
+}
+
+/// Every rank's vocabulary slice of the logits `[1, seq, mine]` → the full
+/// `[1, seq, vocab]`: pad to the largest slice, one all-gather, reassemble.
+fn gather_vocab(
+    g: &mut HirMut,
+    params: &mut HashMap<String, Vec<f32>>,
+    logits: rlx_ir::hir::HirNodeId,
+    split: &[std::ops::Range<usize>],
+    seq: usize,
+    tp: &crate::tp::TpGroup,
+) -> rlx_ir::hir::HirNodeId {
+    use crate::tp::HirTpExt;
+    let mine = split[tp.rank() as usize].len();
+    let max = split.iter().map(|r| r.len()).max().unwrap_or(mine);
+    let padded = if max > mine {
+        let name = "lm_head.vocab_pad".to_string();
+        params.insert(name.clone(), vec![0.0; seq * (max - mine)]);
+        let pad = g.param(name, Shape::new(&[1, seq, max - mine], DType::F32));
+        g.concat_(vec![logits, pad], 2)
+    } else {
+        logits
+    };
+    let all = g.tp_all_gather_axis(padded, 2, tp); // [1, seq, world·max]
+    let parts: Vec<_> = split
+        .iter()
+        .enumerate()
+        .map(|(r, range)| g.narrow_(all, 2, r * max, range.len()))
+        .collect();
+    g.concat_(parts, 2)
 }
 
 /// Run a (possibly cached) compiled head graph on `(h, snaps)` → logits.
@@ -1561,7 +2154,12 @@ pub fn apply_head_cached(
 #[derive(Clone)]
 pub enum AttnState {
     Kda(KdaState),
-    Mla { k: Vec<f32>, v: Vec<f32> },
+    /// K/V cache; `ik` the DSA indexer-key cache on Kimi-K3.1 indexer layers.
+    Mla {
+        k: Vec<f32>,
+        v: Vec<f32>,
+        ik: Option<Vec<f32>>,
+    },
 }
 
 /// The whole model's decode state: one [`AttnState`] per layer + the shared KV
@@ -1610,6 +2208,7 @@ impl DecodeState {
                     AttnState::Mla {
                         k: Vec::new(),
                         v: Vec::new(),
+                        ik: tc.dsa_layer(i).map(|_| Vec::new()),
                     }
                 }
             })
@@ -1706,14 +2305,27 @@ fn build_decode_layer_compiled(
         // than the qk-wide K cache. Declaring `cv` at `hq` (qk-wide) is a latent shape
         // lie CPU/Metal tolerate (runtime len) but MLX rejects at the KV-cache concat
         // (`cached_v [.,.,h·qk]` ⊕ `vf [.,.,h·vd]`). Declare it at the real width.
-        let hv = if crate::mla::mla_vdim() {
-            cfg.mla.num_heads * cfg.mla.v_head_dim
+        let indexer = match &lw.attn {
+            AttnWeights::Mla(mw) => mw.indexer.as_deref(),
+            AttnWeights::Kda(_) => None,
+        };
+        let hv = crate::mla::v_cache_width(cfg.mla, indexer.is_some());
+        let latent = mla_latent_cache();
+        let kw = if latent {
+            crate::mla::latent_width(cfg.mla)
         } else {
             hq
         };
+        // a context-parallel rank keeps only its share of the tokens
+        let rows = match crate::tp::dcp() {
+            Some(tp) if latent => crate::tp::dcp_cache_rows(s_past, &tp),
+            _ => s_past,
+        };
         AttnDecodeIn::Mla {
-            ck: g.input("ck", Shape::new(&[1, s_past, hq], DType::F32)),
-            cv: g.input("cv", Shape::new(&[1, s_past, hv], DType::F32)),
+            ck: g.input("ck", Shape::new(&[1, rows, kw], DType::F32)),
+            cv: (!latent).then(|| g.input("cv", Shape::new(&[1, s_past, hv], DType::F32))),
+            ik: indexer.map(|iw| g.input("ik", Shape::new(&[1, rows, iw.head_dim], DType::F32))),
+            s_past,
         }
     };
     let mut params = HashMap::new();
@@ -1746,6 +2358,7 @@ fn build_decode_layer_compiled(
             cfg.situ_beta,
             cfg.situ_linear_beta,
         )?;
+        let ffn = g.tp_all_reduce(ffn, &crate::tp::current());
         outputs.push(g.add(stream, ffn));
     }
     let n_snaps_out = snaps_out.len();
@@ -1757,7 +2370,11 @@ fn build_decode_layer_compiled(
             csv,
             scan,
         } => outputs.extend([*csq, *csk, *csv, *scan]),
-        AttnDecodeOut::Mla { k, v } => outputs.extend([*k, *v]),
+        AttnDecodeOut::Mla { k, v, ik } => {
+            outputs.push(*k);
+            outputs.extend(*v);
+            outputs.extend(*ik);
+        }
     }
     let mut n_extra = 0;
     for suffix in crate::kda::DECODE_STATE_TAPS
@@ -1791,6 +2408,12 @@ fn build_decode_layer_compiled(
     }
     crate::common::set_quant_layer(None);
     Ok((compiled, n_snaps_out, n_extra))
+}
+
+/// MLA decode caches the compressed latent (`kv_lora + rope` per token per
+/// layer, ~50× smaller than per-head K/V) unless `RLX_KIMI_MLA_FULL_KV=1`.
+pub fn mla_latent_cache() -> bool {
+    rlx_ir::env::var_result("RLX_KIMI_MLA_FULL_KV").is_err()
 }
 
 /// Backends whose compiled graphs keep a bound input in place across runs and can
@@ -2012,8 +2635,14 @@ pub fn decode_forward_range(
                         inputs.push(("scan", ks.scan.as_slice()));
                     }
                 }
-                AttnState::Mla { k, v } => {
-                    inputs.extend([("ck", k.as_slice()), ("cv", v.as_slice())])
+                AttnState::Mla { k, v, ik } => {
+                    inputs.push(("ck", k.as_slice()));
+                    if !mla_latent_cache() {
+                        inputs.push(("cv", v.as_slice()));
+                    }
+                    if let Some(ik) = ik {
+                        inputs.push(("ik", ik.as_slice()));
+                    }
                 }
             }
             if resident {
@@ -2031,7 +2660,12 @@ pub fn decode_forward_range(
             let stream_v = res.remove(0);
             let new_snaps: Vec<Vec<f32>> = res.drain(0..n_snaps).collect();
             snaps = new_snaps;
-            let moe = if seq == 1 && cache.moe_on(i) && !moe_offloaded() && !packed_moe(device) {
+            let tp = crate::tp::current();
+            let moe = if !tp.is_single() && crate::tp::seq_parallel_rows(seq, &tp) {
+                run_moe_tp_seq(ck, &lp, &mn_v, cfg.moe, device, &tp)?
+            } else if !tp.is_single() {
+                run_moe_tp(ck, &lp, &mn_v, cfg.moe, device, &tp)?
+            } else if seq == 1 && cache.moe_on(i) && !moe_offloaded() {
                 run_moe_cached(ck, &lp, i, &mn_v, cfg.moe, device, cache)?
             } else {
                 run_moe_layer(ck, &lp, i, &mn_v, cfg.moe, device)?
@@ -2055,9 +2689,14 @@ pub fn decode_forward_range(
                     state.on_device[i] = false;
                 }
             }
-            AttnState::Mla { k, v } => {
+            AttnState::Mla { k, v, ik } => {
                 *k = res.remove(0);
-                *v = res.remove(0);
+                if !mla_latent_cache() {
+                    *v = res.remove(0);
+                }
+                if let Some(ik) = ik {
+                    *ik = res.remove(0);
+                }
             }
         }
         // What is left are the state-log outputs, in `DECODE_STATE_TAPS` order.

@@ -50,9 +50,12 @@ pub use adapter::{DoraSpec, LoraInit, LoraSpec, column_norms, fuse_dora, fuse_lo
 pub use dataset::{
     Example, Tokenized, Turn, load_jsonl, parse_line, tokenize_completion, tokenize_text,
 };
-pub use distributed::{GradComm, ProcessGroupGradComm, RdmaGradComm, ReduceDtype, from_env};
+pub use distributed::{
+    GradComm, LocalGradComm, ProcessGroupGradComm, RdmaGradComm, ReduceDtype, from_env,
+    in_process_grad_comms, share_grad_comm,
+};
 pub use dwq::{DwqResult, dwq_heal_linear};
-pub use inject::{AdapterParam, FuseMode, inject_dora, inject_lora};
+pub use inject::{AdapterParam, FuseMode, inject_dora, inject_lora, inject_lora_wrapped};
 pub use loss::{cross_entropy_masked, dpo_loss_from_margin};
 pub use resident::ResidentTrainer;
 pub use rlx_runtime::Device;

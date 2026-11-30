@@ -114,6 +114,7 @@ fn mla_w(d: MlaDims) -> MlaWeights {
         kv_b_proj: fill(kvl * h * (nope + vd), 24),
         g_proj: fill(hidden * h * vd, 25),
         o_proj: fill(h * vd * hidden, 26),
+        indexer: None,
     }
 }
 fn dense(sd: u64) -> DenseMlpWeights {
@@ -338,7 +339,12 @@ fn full_layer_decode_matches_prefill() {
                 1,
                 h,
                 snaps,
-                AttnDecodeIn::Mla { ck: g_mk, cv: g_mv },
+                AttnDecodeIn::Mla {
+                    ck: g_mk,
+                    cv: Some(g_mv),
+                    ik: None,
+                    s_past,
+                },
                 &lw,
                 &c1,
             )
@@ -361,9 +367,9 @@ fn full_layer_decode_matches_prefill() {
             )
             .expect("ffn1");
             h = g.add(stream, ffn);
-            if let AttnDecodeOut::Mla { k, v } = ao {
+            if let AttnDecodeOut::Mla { k, v, .. } = ao {
                 outs.push(("nmk", k));
-                outs.push(("nmv", v));
+                outs.push(("nmv", v.expect("per-head cache")));
             }
         }
         let mut out_nodes = vec![h];

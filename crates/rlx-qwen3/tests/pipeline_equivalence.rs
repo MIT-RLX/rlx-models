@@ -41,6 +41,8 @@ use rlx_runtime::Device;
 
 const LAYERS: usize = 4;
 const PROMPT: [u32; 5] = [3, 1, 4, 1, 5];
+/// Decode steps after it, past a short window.
+const EXTRA: [u32; 4] = [9, 2, 6, 5];
 
 /// How far a split may differ from the whole model before it is a bug.
 ///
@@ -178,6 +180,31 @@ fn a_split_pipeline_reproduces_the_whole_model() {
             "world {world}: a {world}-way split differs from the whole model by \
              {d:.3e} relative"
         );
+    }
+}
+
+/// A rank windows the layers it holds by their global index, in its prefill
+/// and in both decode graphs.
+#[test]
+fn a_split_pipeline_windows_its_own_layers() {
+    let mut c = cfg();
+    c.use_sliding_window = true;
+    c.sliding_window = Some(2);
+    for full_layers in [0, 1, 3] {
+        c.max_window_layers = full_layers;
+        let mut all = PROMPT.to_vec();
+        all.extend_from_slice(&EXTRA);
+        let want = whole_model(&c, &all);
+        for world in [1u32, 2, 4] {
+            for bucketed in [false, true] {
+                let got = relay_steps(&c, world, &PROMPT, &EXTRA, bucketed);
+                let d = max_rel_diff(&want, &got);
+                assert!(
+                    d < TOL,
+                    "{full_layers} full layers, world {world}, bucketed {bucketed}: {d:.3e}"
+                );
+            }
+        }
     }
 }
 

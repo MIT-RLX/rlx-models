@@ -84,6 +84,10 @@ struct SynthArgs {
     experts: usize,
     #[arg(long, default_value_t = 7)]
     seed: u64,
+    /// JSON overrides on top of the flags, any `SynthSpec` field (e.g.
+    /// `{"kda_layers": [1], "first_k_dense": 1}`).
+    #[arg(long)]
+    spec: Option<String>,
 }
 
 /// Layer range `a..b`, `a-b` or a single count `n` (= `0..n`).
@@ -314,6 +318,15 @@ struct TrainArgs {
     /// Truncate to the first N layers (+ head): quick checks on big checkpoints.
     #[arg(long)]
     layers: Option<usize>,
+    /// Tensor-parallel training over these local devices, one rank thread each
+    /// (either engine, full or LoRA): every rank trains its shard on the same
+    /// batches and the export merges the shards. With `--nnodes` (or
+    /// RANK / WORLD / PEERS) each process is one data-parallel replica.
+    #[arg(long, value_delimiter = ',')]
+    tp_devices: Vec<String>,
+    /// How those ranks split the work (see `generate --tp-shares`).
+    #[arg(long, default_value = "even")]
+    tp_shares: rlx_kimi_k3::tp::TpShares,
     /// Data-parallel ranks on this machine (spawned automatically); across
     /// machines set RANK / WORLD / PEERS instead.
     #[arg(long)]
@@ -332,6 +345,20 @@ struct WorkerArgs {
     /// checkpoint) or int8 (a quarter, lossy).
     #[arg(long, default_value = "f32")]
     dense: String,
+    /// Run this worker's layers tensor-parallel over these local devices
+    /// (comma-separated, e.g. `cuda,cuda`), one rank each. Inference only.
+    #[arg(long, value_delimiter = ',')]
+    tp_devices: Vec<String>,
+    /// Decode context parallelism over that group.
+    #[arg(long)]
+    dcp: bool,
+    /// How that group splits the work: `even`, `auto` or one number per
+    /// device (see `generate --tp-shares`).
+    #[arg(long, default_value = "even")]
+    tp_shares: rlx_kimi_k3::tp::TpShares,
+    /// Wire dtype of that group's all-reduces (see `generate --tp-wire`).
+    #[arg(long, default_value = "f32", value_parser = rlx_kimi_k3::tp::parse_wire)]
+    tp_wire: rlx_ir::DType,
 }
 
 #[derive(Args, Clone)]
@@ -412,6 +439,44 @@ struct GenerateArgs {
     /// the run's own.
     #[arg(long)]
     stepwise_prefill: bool,
+    /// Tensor parallelism over N ranks in this process (one per entry of
+    /// `--tp-devices`, default `--device` N times).
+    #[arg(long)]
+    tp: Option<usize>,
+    /// Devices of the `--tp` ranks, comma-separated (e.g. `cuda,cuda,cpu`).
+    #[arg(long, value_delimiter = ',')]
+    tp_devices: Vec<String>,
+    /// Tensor parallelism with one process per rank: every rank's `host:port`,
+    /// in rank order, the same list on every rank. With `--tp-rank`.
+    #[arg(long, value_delimiter = ',')]
+    tp_peers: Vec<std::net::SocketAddr>,
+    /// This process's rank in `--tp-peers`.
+    #[arg(long)]
+    tp_rank: Option<u32>,
+    /// Decode context parallelism over the tensor-parallel group: each rank
+    /// keeps every N-th token of the MLA cache.
+    #[arg(long)]
+    dcp: bool,
+    /// How the tensor-parallel ranks split the work: `even`, `auto` (each
+    /// rank's device timed on a matmul, for mixed GPUs) or one number per
+    /// rank (`1,3`).
+    #[arg(long, default_value = "even")]
+    tp_shares: rlx_kimi_k3::tp::TpShares,
+    /// Wire dtype of the tensor-parallel all-reduces: `f32`, `bf16` or `f16`
+    /// (half the bytes; sums lose bf16 / f16 precision).
+    #[arg(long, default_value = "f32", value_parser = rlx_kimi_k3::tp::parse_wire)]
+    tp_wire: rlx_ir::DType,
+    /// With one process per rank (`--tp-peers`), run the collectives
+    /// GPU-to-GPU: NCCL when every rank is on CUDA, RCCL when every rank is
+    /// on ROCm (build with `--features nccl` / `rccl`). A mixed group keeps
+    /// the host collectives.
+    #[arg(long)]
+    tp_device_collectives: bool,
+    /// Compute every MoE layer's router, latent tail and shared experts for
+    /// every prompt row on every rank, instead of splitting the rows over the
+    /// group (sequence-parallel prefill, the default).
+    #[arg(long)]
+    tp_no_seq_parallel: bool,
 }
 
 #[derive(Args)]
@@ -530,6 +595,14 @@ fn main() -> Result<()> {
                 &a.model_dir.to_string_lossy(),
                 ServeOptions {
                     device: device(&a.device)?,
+                    tp_devices: a
+                        .tp_devices
+                        .iter()
+                        .map(|d| device(d))
+                        .collect::<Result<_>>()?,
+                    dcp: a.dcp,
+                    tp_shares: a.tp_shares.clone(),
+                    tp_wire: Some(a.tp_wire),
                     ..ServeOptions::default()
                 },
             )
@@ -581,6 +654,18 @@ fn synth(a: SynthArgs) -> Result<()> {
         kda_layers: (1..=a.layers).filter(|l| l % 3 != 0).collect(),
         seed: a.seed,
         ..d
+    };
+    let spec = match &a.spec {
+        None => spec,
+        Some(j) => {
+            let mut v = serde_json::to_value(&spec)?;
+            let over: serde_json::Value = serde_json::from_str(j).context("--spec")?;
+            for (k, x) in over.as_object().context("--spec must be a JSON object")? {
+                ensure!(v.get(k).is_some(), "--spec: no SynthSpec field {k:?}");
+                v[k] = x.clone();
+            }
+            serde_json::from_value(v).context("--spec")?
+        }
     };
     write_synthetic_checkpoint(&a.out, &spec)?;
     println!(
@@ -786,12 +871,116 @@ fn train(a: TrainArgs) -> Result<()> {
     let lead = rank == 0;
     if lead {
         println!(
-            "training Kimi-K3 ({} engine, {} mode) on {} rank(s): batch {} × seq {}, {} steps × {} micro-batches",
-            a.engine, c.mode, world, c.batch, c.seq, c.steps, c.accum
+            "training Kimi-K3 ({} engine, {} mode) on {}: batch {} × seq {}, {} steps × {} micro-batches",
+            a.engine,
+            c.mode,
+            if a.tp_devices.len() > 1 {
+                format!(
+                    "{world} replica(s) × {} tensor-parallel ranks",
+                    a.tp_devices.len()
+                )
+            } else {
+                format!("{world} rank(s)")
+            },
+            c.batch,
+            c.seq,
+            c.steps,
+            c.accum
         );
     }
     let state_dir = c.out.join("state");
     match a.engine.as_str() {
+        "stream" if a.tp_devices.len() > 1 => {
+            let devs: Vec<Device> = a
+                .tp_devices
+                .iter()
+                .map(|d| device(d))
+                .collect::<Result<_>>()?;
+            let shares = a.tp_shares.for_devices(&devs)?;
+            let (c2, spec2, layers) = (c.clone(), spec.clone(), a.layers);
+            let batches: Vec<Vec<_>> = (0..c.steps)
+                .map(|_| {
+                    (0..c.accum.max(1))
+                        .map(|_| batcher.next(c.batch, c.seq))
+                        .collect()
+                })
+                .collect();
+            let dp_comms: Vec<_> = match comm {
+                Some(cm) => rlx_tune::share_grad_comm(cm, devs.len())
+                    .into_iter()
+                    .map(Some)
+                    .collect(),
+                None => devs.iter().map(|_| None).collect(),
+            };
+            let dp_comms = std::sync::Mutex::new(dp_comms);
+            let outs = rlx_kimi_k3::tp::run_local_ranks(devs.len() as u32, move |tp| {
+                let dp_comm = dp_comms.lock().expect("comm list")[tp.rank() as usize].take();
+                let run = || -> Result<_> {
+                    use rlx_kimi_k3::tp::{TpScope, TpSource, local_config, merge_streamed};
+                    if let Some(s) = &shares {
+                        tp.set_shares(s)?;
+                    }
+                    let c = &c2;
+                    let _scope = TpScope::training(tp);
+                    let src = CheckpointSource::open(&c.model_dir)?;
+                    let cfg = src.text_config().flow_config(c.batch, c.seq);
+                    let tps = TpSource::new(Box::new(src), cfg.clone(), tp, spec2.clone(), c.seed);
+                    let state = tps.state();
+                    let opts = StreamOptions {
+                        lr: c.lr,
+                        weight_decay: c.weight_decay,
+                        clip: c.clip(),
+                        device: devs[tp.rank() as usize],
+                        seed: c.seed,
+                        cache_layers: c.cache_layers,
+                    };
+                    let cs = local_config(&cfg, &tp)?;
+                    let mut st = StreamTrainer::new(Box::new(tps), cs, spec2.clone(), opts, layers)
+                        .tensor_parallel(tp, state);
+                    if let Some(cm) = dp_comm {
+                        st = st.with_comm(Box::new(cm));
+                    }
+                    // each rank saves and resumes its own shard
+                    let rank_state = c.out.join("state").join(format!("tp{}", tp.rank()));
+                    if let Some(r) = &c.resume {
+                        st.load_state(&r.join("state").join(format!("tp{}", tp.rank())))?;
+                    }
+                    let print = tp.rank() == 0 && lead;
+                    while st.step < c.steps {
+                        st.stage.opt.lr = c.lr_at(st.step);
+                        let s = st.train_step(&batches[st.step])?;
+                        if print {
+                            println!("{s} | lr {:.3e}", st.stage.opt.lr);
+                        }
+                        if lead && c.save_every > 0 && s.step % c.save_every == 0 {
+                            st.save_state(&rank_state)?;
+                        }
+                    }
+                    if lead {
+                        st.save_state(&rank_state)?;
+                    }
+                    let mut full = CheckpointSource::open(&c.model_dir)?;
+                    merge_streamed(
+                        &tp,
+                        &mut full,
+                        &cfg,
+                        &spec2,
+                        c.seed,
+                        st.trained(),
+                        &st.stage.shapes,
+                    )
+                };
+                run().map_err(|e| format!("rank {}: {e:#}", tp.rank()))
+            });
+            let (trained, shapes) = outs
+                .into_iter()
+                .next()
+                .expect("rank 0")
+                .map_err(anyhow::Error::msg)?;
+            if lead {
+                export_outputs(c, &spec, &trained, &shapes)?;
+            }
+        }
         "stream" => {
             let src = CheckpointSource::open(&c.model_dir)?;
             let cfg = src.text_config().flow_config(c.batch, c.seq);
@@ -829,6 +1018,81 @@ fn train(a: TrainArgs) -> Result<()> {
             if lead {
                 st.save_state(&state_dir)?;
                 export_outputs(c, &spec, st.trained(), &st.stage.shapes)?;
+            }
+        }
+        "whole" if a.tp_devices.len() > 1 => {
+            ensure!(c.resume.is_none(), "--resume is for the stream engine");
+            let devs: Vec<Device> = a
+                .tp_devices
+                .iter()
+                .map(|d| device(d))
+                .collect::<Result<_>>()?;
+            let shares = a.tp_shares.for_devices(&devs)?;
+            let (c2, spec2) = (c.clone(), spec.clone());
+            let batches: Vec<_> = (0..c.steps * c.accum.max(1))
+                .map(|_| batcher.next(c.batch, c.seq))
+                .collect();
+            // Data parallel × tensor parallel: this process is one replica;
+            // its TP threads share its data-parallel comm, thread t
+            // averaging with thread t of every other replica.
+            let dp_comms: Vec<_> = match comm {
+                Some(cm) => rlx_tune::share_grad_comm(cm, devs.len())
+                    .into_iter()
+                    .map(Some)
+                    .collect(),
+                None => devs.iter().map(|_| None).collect(),
+            };
+            let dp_comms = std::sync::Mutex::new(dp_comms);
+            let outs = rlx_kimi_k3::tp::run_local_ranks(devs.len() as u32, move |tp| {
+                let dp_comm = dp_comms.lock().expect("comm list")[tp.rank() as usize].take();
+                let run = || -> Result<_> {
+                    use rlx_kimi_k3::tp::{TpLayout, local_config, shard_flow};
+                    if let Some(s) = &shares {
+                        tp.set_shares(s)?;
+                    }
+                    let c = &c2;
+                    let mut src = CheckpointSource::open(&c.model_dir)?;
+                    let cfg = src.text_config().flow_config(c.batch, c.seq);
+                    let mut load =
+                        || load_flow_weights(&mut CheckpointSource::open(&c.model_dir)?, &cfg);
+                    let layout = TpLayout::new(&tp, &mut load, &cfg, &spec2, c.seed)?;
+                    let (w, embed) = load_flow_weights(&mut src, &cfg)?;
+                    let (ws, cs) = (shard_flow(&w, &cfg, &tp)?, local_config(&cfg, &tp)?);
+                    drop(w);
+                    let tg = layout.rank_graph(&tp, &ws, &embed, &cs, &spec2, &HashMap::new())?;
+                    let mut dp = rlx_tune::DpConfig::new(c.lr)
+                        .device(devs[tp.rank() as usize])
+                        .weight_decay(c.weight_decay)
+                        .grad_accum(c.accum.max(1))
+                        .warmup(c.warmup);
+                    if let Some(m) = c.cosine {
+                        dp = dp.cosine(m);
+                    }
+                    if let Some(cl) = c.clip() {
+                        dp = dp.clip(cl);
+                    }
+                    let dpc = dp_comm.as_ref().map(|c| c as &dyn rlx_tune::GradComm);
+                    let mut wt = WholeTrainer::new(tg, c.steps, dpc, &dp)?;
+                    wt.tensor_parallel(tp, &|n| layout.is_sharded(n))?;
+                    let mut it = batches.iter().cloned();
+                    for _ in 0..c.steps {
+                        let m =
+                            wt.step_with(&mut || it.next().expect("one batch per micro-step"))?;
+                        if tp.rank() == 0 && lead {
+                            println!("{m}");
+                        }
+                    }
+                    layout.merge(&tp, &wt.trained())
+                };
+                run().map_err(|e| format!("rank {}: {e:#}", tp.rank()))
+            });
+            let (trained, shapes) = outs
+                .into_iter()
+                .next()
+                .expect("rank 0")
+                .map_err(anyhow::Error::msg)?;
+            if lead {
+                export_outputs(c, &spec, &trained, &shapes)?;
             }
         }
         "whole" => {
@@ -937,7 +1201,57 @@ fn generate_cmd(a: GenerateArgs) -> Result<()> {
     let prompt = parse_ids(&a.tokens)?;
     ensure!(!prompt.is_empty(), "give --tokens or --prompts-file");
     let t = std::time::Instant::now();
-    let out = if distributed {
+    let tensor_parallel = a.tp.is_some() || !a.tp_peers.is_empty();
+    ensure!(
+        !(tensor_parallel && (distributed || a.state_log.is_some())),
+        "tensor parallelism does not combine with --workers/--stages or --state-log yet"
+    );
+    let out = if !a.tp_peers.is_empty() {
+        let rank = a.tp_rank.context("--tp-peers needs --tp-rank")?;
+        ensure!(
+            (rank as usize) < a.tp_peers.len(),
+            "--tp-rank {rank} is outside the {} peers",
+            a.tp_peers.len()
+        );
+        let tp = rlx_kimi_k3::tp::TpGroup::tcp(rank, a.tp_peers.clone())
+            .context("connecting the tensor-parallel group")?;
+        rlx_kimi_k3::tp::TpRun {
+            dcp: a.dcp,
+            shares: a.tp_shares.clone(),
+            wire: Some(a.tp_wire),
+            device_collectives: a.tp_device_collectives,
+            seq_parallel: !a.tp_no_seq_parallel,
+        }
+        .apply(&tp, dev)?;
+        rlx_kimi_k3::tp::generate_opts(&a.model_dir, &prompt, a.max_tokens, tp, a.dcp, dev)?
+    } else if let Some(n) = a.tp {
+        let devs: Vec<Device> = if a.tp_devices.is_empty() {
+            vec![dev; n]
+        } else {
+            a.tp_devices
+                .iter()
+                .map(|d| device(d))
+                .collect::<Result<_>>()?
+        };
+        ensure!(
+            devs.len() == n,
+            "--tp {n} needs {n} --tp-devices, got {}",
+            devs.len()
+        );
+        rlx_kimi_k3::tp::generate_local_with(
+            &a.model_dir,
+            &prompt,
+            a.max_tokens,
+            &devs,
+            &rlx_kimi_k3::tp::TpRun {
+                dcp: a.dcp,
+                shares: a.tp_shares.clone(),
+                wire: Some(a.tp_wire),
+                device_collectives: false,
+                seq_parallel: !a.tp_no_seq_parallel,
+            },
+        )?
+    } else if distributed {
         ensure!(a.state_log.is_none(), "--state-log is single-node only");
         let stages = a.s.resolve(tc.num_hidden_layers)?;
         let mut cluster = Cluster::connect(&stages, Some(&tc), &a.s.dist())?;

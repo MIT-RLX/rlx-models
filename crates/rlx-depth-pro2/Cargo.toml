@@ -1,0 +1,52 @@
+[package]
+name = "rlx-depth-pro2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Apple Depth Pro 2 metric monocular depth (DINOv3 multi-view encoder + DPT decoder + focal-length estimator) for RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+rlx-cli = { workspace = true }
+rlx-core = { workspace = true }
+# Shared DINOv3 RoPE tables (timm convention, rectangular grids).
+rlx-dinov3 = { workspace = true }
+rlx-flow = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+image = { workspace = true }
+
+[dev-dependencies]
+safetensors = { workspace = true }
+rlx-cli = { workspace = true }
+rlx-core = { workspace = true }
+rlx-flow = { workspace = true }
+
+[[bin]]
+name = "rlx-depth-pro2"
+path = "src/bin/rlx_depth_pro2.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-dinov3/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-dinov3/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-dinov3/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-dinov3/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-dinov3/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-dinov3/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+portable-gpu = ["gpu"]

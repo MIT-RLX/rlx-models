@@ -351,7 +351,8 @@ pub(crate) fn build_qwen3_prefill_built_with(
         seq,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
-        mask: crate::builder::attn_mask_kind(cfg),
+        // Each layer's own below.
+        mask: rlx_ir::op::MaskKind::Causal,
         moe: None,
     };
 
@@ -378,6 +379,9 @@ pub(crate) fn build_qwen3_prefill_built_with(
         let moes: Vec<_> = (0..cfg.num_hidden_layers)
             .map(|l| cfg.layer_moe(l))
             .collect();
+        let masks: Vec<_> = (0..cfg.num_hidden_layers)
+            .map(|l| crate::builder::attn_mask_kind(cfg, l))
+            .collect();
         let spec = decoder_spec.clone();
         let sink = kv_sink.clone();
         let qk = qk_sink.clone();
@@ -389,6 +393,7 @@ pub(crate) fn build_qwen3_prefill_built_with(
                 {
                     let mut spec = spec.clone();
                     spec.moe = moes[i].clone();
+                    spec.mask = masks[i];
                     spec
                 },
                 &sink,
@@ -576,6 +581,9 @@ fn build_qwen3_decode_tokens(
         Shape::new(&[batch, opts.past_seq + spare, kv_dim], kv_dt)
     };
 
+    let decode_windows: Vec<_> = (0..cfg.num_hidden_layers)
+        .map(|l| cfg.layer_window(l))
+        .collect();
     let decode_spec = Qwen3DecodeLayerSpec {
         num_heads: nh,
         num_kv_heads: nkv,
@@ -587,6 +595,7 @@ fn build_qwen3_decode_tokens(
         batch,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
+        window: None,
         moe: None,
     };
 
@@ -645,6 +654,7 @@ fn build_qwen3_decode_tokens(
             let moes: Vec<_> = (0..cfg.num_hidden_layers)
                 .map(|l| cfg.layer_moe(l))
                 .collect();
+            let windows = decode_windows.clone();
             let spec = decode_spec.clone();
             let kv = kv_out.clone();
             let qk = qk_out.clone();
@@ -656,6 +666,7 @@ fn build_qwen3_decode_tokens(
                     {
                         let mut spec = spec.clone();
                         spec.moe = moes[i].clone();
+                        spec.window = windows[i];
                         spec
                     },
                     &kv,
@@ -741,6 +752,9 @@ pub fn build_qwen3_decode_embeds_built(
         )
     };
 
+    let decode_windows: Vec<_> = (0..cfg.num_hidden_layers)
+        .map(|l| cfg.layer_window(l))
+        .collect();
     let decode_spec = Qwen3DecodeLayerSpec {
         num_heads: nh,
         num_kv_heads: nkv,
@@ -752,6 +766,7 @@ pub fn build_qwen3_decode_embeds_built(
         batch,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
+        window: None,
         moe: None,
     };
 
@@ -780,6 +795,7 @@ pub fn build_qwen3_decode_embeds_built(
             let moes: Vec<_> = (0..cfg.num_hidden_layers)
                 .map(|l| cfg.layer_moe(l))
                 .collect();
+            let windows = decode_windows.clone();
             let spec = decode_spec.clone();
             let sink = kv_out.clone();
             move |i| {
@@ -788,6 +804,7 @@ pub fn build_qwen3_decode_embeds_built(
                     {
                         let mut spec = spec.clone();
                         spec.moe = moes[i].clone();
+                        spec.window = windows[i];
                         spec
                     },
                     sink.inner(),
@@ -841,7 +858,8 @@ pub fn build_qwen3_prefill_embeds_built(
         seq,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
-        mask: crate::builder::attn_mask_kind(cfg),
+        // Each layer's own below.
+        mask: rlx_ir::op::MaskKind::Causal,
         moe: None,
     };
 
@@ -859,6 +877,9 @@ pub fn build_qwen3_prefill_embeds_built(
         let moes: Vec<_> = (0..cfg.num_hidden_layers)
             .map(|l| cfg.layer_moe(l))
             .collect();
+        let masks: Vec<_> = (0..cfg.num_hidden_layers)
+            .map(|l| crate::builder::attn_mask_kind(cfg, l))
+            .collect();
         let spec = decoder_spec.clone();
         let sink = kv_sink.clone();
         let qk = qk_sink.clone();
@@ -870,6 +891,7 @@ pub fn build_qwen3_prefill_embeds_built(
                 {
                     let mut spec = spec.clone();
                     spec.moe = moes[i].clone();
+                    spec.mask = masks[i];
                     spec
                 },
                 &sink,

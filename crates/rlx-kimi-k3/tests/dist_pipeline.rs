@@ -51,6 +51,79 @@ fn spawn_workers(dir: &Path, ranges: &[std::ops::Range<usize>]) -> Vec<StageSpec
         .collect()
 }
 
+/// Like [`spawn_workers`], each worker tensor-parallel over two CPU ranks.
+fn spawn_tp_workers(dir: &Path, ranges: &[std::ops::Range<usize>], dcp: bool) -> Vec<StageSpec> {
+    ranges
+        .iter()
+        .map(|r| {
+            let addr = format!("127.0.0.1:{}", free_port());
+            let (a, d) = (addr.clone(), dir.to_string_lossy().to_string());
+            std::thread::spawn(move || {
+                let o = ServeOptions {
+                    tp_devices: vec![Device::Cpu, Device::Cpu],
+                    dcp,
+                    ..ServeOptions::default()
+                };
+                serve(&a, &d, o).unwrap()
+            });
+            StageSpec {
+                addr,
+                layers: r.clone(),
+            }
+        })
+        .collect()
+}
+
+/// A pipeline whose stages are each a tensor-parallel group (pipeline across
+/// nodes, TP inside each): same prefix and tokens as one node — with and
+/// without decode context parallelism inside the groups.
+#[test]
+fn pipeline_of_tensor_parallel_stages_matches_single_node() {
+    let dir = synth("tp-stages");
+    let tc = CheckpointSource::open(&dir).unwrap().text_config().clone();
+    let tokens = [3u32, 14, 15, 9, 2];
+    let mut ck = CheckpointLoader::open(&dir).unwrap();
+    let make = |seq: usize| tc.flow_config(1, seq);
+    let want = run_generate(&mut ck, &tc, make, &tokens, 4, 4, Device::Cpu).unwrap();
+    let cfg = tc.flow_config(1, tokens.len());
+    let h0 = ck
+        .gather_embed(
+            "language_model.model.embed_tokens.weight",
+            &tokens,
+            cfg.hidden,
+        )
+        .unwrap();
+    let (h_l, _) = run_layer_range_streaming(
+        &mut ck,
+        &tc,
+        &cfg,
+        h0.clone(),
+        Vec::new(),
+        0,
+        4,
+        Device::Cpu,
+    )
+    .unwrap();
+    for dcp in [false, true] {
+        let stages = spawn_tp_workers(&dir, &[0..2, 2..4], dcp);
+        let mut cluster = Cluster::connect(&stages, Some(&tc), &opts()).unwrap();
+        assert_eq!(cluster.conns[1].ping().unwrap()["tp"].as_u64(), Some(2));
+        let (h_d, _) = cluster.prefix(h0.clone(), Vec::new()).unwrap();
+        let worst = h_d
+            .iter()
+            .zip(&h_l)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0f32, f32::max);
+        assert!(
+            worst < 1e-4,
+            "dcp={dcp}: TP-stage prefix differs by {worst:.3e}"
+        );
+        let got = rlx_kimi_k3::dist::generate(&mut cluster, &mut ck, make, &tokens, 4, Device::Cpu)
+            .unwrap();
+        assert_eq!(got, want, "dcp={dcp}: tokens through TP stages");
+    }
+}
+
 fn opts() -> DistOptions {
     DistOptions {
         timeout: Duration::from_secs(120),

@@ -454,7 +454,11 @@ impl WakeCnn {
                 if self.opts.fast_math {
                     crate::pcen::pcen_inplace(&mut self.mel_buf[at..], n_mels, &mut self.pcen_m);
                 } else {
-                    crate::pcen::pcen_inplace_libm(&mut self.mel_buf[at..], n_mels, &mut self.pcen_m);
+                    crate::pcen::pcen_inplace_libm(
+                        &mut self.mel_buf[at..],
+                        n_mels,
+                        &mut self.pcen_m,
+                    );
                 }
             }
         }
@@ -849,7 +853,8 @@ impl WakeCnn {
         let mut branch = core::mem::take(&mut self.branch);
         branch.resize(c * t3, 0.0);
         let mut pad = core::mem::take(&mut self.pad_buf);
-        let fresh = yr.len() != cfg.res_blocks || yr.iter().zip(&lens).any(|(v, &l)| v.len() != c * l);
+        let fresh =
+            yr.len() != cfg.res_blocks || yr.iter().zip(&lens).any(|(v, &l)| v.len() != c * l);
         if fresh {
             yr = lens.iter().map(|&l| alloc::vec![0.0; c * l]).collect();
         }
@@ -865,7 +870,11 @@ impl WakeCnn {
             let out_len = lens[i];
             let b_out = if all { 0 } else { b.saturating_sub(span) };
             let (before, rest) = yr.split_at_mut(i);
-            let input: &[f32] = if i == 0 { &self.y3[..c * t3] } else { &before[i - 1] };
+            let input: &[f32] = if i == 0 {
+                &self.y3[..c * t3]
+            } else {
+                &before[i - 1]
+            };
             let out = &mut rest[0];
             if !all && shift > 0 && shift < out_len {
                 for ch in 0..c {
@@ -888,7 +897,12 @@ impl WakeCnn {
                 let mut o = 0;
                 while o + 4 <= c {
                     let r = crate::ops::dot4(
-                        [&w[o * n..(o + 1) * n], &w[(o + 1) * n..(o + 2) * n], &w[(o + 2) * n..(o + 3) * n], &w[(o + 3) * n..(o + 4) * n]],
+                        [
+                            &w[o * n..(o + 1) * n],
+                            &w[(o + 1) * n..(o + 2) * n],
+                            &w[(o + 2) * n..(o + 3) * n],
+                            &w[(o + 3) * n..(o + 4) * n],
+                        ],
                         &pad[..n],
                     );
                     for (u, v) in r.iter().enumerate() {
@@ -897,10 +911,12 @@ impl WakeCnn {
                     o += 4;
                 }
                 for o in o..c {
-                    branch[o * in_len + q] = bias[o] + crate::ops::dot(&w[o * n..(o + 1) * n], &pad[..n]);
+                    branch[o * in_len + q] =
+                        bias[o] + crate::ops::dot(&w[o * n..(o + 1) * n], &pad[..n]);
                 }
                 for ch in 0..c {
-                    out[ch * out_len + q] = relu(input[ch * in_len + q + span] + branch[ch * in_len + q]);
+                    out[ch * out_len + q] =
+                        relu(input[ch * in_len + q + span] + branch[ch * in_len + q]);
                 }
             }
             if !self.opts.reuse_pad {

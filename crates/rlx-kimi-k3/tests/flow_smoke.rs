@@ -71,6 +71,7 @@ fn mla_w(d: MlaDims, sd: u64) -> MlaWeights {
         kv_b_proj: fill(kvl * h * (nope + vd), sd + 4),
         g_proj: fill(hidden * h * vd, sd + 5),
         o_proj: fill(h * vd * hidden, sd + 6),
+        indexer: None,
     }
 }
 
@@ -235,13 +236,9 @@ fn kimi_text_flow_compiles_and_runs_matches_cpu_on_every_backend() {
     rlx_core::backend_matrix::assert_matches_cpu_except(
         "kimi-k3 text flow",
         2e-3,
-        // Vulkan refuses MLA outright rather than computing it wrongly,
-        // which is the right behaviour — excused, not silenced. The
-        // helper still runs it, so this drops out if Vulkan gains MLA.
-        &[(
-            "vulkan",
-            "rlx-vulkan: asymmetric v_head_dim (MLA) not yet supported",
-        )],
+        // Vulkan, CUDA and ROCm run MLA's asymmetric attention padded to one
+        // head width (`PadAttentionWidth`); nothing is excused.
+        &[],
         run_case,
     );
 }

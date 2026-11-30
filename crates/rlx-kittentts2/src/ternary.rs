@@ -30,10 +30,13 @@ use rlx_qwen3::Qwen3Config;
 use safetensors::{Dtype, SafeTensors};
 use serde::Deserialize;
 
-/// Group width the checkpoint was quantized with (and `Q2_0`'s block size).
+/// Group width the checkpoint was quantized with.
 pub const GROUP: usize = 128;
 const TRITS_PER_BYTE: usize = 5;
-const Q2_0_BLOCK: usize = 2 + GROUP / 4;
+/// Values per ggml `Q2_0` block (type 42). Each 128-value checkpoint group
+/// becomes two blocks with the same scale, so the transcode stays exact.
+const Q2_0_VALUES: usize = 64;
+const Q2_0_BLOCK: usize = 2 + Q2_0_VALUES / 4;
 
 /// One `name::codes` / `name::scale` pair as declared in the file metadata.
 #[derive(Debug, Clone, Deserialize)]
@@ -71,7 +74,8 @@ pub fn unpack_trits(packed: &[u8], numel: usize) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-/// `[rows, cols]` trits + `[rows, cols / 128]` bf16 scales → `Q2_0` bytes.
+/// `[rows, cols]` trits + `[rows, cols / 128]` bf16 scales → ggml `Q2_0`
+/// bytes (64-value blocks, two per scale group).
 ///
 /// Fails if a scale is not exactly representable in f16, since the result
 /// would then silently differ from the checkpoint.
@@ -91,14 +95,18 @@ pub fn trits_to_q2_0(trits: &[u8], scales: &[bf16], rows: usize, cols: usize) ->
         "scale count {} != {rows}x{groups}",
         scales.len()
     );
-    let mut out = vec![0u8; rows * groups * Q2_0_BLOCK];
-    for (blk, (chunk, &s)) in trits.as_chunks::<GROUP>().0.iter().zip(scales).enumerate() {
-        let wide = s.to_f32();
+    let mut out = vec![0u8; rows * cols / Q2_0_VALUES * Q2_0_BLOCK];
+    let blocks = trits.as_chunks::<Q2_0_VALUES>().0;
+    for (blk, (chunk, o)) in blocks
+        .iter()
+        .zip(out.as_chunks_mut::<Q2_0_BLOCK>().0.iter_mut())
+        .enumerate()
+    {
+        let wide = scales[blk * Q2_0_VALUES / GROUP].to_f32();
         let d = f16::from_f32(wide);
         if d.to_f32() != wide {
             bail!("group scale {wide:e} (block {blk}) has no exact f16 representation");
         }
-        let o = &mut out[blk * Q2_0_BLOCK..(blk + 1) * Q2_0_BLOCK];
         o[..2].copy_from_slice(&d.to_le_bytes());
         for (j, &t) in chunk.iter().enumerate() {
             o[2 + j / 4] |= t << ((j % 4) * 2);
@@ -382,7 +390,7 @@ mod tests {
             .map(|i| bf16::from_f32(0.0123 * (i + 1) as f32))
             .collect();
         let q = trits_to_q2_0(&trits, &scales, rows, cols).unwrap();
-        let deq = rlx_gguf::q2_dequant::dequant_q2_0(&q, rows * cols).unwrap();
+        let deq = rlx_gguf::q2_dequant::dequant_q2_0_g64(&q, rows * cols).unwrap();
         for (i, (&t, &d)) in trits.iter().zip(&deq).enumerate() {
             let want = (t as f32 - 1.0) * scales[i / GROUP].to_f32();
             assert_eq!(d, want, "element {i}");

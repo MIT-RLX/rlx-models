@@ -26,7 +26,7 @@ use crate::export::{hf_name, trainable_by_default};
 use crate::flow::{FlowConfig, FlowWeights, build_kimi_text_flow};
 use anyhow::{Context, Result, bail, ensure};
 use rlx_ir::hir::{HirModule, HirMut};
-use rlx_ir::{DType, Graph, HirGraphExt, Op, Shape};
+use rlx_ir::{DType, Graph, HirGraphExt, NodeId, Op, Shape};
 use rlx_tune::{AdapterParam, LoraSpec, ParamSlot};
 use std::collections::HashMap;
 use std::path::Path;
@@ -272,6 +272,26 @@ pub fn build_train_graph(
     overrides: &Params,
     seed: u64,
 ) -> Result<TrainGraph> {
+    build_train_graph_wrapped(w, embed, cfg, spec, overrides, seed, &mut |_, _, a, b| {
+        (a, b)
+    })
+}
+
+/// The LoRA hook of [`rlx_tune::inject_lora_wrapped`]: graph, base weight
+/// name, `A` and `B` nodes in; the nodes the adapter branch reads out.
+pub type AdapterWrap<'a> = dyn FnMut(&mut Graph, &str, NodeId, NodeId) -> (NodeId, NodeId) + 'a;
+
+/// [`build_train_graph`] with each LoRA module's factors passed through
+/// `wrap` — how a tensor-parallel rank marks the factor it holds whole.
+pub(crate) fn build_train_graph_wrapped(
+    w: &FlowWeights,
+    embed: &[f32],
+    cfg: &FlowConfig,
+    spec: &TrainSpec,
+    overrides: &Params,
+    seed: u64,
+    wrap: &mut AdapterWrap<'_>,
+) -> Result<TrainGraph> {
     let (b, s, hidden) = (cfg.batch, cfg.seq, cfg.hidden);
     ensure!(
         embed.len() == cfg.vocab * hidden,
@@ -296,7 +316,8 @@ pub fn build_train_graph(
     };
     let (mut graph, mut params) = rlx_core::flow_util::graph_from_hir(hir, params)?;
     if let Some(lora) = spec.lora_spec() {
-        let (g2, adapters) = rlx_tune::inject_lora(&graph, lora, rlx_tune::FuseMode::Unfused);
+        let (g2, adapters, _) =
+            rlx_tune::inject_lora_wrapped(&graph, lora, rlx_tune::FuseMode::Unfused, wrap);
         ensure!(
             !adapters.is_empty(),
             "LoRA targets {:?} match no linear weight",
@@ -406,6 +427,21 @@ impl<'c> WholeTrainer<'c> {
     }
 
     /// Current values of the trained params.
+    /// One rank of a tensor-parallel run: completes the clip norm across
+    /// the group ([`rlx_tune::Trainer::tensor_parallel`]); `sharded` names
+    /// the trainable params this rank holds a slice of.
+    pub fn tensor_parallel(
+        &mut self,
+        tp: rlx_collectives::tp::TpGroup,
+        sharded: &dyn Fn(&str) -> bool,
+    ) -> Result<()> {
+        let sum = move |v: &mut [f32]| {
+            tp.all_reduce_host(v)
+                .unwrap_or_else(|e| panic!("tensor-parallel gradient norm: {e}"))
+        };
+        self.trainer.tensor_parallel(Box::new(sum), sharded)
+    }
+
     pub fn trained(&self) -> Params {
         let all = self.trainer.params();
         self.trainable

@@ -128,6 +128,20 @@ pub fn inject_lora_dropout(
     spec: &LoraSpec,
     mode: FuseMode,
 ) -> (Graph, Vec<AdapterParam>, Vec<DropoutMask>) {
+    inject_lora_wrapped(forward, spec, mode, &mut |_, _, a, b| (a, b))
+}
+
+/// [`inject_lora_dropout`] that hands each module's fresh `A` / `B` param
+/// nodes to `wrap` (graph, base weight name, `a`, `b`) and builds the adapter
+/// branch on what it returns — e.g. a tensor-parallel gradient marker on the
+/// factor every rank holds whole. The returned [`AdapterParam`]s still name
+/// the param nodes themselves.
+pub fn inject_lora_wrapped(
+    forward: &Graph,
+    spec: &LoraSpec,
+    mode: FuseMode,
+    wrap: &mut dyn FnMut(&mut Graph, &str, NodeId, NodeId) -> (NodeId, NodeId),
+) -> (Graph, Vec<AdapterParam>, Vec<DropoutMask>) {
     let r = spec.rank;
     let f = DType::F32;
     let mut new = Graph::new(forward.name.clone());
@@ -171,6 +185,7 @@ pub fn inject_lora_dropout(
                     node: b,
                     shape: vec![r, n],
                 });
+                let (a, b) = wrap(&mut new, &wname, a, b);
                 let drop = use_dropout.then(|| {
                     let dims: Vec<usize> = new
                         .shape(x)

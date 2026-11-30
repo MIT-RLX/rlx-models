@@ -940,9 +940,10 @@ fn peek_gguf_packed_mat(loader: *mut GgufLoader, key: &str) -> Option<MatWeight>
         GgmlType::Q6K => QuantScheme::GgufQ6K,
         GgmlType::Q8K => QuantScheme::GgufQ8K,
         GgmlType::Q1_0 => QuantScheme::GgufQ1_0,
-        GgmlType::Q2_0 => QuantScheme::GgufQ2_0,
-        // PrismML Ternary Bonsai 2. PQ2_0 is the same codec as Q2_0 at a
-        // distinct type id; PTQ1_0 is base-3 ternary at group 128.
+        GgmlType::Q2_0 => QuantScheme::GgufQ2_0G64,
+        // ggml Q2_0 (type 42) is group 64. PrismML Ternary Bonsai 2's PQ2_0 is
+        // the same codes at group 128 (as are old type-42 Ternary Bonsai files,
+        // which rlx-gguf reads as PQ2_0); PTQ1_0 is base-3 ternary at group 128.
         GgmlType::PQ2_0 => QuantScheme::GgufQ2_0,
         GgmlType::PTQ1_0 => QuantScheme::GgufPtq1_0,
         GgmlType::BF16 if keep_bf16_enabled() => QuantScheme::GgufBF16,

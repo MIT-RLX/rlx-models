@@ -41,6 +41,12 @@ fn register_builtins() {
         "Run TinyLlama-1.1B (Llama-shaped; TinyLlama/TinyLlama-1.1B-Chat-v1.0)",
         rlx_tinyllama::cli_run,
     );
+    #[cfg(feature = "deberta")]
+    register_cli(
+        "deberta",
+        "Run a DeBERTa / DeBERTa-v2 / v3 encoder: features, classification, token tags, RTD, fine-tuning",
+        rlx_deberta::cli::run,
+    );
     register_cli(
         "gemma",
         "Run Gemma / Gemma 2 / Gemma 3 / Gemma 4 LM (safetensors or gguf)",

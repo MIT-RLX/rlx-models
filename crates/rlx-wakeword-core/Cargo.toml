@@ -18,7 +18,10 @@ std = []
 [dependencies]
 
 [dev-dependencies]
-rlx-wake = { workspace = true }
+# Path-only on purpose: rlx-wake depends on this crate, so a versioned
+# dev-dependency would be a publish cycle. Cargo strips a dev-dependency with no
+# version from the published manifest (the parity tests need the workspace).
+rlx-wake = { path = "../rlx-wake" }
 
 [[test]]
 name = "parity_wake"

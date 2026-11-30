@@ -876,6 +876,40 @@ inkling-probe-remote *ARGS:
 inkling-probe-gguf *ARGS:
     cargo run -p rlx-inkling --features hf-probe {{profile}} -- --probe-gguf-remote {{ARGS}}
 
+# thinkingmachines/Inkling-2-Mini — looped MoE text model. QUANT: any Unsloth
+# top-level file (UD-IQ1_S … UD-Q8_K_XL); the `Mainline_Support/` copies
+# (llama.cpp master layout) load too. ~8-23 GB.
+# MMPROJ = F32 | BF16 | F16 adds the vision tower (`--image`); empty = text only.
+fetch-inkling2-mini QUANT="UD-Q4_K_M" MMPROJ="":
+    hf download unsloth/Inkling-2-Mini-GGUF Inkling-2-Mini-{{QUANT}}.gguf --local-dir weights/lm/inkling-2-mini-gguf
+    hf download thinkingmachines/Inkling-2-Mini tokenizer.json --local-dir weights/lm/inkling-2-mini-gguf
+    {{ if MMPROJ != "" { "hf download unsloth/Inkling-2-Mini-GGUF mmproj-" + MMPROJ + ".gguf --local-dir weights/lm/inkling-2-mini-gguf" } else { "" } }}
+
+# `just features=metal inkling2 --weights weights/lm/inkling-2-mini-gguf --prompt "…" --device metal`
+inkling2 *ARGS:
+    cargo run -p rlx-inkling --bin rlx-inkling2 --release {{feature_args}} -- {{ARGS}}
+
+# Real weights, first N layers of the released safetensors (N = 6: one attention-
+# residual block incl. full-attention layer 5; 5.6 GB) + the vision tower
+# (0.64 GB), range-fetched; then the reference on a 36-token chat prompt and on
+# a 320x240 photo + question, and rlx against both. PY needs torch + Pillow.
+fetch-inkling2-prefix DIR="/Volumes/FOUR/weights/lm/inkling-2-mini-prefix6" LAYERS="6":
+    python3 -I crates/rlx-inkling/scripts/inkling2_fetch_prefix.py {{DIR}} --layers {{LAYERS}}
+    python3 -I crates/rlx-inkling/scripts/inkling2_fetch_prefix.py {{DIR}} --vision
+
+test-inkling2-real DIR="/Volumes/FOUR/weights/lm/inkling-2-mini-prefix6" PY="python3":
+    {{PY}} -I crates/rlx-inkling/scripts/inkling2_reference.py run {{DIR}} --ids 200002,200004,34182,279,154554,150628,25,220,15,13,24,200010,200000,200004,3711,150011,156021,150081,151661,149876,158808,155974,152778,150450,149876,150580,11,149880,151661,151483,72428,150927,150682,13,200010,200001
+    {{PY}} -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGB").save(sys.argv[2])' crates/rlx-pplx-decider/tests/fixtures/img/cats_320x240.jpg {{DIR}}/cats_320x240.png
+    {{PY}} -I crates/rlx-inkling/scripts/inkling2_reference.py run {{DIR}} --image-file {{DIR}}/cats_320x240.png --out {{DIR}}/reference_image.json --ids 200002,200004,34182,279,154554,150628,25,220,15,13,24,200010,200000,200005,200054,200010,200000,200004,1775,157462,149914,149881,149928,156862,30,200010,200001
+    RLX_INKLING2_PREFIX_DIR={{DIR}} cargo test -p rlx-inkling --release {{feature_args}} --test inkling2_real_prefix -- --nocapture --test-threads 1
+
+# Tiny checkpoints vs scripts/inkling2_reference.py (float + NVFP4/MXFP8 experts,
+# vision tower + image prompt), both GGUF layouts, decode == prefill, generic
+# runner, real Mini manifests.
+# Another backend: `RLX_TEST_DEVICE=metal just features=metal test-inkling2`.
+test-inkling2 *ARGS:
+    cargo test -p rlx-inkling --release {{feature_args}} --test inkling2_tiny --test inkling2_gguf --test inkling2_contract --test inkling2_vision {{ARGS}}
+
 # Unsloth Laguna-S GGUF (nested UD-Q4_K_M shards) + Poolside tokenizer → .cache/laguna-s
 # Override quant folder: `just fetch-laguna QUANT=UD-Q4_K_XL`
 # RAM: S UD-Q4_K_M ≈73 GB packed — needs ≫64 GB host RAM (mmap + KV + OS).
@@ -3859,6 +3893,88 @@ test-birefnet-parity REF DIR="weights/image/birefnet/BiRefNet_lite" DEVICE="cpu"
 test-subject-lift-parity *ARGS:
     cargo run -p rlx-subject-lift --release {{feature_args}} --example parity -- {{ARGS}}
 
+# Apple Depth Pro 2 (research-only license). SIZE = S | B | L | H (97 MB … 3.5 GB);
+# the focal-length estimator is shared by every size.
+fetch-depth-pro2 SIZE="S":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    s=$(echo "{{SIZE}}" | tr 'A-Z' 'a-z'); S=$(echo "{{SIZE}}" | tr 'a-z' 'A-Z')
+    hf download "apple/DepthPro2-$S" --local-dir "weights/depth/depthpro2-$s"
+    hf download apple/DepthPro2-focal --local-dir weights/depth/depthpro2-focal
+
+# `just depth-pro2 -- --weights weights/depth/depthpro2-s --fov weights/depth/depthpro2-focal --image photo.jpg --out inv.png`
+depth-pro2 *ARGS:
+    cargo run -p rlx-depth-pro2 --release {{feature_args}} -- {{ARGS}}
+
+# Contract (all four sizes, no weights) + real-weight equivalences; set DEPTH_PRO2_DEVICE for a GPU backend.
+test-depth-pro2:
+    cargo test -p rlx-depth-pro2 --release {{feature_args}}
+
+# Parity vs Apple's PyTorch code (float32 CPU). Needs a checkout of
+# apple-aiml-research/ml-depth-pro-2 and a Python with torch + timm 1.0.x (PYTHON=…).
+test-depth-pro2-parity REPO IMAGE SIZE="s" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="$PWD/weights/depth/depthpro2-{{SIZE}}"; fov="$PWD/weights/depth/depthpro2-focal"
+    [ -f "$dir/model.safetensors" ] && [ -f "$fov/model.safetensors" ] || just fetch-depth-pro2 {{SIZE}}
+    ref="/tmp/depthpro2-{{SIZE}}-ref"
+    [ -f "$ref/single.safetensors" ] || "${PYTHON:-python3}" scripts/depth_pro2_reference.py \
+        --repo "{{REPO}}" --model "$dir" --fov "$fov" --image "{{IMAGE}}" --out "$ref"
+    DEPTH_PRO2_DIR="$dir" DEPTH_PRO2_FOV_DIR="$fov" DEPTH_PRO2_REF="$ref" DEPTH_PRO2_DEVICE={{DEVICE}} \
+        cargo test -p rlx-depth-pro2 --release {{feature_args}} --test real_weights -- --nocapture
+
+# NMFP neural music fingerprinting (Araz et al., ISMIR 2025; GPL-3.0 TF checkpoints
+# on Zenodo, ~200 MB each). MODEL = triplet (the paper's best) | multiposcon.
+fetch-nmfp MODEL="triplet":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="weights/audio/nmfp-{{MODEL}}"
+    [ -f "$dir/config.yaml" ] && { echo "$dir present"; exit 0; }
+    tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+    curl -fL -o "$tmp/m.zip" "https://zenodo.org/records/15719945/files/nmfp-{{MODEL}}.zip?download=1"
+    unzip -q "$tmp/m.zip" -d "$tmp/x"
+    mkdir -p "$dir" && mv "$tmp/x/nmfp-{{MODEL}}"/* "$dir"/
+
+# `just nmfp extract --weights weights/audio/nmfp-triplet song.wav -o fps/`
+# `just nmfp identify --weights weights/audio/nmfp-triplet --db songs/ --query clip.wav`
+nmfp *ARGS:
+    cargo run -p rlx-nmfp --release {{feature_args}} -- {{ARGS}}
+
+# No weights needed (tiny TF-saved model + the released index); NMFP_DEVICE=metal with features=metal.
+test-nmfp:
+    cargo test -p rlx-nmfp --release {{feature_args}}
+
+# Parity vs the authors' TensorFlow model + essentia mel. Needs a checkout of
+# raraz15/neural-music-fp and TF 2.16 + tf-keras + essentia (PYTHON=…, default .venv-nmfp).
+test-nmfp-parity REPO MODEL="triplet" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just fetch-nmfp {{MODEL}}
+    dir="$PWD/weights/audio/nmfp-{{MODEL}}"; ref="/tmp/nmfp-{{MODEL}}-reference.safetensors"
+    py="${PYTHON:-$PWD/.venv-nmfp/bin/python}"
+    [ -f "$ref" ] || TF_USE_LEGACY_KERAS=1 "$py" -I scripts/nmfp_reference.py \
+        --repo "{{REPO}}" --checkpoint "$dir" --out "$ref"
+    NMFP_WEIGHTS="$dir" NMFP_REFERENCE="$ref" NMFP_DEVICE={{DEVICE}} \
+        cargo test -p rlx-nmfp --release {{feature_args}} --test parity -- --nocapture
+
+# Retrieval accuracy + speed (exact scan vs IVF-PQ) on the authors' dataset: streams the
+# test degradations and the first N database tracks (~4.5 MB each; not the 49 GB archive),
+# degrades one 30 s query per track with their loader, indexes, evaluates. DIR holds the data.
+eval-nmfp REPO DIR N="600" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just fetch-nmfp triplet
+    py="${PYTHON:-$PWD/.venv-nmfp/bin/python}"; d="{{DIR}}/neural-music-fp-dataset"
+    mkdir -p "{{DIR}}"
+    [ -d "$d/music/test/database" ] || curl -sL "https://zenodo.org/records/15736620/files/neural-music-fp-dataset.tar.xz?download=1" \
+        | "$py" -I scripts/nmfp_dataset_subset.py "{{DIR}}" {{N}}
+    [ -d "{{DIR}}/queries" ] || "$py" -I scripts/nmfp_make_queries.py --repo "{{REPO}}" \
+        --tracks "$d/music/test/database" --degradation "$d/degradation" --out "{{DIR}}/queries"
+    [ -f "{{DIR}}/db.nmfpdb" ] || cargo run -p rlx-nmfp --release {{feature_args}} -- index \
+        --weights weights/audio/nmfp-triplet --device {{DEVICE}} --db "$d/music/test/database" -o "{{DIR}}/db.nmfpdb"
+    cargo run -p rlx-nmfp --release {{feature_args}} --example eval_retrieval -- \
+        --weights weights/audio/nmfp-triplet --device {{DEVICE}} --db "{{DIR}}/db.nmfpdb" --queries "{{DIR}}/queries"
+
 # SAM ViT-B (Apache-2.0), used by rlx-genmoji to find enclosed background pockets.
 fetch-sam-v1 DIR="weights/sam_v1":
     hf download eugenehp/sam-v1 sam_vit_b_meta.safetensors LICENSE --local-dir "{{DIR}}"
@@ -4430,6 +4546,36 @@ unlink:
 # Re-link from a freshly edited example (unlink, then link).
 relink: unlink link-local
 
+# --- SVReg / Slow SVReg JEPA world models (Ren et al. 2026, content-geometry tradeoff) ---
+
+# All rlx-svreg tests on CPU: loss terms vs f64 references + FD, Appendix A.5 equilibrium, training, CEM.
+test-svreg *ARGS:
+    cargo test -p rlx-svreg --release {{ARGS}}
+
+# GPU training follows CPU (per-step loss + encoder outputs) on every compiled-in backend.
+test-svreg-backends *ARGS:
+    cargo test -p rlx-svreg --release --features {{ if features == "" { "apple-silicon" } else { features } }} --test backends {{ARGS}} -- --nocapture
+
+# Section 4 / Figure 3: circle recovery vs frequency and trajectory length.
+svreg-circle *ARGS:
+    cargo run -p rlx-svreg --release --example circle {{ARGS}}
+
+# Appendix B / Figure 7: arm vs contact-driven object under a 3-D latent.
+svreg-content *ARGS:
+    cargo run -p rlx-svreg --release --example content_capacity {{ARGS}}
+
+# Point navigation with CEM planning in latent space (MLP encoder on place-cell observations).
+svreg-nav *ARGS:
+    cargo run -p rlx-svreg --release {{feature_args}} --example point_nav {{ARGS}}
+
+# Walled mazes (Tables 1-2): per-method sweep + selection, easy/hard planning, geodesic rho, jaggedness.
+svreg-maze *ARGS:
+    cargo run -p rlx-svreg --release {{feature_args}} --example maze {{ARGS}}
+
+# Fig. 5b content acquisition during training + App. F switching from SG to SVReg.
+svreg-content-dynamics *ARGS:
+    cargo run -p rlx-svreg --release --example content_dynamics {{ARGS}}
+
 # --- Functional gradient descent with adaptive representations (arXiv:2606.16926) ---
 
 # Figure 1 — adaptive grids vs fixed-resolution FGD on L² fitting.
@@ -4477,6 +4623,17 @@ kimi-synth DIR="/tmp/kimi-synth":
 # Training / activation + weight dumps / distributed pipeline, on synthetic weights.
 test-kimi-train *ARGS:
     cargo test -p rlx-kimi-k3 --release --features state-log --test train_stream --test inspect_export --test dist_pipeline --test state_log {{ARGS}}
+
+# Tensor parallelism: runner (incl. sequence-parallel prefill) and training
+# (whole + streamed engines, LoRA, clip norm, data parallel × TP).
+test-kimi-tp *ARGS:
+    cargo test -p rlx-kimi-k3 --release --test tensor_parallel_runner --test tensor_parallel_train {{ARGS}}
+
+# Kimi-K3 TP on N GPUs of this machine, one process per GPU, collectives on
+# the devices (cuda = NCCL, rocm = RCCL; cpu checks the script): tokens must
+# equal one GPU's. `KIMI_TP_ARGS="--tp-wire bf16"` passes generate flags.
+kimi-tp-gpus BACKEND="cuda" N="2" MODEL="":
+    ./scripts/kimi_tp_multi_gpu.sh {{BACKEND}} {{N}} {{MODEL}}
 
 # ── Small on-device models: LFM2.5, Qwen3.5-0.8B, embeddings, streaming ASR ──
 # Weights land under weights/; parity recipes regenerate an f32 reference with
@@ -4607,6 +4764,98 @@ test-jina-v5-parity TASK="retrieval" DEVICE="cpu":
     [ -f "$ref" ] || "${REF_PY:-python3}" scripts/embedding_hf_reference.py "$dir" "$ref" --task {{TASK}} --prompt-name query
     RLX_TEST_DEVICE={{DEVICE}} RLX_JINA_V5_DIR="$dir" RLX_JINA_V5_REF="$ref" \
         cargo test -p rlx-jina-v5 --release {{feature_args}} --test hf_parity_live -- --nocapture
+
+# knowledgator EdgeCoder (DeBERTa-v2 encoders). WHICH: multilingual-61m | 31m
+fetch-edgecoder WHICH="multilingual-61m":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{WHICH}}" in
+        multilingual-61m) repo=EdgeCoder-Multilingual-61M ;;
+        31m) repo=EdgeCoder-31M ;;
+        *) echo "WHICH must be multilingual-61m or 31m" >&2; exit 1 ;;
+    esac
+    hf download knowledgator/$repo config.json model.safetensors tokenizer.json \
+        --local-dir weights/embed/edgecoder-{{WHICH}}
+
+# `just deberta --weights weights/embed/edgecoder-multilingual-61m --text "…"`
+[positional-arguments]
+deberta *ARGS:
+    cargo run -p rlx-deberta --release {{feature_args}} -- "$@"
+
+# HF transformers parity (f32 last hidden state). WHICH: multilingual-61m | 31m
+test-deberta-parity WHICH="multilingual-61m" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="$PWD/weights/embed/edgecoder-{{WHICH}}"
+    [ -f "$dir/model.safetensors" ] || just fetch-edgecoder {{WHICH}}
+    ref="/tmp/edgecoder-{{WHICH}}.ref.json"
+    [ -f "$ref" ] || "${REF_PY:-python3}" scripts/deberta_reference.py "$dir" "$ref"
+    RLX_TEST_DEVICE={{DEVICE}} RLX_DEBERTA_DIR="$dir" RLX_DEBERTA_REF="$ref" \
+        cargo test -p rlx-deberta --release {{feature_args}} --test hf_parity_live -- --nocapture
+
+# Speed / peak memory / precision vs HF transformers, one process per case.
+# `just features=metal,mlx,gpu bench-deberta cpu,metal,mlx,gpu cpu,mps`; report in /tmp/deberta-bench/report.md.
+# Precision rows need `/tmp/edgecoder-*.ref.json` (`just test-deberta-parity` writes them).
+bench-deberta RLX_DEVICES="cpu" HF_DEVICES="cpu" LENS="16,128,512,2048":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin=$(cargo build -p rlx-deberta --release {{feature_args}} --example bench --message-format=json \
+        | python3 -I -c 'import sys,json;[print(m["executable"]) for m in map(json.loads,sys.stdin) if m.get("reason")=="compiler-artifact" and m["target"]["name"]=="bench" and m.get("executable")]')
+    python3 -I scripts/deberta_bench.py --bin "$bin" --python "${REF_PY:-python3}" \
+        --rlx-devices {{RLX_DEVICES}} --hf-devices {{HF_DEVICES}} --lens {{LENS}} --out /tmp/deberta-bench
+
+# Weight-free: real manifests + HF bucket table, tiny graph vs host reference,
+# training gradients vs finite differences.
+test-deberta:
+    cargo test -p rlx-deberta --release --features train --lib --test manifest --test synthetic
+
+# DeBERTa heads and v1 checkpoints the heads tests use (each under 750 MB). WHICH:
+# nli-deberta-v3-xsmall | pii-deberta-v3-xsmall | deberta-base | deberta-base-mnli |
+# deberta-v3-xsmall-squad2 | deberta-v3-hellaswag
+fetch-deberta WHICH:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{WHICH}}" in
+        nli-deberta-v3-xsmall) repo=cross-encoder/nli-deberta-v3-xsmall; dir=cls; files="config.json model.safetensors tokenizer.json" ;;
+        pii-deberta-v3-xsmall) repo=mukuls9971/pii-deberta-v3-xsmall; dir=cls; files="config.json model.safetensors tokenizer.json" ;;
+        deberta-base) repo=microsoft/deberta-base; dir=embed; files="config.json pytorch_model.bin vocab.json merges.txt tokenizer_config.json" ;;
+        deberta-base-mnli) repo=microsoft/deberta-base-mnli; dir=cls; files="config.json pytorch_model.bin vocab.json merges.txt tokenizer_config.json" ;;
+        deberta-v3-xsmall-squad2) repo=nlpconnect/deberta-v3-xsmall-squad2; dir=cls; files="config.json pytorch_model.bin tokenizer.json tokenizer_config.json special_tokens_map.json" ;;
+        deberta-v3-hellaswag) repo=Peppizza/deberta_v3_finetune_hellaswag; dir=cls; files="config.json model.safetensors tokenizer.json tokenizer_config.json special_tokens_map.json" ;;
+        *) echo "unknown WHICH {{WHICH}}" >&2; exit 1 ;;
+    esac
+    hf download $repo $files --local-dir weights/$dir/{{WHICH}}
+
+# Tiny random checkpoint of every variant vs transformers (needs REF_PY with torch + transformers).
+test-deberta-variants DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ -f /tmp/deberta-variants/variants.json ] || "${REF_PY:-python3}" -I scripts/deberta_variants_reference.py /tmp/deberta-variants
+    RLX_TEST_DEVICE={{DEVICE}} RLX_DEBERTA_VARIANTS=/tmp/deberta-variants \
+        cargo test -p rlx-deberta --release {{feature_args}} --test variants_live -- --nocapture
+
+# A real classifier / v1 checkpoint vs transformers. DIR e.g. weights/cls/nli-deberta-v3-xsmall
+test-deberta-heads DIR DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ref="/tmp/$(basename {{DIR}}).heads.json"
+    [ -f "$ref" ] || "${REF_PY:-python3}" -I scripts/deberta_heads_reference.py {{DIR}} "$ref"
+    RLX_TEST_DEVICE={{DEVICE}} RLX_DEBERTA_DIR="$PWD/{{DIR}}" RLX_DEBERTA_HEADS_REF="$ref" \
+        cargo test -p rlx-deberta --release {{feature_args}} --test heads_live -- --nocapture
+
+# Fine-tuning vs torch on the same steps: TASK sequence|token|qa|choice|mlm, DATA JSON
+# lines (see crate README); DROPOUT on (both sides) or off.
+test-deberta-finetune DIR TASK DATA STEPS="10" LR="1e-4" BATCH="4" DROPOUT="on":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=/tmp/deberta-finetune; rm -rf $out; mkdir -p $out
+    cargo run -p rlx-deberta --release --features train{{ if features != "" { "," + features } else { "" } }} -- finetune \
+        --weights {{DIR}} --task {{TASK}} --data {{DATA}} --out $out/final --save-init $out/init \
+        --steps {{STEPS}} --lr {{LR}} --batch {{BATCH}} --max-len 32 --warmup none \
+        {{ if DROPOUT == "on" { "" } else { "--no-dropout" } }} > $out/losses.json
+    "${REF_PY:-python3}" -I scripts/deberta_finetune_reference.py --init $out/init --final $out/final \
+        --data {{DATA}} --losses $out/losses.json --task {{TASK}} --steps {{STEPS}} --lr {{LR}} \
+        --batch {{BATCH}} --max-len 32 {{ if DROPOUT == "on" { "--dropout" } else { "" } }}
 
 # LiquidAI/d1-3B (6.2 GB bf16): System One decision model on LFM2.5-VL-3B.
 fetch-d1:
@@ -4776,6 +5025,35 @@ genmoji-web-dist OUT="target/genmoji-web" IMAGES="": (web-models-build "web")
 web-models-selftest MODEL="moonshine-streaming-tiny": (web-models-build "web")
     crates/rlx-models-web/web/selftest.sh {{MODEL}}
 
+# Browser: `just web-models-serve`, open /crates/rlx-models-web/web/edgecoder.html (Hub weights).
+# EdgeCoder 61M / 31M example: few-shot topics + replaced words (WHICH multilingual-61m | 31m)
+edgecoder WHICH="multilingual-61m" *ARGS:
+    cargo run -p rlx-deberta --release --example edgecoder -- --weights weights/embed/edgecoder-{{WHICH}} {{ARGS}}
+
+# Same topics and top replaced words; similarities and probabilities within 1e-3.
+# edgecoder.html in headless Chrome vs the native example (local weights; BACKEND cpu | webgpu | auto)
+
+edgecoder-web-selftest WHICH="multilingual-61m" BACKEND="cpu" WORKERS="": (web-models-build "web")
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "{{WHICH}}" in multilingual-61m) repo=EdgeCoder-Multilingual-61M ;; 31m) repo=EdgeCoder-31M ;; *) echo "WHICH: multilingual-61m | 31m" >&2; exit 2 ;; esac
+    cargo run -q -p rlx-deberta --release --example edgecoder -- --weights weights/embed/edgecoder-{{WHICH}} --json > /tmp/edgecoder-native.json
+    # A free port: another dev server may hold 8787.
+    export PORT=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+    crates/rlx-models-web/web/run_page.sh chrome "edgecoder.html?selftest=1&weights=local&model=$repo&backend={{BACKEND}}&workers={{WORKERS}}" 600 \
+        | grep '^{' | tail -1 > /tmp/edgecoder-web.json
+    python3 - /tmp/edgecoder-native.json /tmp/edgecoder-web.json <<'PY'
+    import json, sys
+    n, w = (json.load(open(f)) for f in sys.argv[1:])
+    assert w.get("ok"), w
+    d = max([abs(a - b) for a, b in zip(n["sims"], w["sims"])] + [abs(a[1] - b[1]) for a, b in zip(n["rtd"], w["rtd"])] + [0])
+    same = n["topics"] == w["topics"] and [r[0] for r in n["rtd"]] == [r[0] for r in w["rtd"]]
+    print(f"{w['model']} on {w['backend']} ({w['workers']} workers): topics {w['right']}/{w['total']}, top replaced words {[r[0] for r in w['rtd']]}")
+    print(f"  {w['mb']} MB loaded in {w['load_ms']} ms, first run {w['run_ms']} ms, warm-up {w['warm_ms']} ms, "
+          f"a typed sentence {w['typed_ms']} ms; max |d| vs native {d:.1e}")
+    sys.exit(0 if same and d < 1e-3 else 1)
+    PY
+
 # Timing in a headless browser: BROWSER chrome | firefox, BACKEND cpu | webgpu | webgl.
 web-models-bench MODEL="moonshine-streaming-tiny" BACKEND="webgpu" BROWSER="chrome": (web-models-build "web")
     crates/rlx-models-web/web/run_page.sh {{BROWSER}} "bench.html?model={{MODEL}}&backend={{BACKEND}}&runs=3" 900
@@ -4831,3 +5109,140 @@ lfm3-audio-ios-sim SIM="booted":
 
 lfm3-audio-ios DEVICE TEAM:
     TEAM={{TEAM}} crates/rlx-lfm3-audio-ffi/ios/run.sh device {{DEVICE}}
+
+# ── DeepDream (rlx-deepdream) ───────────────────────────────────────────────
+# torchvision's GoogLeNet (Inception v1) state dict, 52 MB.
+fetch-googlenet:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="weights/vision/googlenet"; f="$dir/googlenet-1378be20.pth"
+    [ -f "$f" ] && { echo "$f present"; exit 0; }
+    mkdir -p "$dir"
+    curl -fL -o "$f.part" https://download.pytorch.org/models/googlenet-1378be20.pth
+    # torchvision names the file after the first 8 hex digits of its SHA-256.
+    sha=$(shasum -a 256 "$f.part" | cut -c1-8)
+    [ "$sha" = "1378be20" ] || { echo "checksum mismatch: $sha"; rm -f "$f.part"; exit 1; }
+    mv "$f.part" "$f"
+
+# The same weights as safetensors from the Hugging Face Hub (what the web page loads).
+fetch-googlenet-hf:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    f="weights/vision/googlenet-hf/model.safetensors"
+    [ -f "$f" ] && { echo "$f present"; exit 0; }
+    mkdir -p "$(dirname "$f")"
+    curl -fL -o "$f.part" https://huggingface.co/lucid-dl/googlenet/resolve/main/IMAGENET1K_V1/model.safetensors
+    mv "$f.part" "$f"
+
+# Dream on an image: just deepdream --image in.jpg --out out.png [--layers inception4d:97] [--device metal]
+deepdream *ARGS:
+    just fetch-googlenet-hf
+    cargo run -p rlx-deepdream --release {{feature_args}} -- --weights weights/vision/googlenet-hf/model.safetensors {{ARGS}}
+
+# One image (or noise, without --image) dreamed at several layers + a contact sheet:
+# just deepdream-layers [--image in.jpg] [--out-dir DIR] [--layers conv3,inception4c,…] [--device metal]
+deepdream-layers *ARGS:
+    just fetch-googlenet-hf
+    cargo run -p rlx-deepdream --release {{feature_args}} --example layers -- --weights weights/vision/googlenet-hf/model.safetensors {{ARGS}}
+
+# No weights needed: image ops, graph shapes, gradient vs finite differences, the dream loop.
+test-deepdream:
+    cargo test -p rlx-deepdream --release {{feature_args}}
+
+# torchvision's .pth and the Hub safetensors give a bit-identical network.
+test-deepdream-weights: fetch-googlenet fetch-googlenet-hf
+    DEEPDREAM_WEIGHTS="$PWD/weights/vision/googlenet/googlenet-1378be20.pth" \
+    DEEPDREAM_SAFETENSORS="$PWD/weights/vision/googlenet-hf/model.safetensors" \
+        cargo test -p rlx-deepdream --release --test weights_formats -- --nocapture
+
+# Objective + image gradient vs torchvision autograd (stock and BN-folded) at
+# several sizes. Needs torch + torchvision (PYTHON=…, default .venv-depthpro2).
+test-deepdream-parity DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just fetch-googlenet
+    w="$PWD/weights/vision/googlenet/googlenet-1378be20.pth"
+    py="${PYTHON:-$PWD/.venv-depthpro2/bin/python}"
+    for size in 150x211 160x160 224x224; do
+        ref="/tmp/deepdream-ref-$size.json"
+        [ -f "$ref" ] || "$py" -I scripts/deepdream_reference.py --weights "$w" --out "$ref" \
+            --height "${size%x*}" --width "${size#*x}"
+        DEEPDREAM_WEIGHTS="$w" DEEPDREAM_REF="$ref" RLX_DEEPDREAM_DEVICE={{DEVICE}} \
+            cargo test -p rlx-deepdream --release {{feature_args}} --test parity -- --nocapture
+    done
+
+# ── DeepDream in the browser (rlx-deepdream-web) ────────────────────────────
+# wasm-pack build into crates/rlx-deepdream-web/web/pkg (CPU + WebGPU).
+deepdream-web-build:
+    RUSTFLAGS='{{web_models_rustflags}}' CARGO_TARGET_DIR=target/wasm \
+        wasm-pack build crates/rlx-deepdream-web --target web --release --out-dir web/pkg --no-typescript -- --features webgpu
+
+# The page at http://127.0.0.1:8787/crates/rlx-deepdream-web/web/
+deepdream-web-serve: fetch-googlenet deepdream-web-build
+    @echo "open http://127.0.0.1:8787/crates/rlx-deepdream-web/web/"
+    python3 crates/rlx-models-web/web/serve.py
+
+# Headless Chrome: the page's gradient + a short dream vs the same run natively.
+deepdream-web-selftest BACKEND="cpu": fetch-googlenet deepdream-web-build
+    crates/rlx-deepdream-web/web/selftest.sh {{BACKEND}}
+
+# DeepDream as a static site in OUT: index.html, three scripts and the wasm
+# package — nothing else. Any static host serves it (GitHub Pages, S3,
+# `python3 -m http.server -d OUT`); the weights come from the Hugging Face Hub.
+deepdream-web-dist OUT="target/deepdream-web": deepdream-web-build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src=crates/rlx-deepdream-web/web
+    rm -rf "{{OUT}}" && mkdir -p "{{OUT}}/pkg"
+    cp "$src/index.html" "$src/main.js" "$src/worker.js" "$src/models.js" "{{OUT}}/"
+    cp "$src/pkg/rlx_deepdream_web.js" "$src/pkg/rlx_deepdream_web_bg.wasm" "{{OUT}}/pkg/"
+    touch "{{OUT}}/.nojekyll"   # GitHub Pages: serve as is
+    du -sh "{{OUT}}"; echo "python3 -m http.server -d {{OUT}} 8080  →  http://127.0.0.1:8080/"
+
+# The DeepDream vision transformers (vision towers only, via HTTP ranges):
+# DINOv2-S/14, DINOv2-S/14 + registers, DINOv3-S/16 (ungated mirror of the
+# gated facebook/dinov3-vits16-pretrain-lvd1689m), SigLIP 2 B/16 (327 MB of 1.4 GB).
+fetch-deepdream-models: fetch-googlenet-hf
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for pair in facebook/dinov2-small:dinov2-small \
+                facebook/dinov2-with-registers-small:dinov2-reg-small \
+                Tooony133/dinov3-vits16-pretrain-lvd1689m:dinov3-vits16 \
+                google/siglip2-base-patch16-224:siglip2-base-patch16-224; do
+        dir="weights/vision/${pair##*:}"
+        [ -f "$dir/model.safetensors" ] && { echo "$dir present"; continue; }
+        python3 -I scripts/fetch_vision_tower.py "${pair%%:*}" "$dir"
+    done
+
+# A Metal demo on the Mac: MODEL = googlenet | dinov2 | dinov2_registers | dinov3 | siglip2 | all.
+# Dreams smooth noise (or --image) at five layers, opens the contact sheet in Preview.
+# just deepdream-metal-demo dinov3 --image photo.jpg
+deepdream-metal-demo MODEL="all" *ARGS: fetch-deepdream-models
+    #!/usr/bin/env bash
+    set -euo pipefail
+    models="{{MODEL}}"
+    [ "$models" = all ] && models="googlenet dinov2 dinov2_registers dinov3 siglip2"
+    for m in $models; do
+        cargo run -q -p rlx-deepdream --release --features metal --example "metal_$m" -- {{ARGS}}
+    done
+
+# Every ViT family vs Hugging Face transformers' autograd (float64 reference):
+# tiny random DINOv2 (± registers), DINOv3 (plain, gated), SigLIP, CLIP, ViT,
+# plus each checkpoint `fetch-deepdream-models` downloaded. Needs torch +
+# transformers ≥ 5 (PYTHON=…, default .venv-trocr).
+test-deepdream-vit-parity DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    py="${PYTHON:-$PWD/.venv-trocr/bin/python}"
+    refs=("/tmp/deepdream-vit-tiny")
+    "$py" -I scripts/deepdream_vit_reference.py --out /tmp/deepdream-vit-tiny >/dev/null
+    for m in dinov2-small dinov2-reg-small dinov3-vits16 siglip2-base-patch16-224; do
+        [ -f "weights/vision/$m/model.safetensors" ] || continue
+        [ -f "/tmp/deepdream-vit-$m/reference.json" ] || \
+            "$py" -I scripts/deepdream_vit_reference.py --out "/tmp/deepdream-vit-$m" --real "weights/vision/$m" >/dev/null
+        refs+=("/tmp/deepdream-vit-$m")
+    done
+    for r in "${refs[@]}"; do
+        DEEPDREAM_VIT_REF="$r/reference.json" RLX_DEEPDREAM_DEVICE={{DEVICE}} \
+            cargo test -p rlx-deepdream --release {{feature_args}} --test parity_vit -- --nocapture
+    done

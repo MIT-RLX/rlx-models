@@ -351,8 +351,9 @@ fn reference_forward(cfg: &Llama32Config, w: &Weights, tokens: &[u32]) -> Vec<Ve
         let scale = 1.0 / (dh as f32).sqrt();
         let mut attn_out = vec![vec![0f32; q_dim]; seq];
         for qi in 0..seq {
-            // llama.cpp `LLAMA_SWA_TYPE_STANDARD`: keep `qi - ki <= window`.
-            let lo = window.map_or(0, |wn| qi.saturating_sub(wn));
+            // llama.cpp `LLAMA_SWA_TYPE_STANDARD`: masked when
+            // `qi - ki >= window`.
+            let lo = window.map_or(0, |wn| (qi + 1).saturating_sub(wn));
             for hd in 0..nh {
                 let kvh = hd / group;
                 let qv = &qs[qi][hd * dh..(hd + 1) * dh];
@@ -617,11 +618,11 @@ fn muse_glimmer_matches_reference() {
     );
 }
 
-/// A window wider than the sequence must be a no-op — this pins the inclusive
-/// `q_pos - k_pos <= w` convention (an off-by-one would drop a legal key), and
-/// a narrow window must actually change the output (proving it is applied).
+/// A window as wide as the sequence must be a no-op and one token narrower must
+/// not — this pins the convention (`w` tokens, the query's own included), and a
+/// narrow window must actually change the output (proving it is applied).
 #[test]
-fn sliding_window_is_applied_and_inclusive() {
+fn sliding_window_is_applied_and_counts_the_query() {
     let tokens: Vec<u32> = (0..SEQ as u32)
         .map(|i| (i * 5 + 2) % VOCAB as u32)
         .collect();
@@ -632,7 +633,7 @@ fn sliding_window_is_applied_and_inclusive() {
 
     // Window ≥ seq ⇒ every causal key is in range ⇒ identical to no window.
     let mut wide = muse_cfg();
-    wide.sliding_window = Some(SEQ + 8);
+    wide.sliding_window = Some(SEQ);
     let wide_out = run_builder(&wide, &w, &tokens);
 
     let mut none = muse_cfg();
@@ -641,7 +642,27 @@ fn sliding_window_is_applied_and_inclusive() {
 
     assert_close(&wide_out, &none_out, 1e-6, "wide-window == no-window");
 
-    // The narrow window (2) must actually change results at positions > 2.
+    // One token narrower drops the last row's first key, and only there.
+    let mut less = muse_cfg();
+    less.sliding_window = Some(SEQ - 1);
+    let less_out = run_builder(&less, &w, &tokens);
+    assert_close(
+        &less_out[..SEQ - 1],
+        &none_out[..SEQ - 1],
+        1e-6,
+        "window SEQ - 1 on the rows it covers",
+    );
+    let last: f32 = less_out[SEQ - 1]
+        .iter()
+        .zip(&none_out[SEQ - 1])
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0, f32::max);
+    assert!(
+        last > 1e-6,
+        "window SEQ - 1 must drop the last row's first key"
+    );
+
+    // The narrow window (2) must actually change results at positions > 1.
     let diff: f32 = narrow_out[SEQ - 1]
         .iter()
         .zip(&none_out[SEQ - 1])

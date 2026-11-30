@@ -33,8 +33,9 @@ rlx-core = { workspace = true, optional = true }
 
 
 # The workspace pin carries no regex backend (see the root Cargo.toml).
+# fancy-regex (Rust), not onig (Oniguruma, C): the same tokens.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tokenizers = { workspace = true, features = ["onig"] }
+tokenizers = { workspace = true, features = ["fancy-regex"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 tokenizers = { workspace = true, features = ["unstable_wasm"] }

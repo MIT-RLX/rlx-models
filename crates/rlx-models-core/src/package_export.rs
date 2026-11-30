@@ -393,6 +393,37 @@ impl Referencer {
         self.packed
     }
 
+    /// The GGUF tensor `param` was matched to as its transpose (the layout
+    /// `Op::DequantMatMul` reads its blocks in): file index, tensor name,
+    /// the GGUF.
+    pub fn transposed_gguf(&self, param: &str) -> Option<(usize, String, &rlx_gguf::GgufFile)> {
+        for (i, map) in self.maps.iter().enumerate() {
+            let Some(entry) = map.get(param) else {
+                continue;
+            };
+            if entry.get("transpose").and_then(Value::as_bool) != Some(true) {
+                return None;
+            }
+            let key = entry
+                .get("tensor")
+                .and_then(Value::as_str)
+                .unwrap_or(param)
+                .to_string();
+            return match &self.files[i].1 {
+                TensorFile::Gguf(g) => Some((i, key, g)),
+                TensorFile::Safetensors(_) => None,
+            };
+        }
+        None
+    }
+
+    /// `param`, referenced to file `file`'s `key` transposed, read as stored
+    /// instead: its blocks, for an `Op::DequantMatMul`.
+    pub fn repack(&mut self, file: usize, param: &str, key: &str) {
+        self.maps[file].insert(param.to_string(), json!({"tensor": key}));
+        self.packed += 1;
+    }
+
     /// Each file that holds a referenced param (its path, `weights` scheme
     /// and map), the held params (dims from `dims`), and how many were
     /// referenced.

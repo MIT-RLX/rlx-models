@@ -492,6 +492,7 @@ pub(crate) fn build_stream_decode_embeds_built(
         batch,
         qk_norm: cfg.qk_norm,
         attention_bias: cfg.attention_bias,
+        window: None,
         moe: None,
     };
     let kv_out = SideOutputs::new();

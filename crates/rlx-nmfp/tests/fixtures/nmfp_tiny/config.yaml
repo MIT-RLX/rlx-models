@@ -1,0 +1,18 @@
+MODEL:
+  ARCHITECTURE:
+    BN: layer_norm2d
+    EMB_SZ: 8
+  AUDIO:
+    FS: 8000
+    SEGMENT_DUR: 1.0
+  INPUT:
+    F_MAX: 3800.0
+    F_MIN: 300.0
+    N_MELS: 16
+    SCALE: true
+    STFT_HOP: 256
+    STFT_WIN: 1024
+    DYNAMIC_RANGE: 80
+  NAME: nmfp-tiny
+TRAIN:
+  MIXED_PRECISION: false

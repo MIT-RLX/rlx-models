@@ -25,7 +25,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use rlx_ir::Op;
 use serde_json::{Value, json};
 
@@ -197,6 +197,11 @@ pub trait Decoder {
     /// The prompt graph for `batch` prompts of `seq` tokens: the last row's
     /// logits, then each layer's K and V.
     fn prompt(&self, weights: &mut dyn WeightLoader, batch: usize, seq: usize) -> Result<Built>;
+    /// The training graph for one sequence of `seq` tokens: the logits at
+    /// every row, no cache. `None`: the family has none.
+    fn train(&self, _weights: &mut dyn WeightLoader, _seq: usize) -> Result<Option<Built>> {
+        Ok(None)
+    }
     /// `tokens` after a cache of `past` rows, for speculative decoding.
     fn check(
         &self,
@@ -451,6 +456,48 @@ pub fn export_decoder_with(
             }
         }
     }
+    // The training function: the whole sequence's logits, symbolic in
+    // `seq` as the prompt function is, its RoPE tables cut the same way.
+    let mut train = None;
+    let mut train_failure = None;
+    if opts.train && prefill.is_some() {
+        let at = |seq: usize| -> Result<Built> {
+            let mut wm = fresh()?;
+            model
+                .train(wm.as_mut(), seq)?
+                .with_context(|| format!("{} has no training graph", model.family()))
+        };
+        let made = (|| -> Result<_> {
+            let (a, mut pa) = at(37)?;
+            let kept: HashMap<String, Vec<f32>> = rope_keep
+                .iter()
+                .filter_map(|k| pa.remove(k).map(|v| (k.clone(), v)))
+                .collect();
+            refr.take(pa)?;
+            let (b, _) = at(53)?;
+            let g = rlx_ir::dynamic::generalize(&a, &b, &[(SEQ, 37, 53)])
+                .map_err(anyhow::Error::msg)?;
+            let (c, _) = at(20)?;
+            let mut bind = rlx_ir::DimBinding::new();
+            bind.set(SEQ, 20);
+            if format!("{}", rlx_ir::dynamic::specialize(&g, &bind)) != format!("{c}") {
+                bail!("the training graph generalized from 37 and 53 tokens is not the one built at 20");
+            }
+            Ok((g, kept))
+        })();
+        match made {
+            Ok((mut g, mut p)) => {
+                g.name = "train".into();
+                share_rope_tables(model, &mut g, &mut p, reach + 1);
+                refr.take(p)?;
+                train = Some(g);
+            }
+            Err(e) => train_failure = Some(format!("{e:#}")),
+        }
+    }
+    if let Some(e) = &train_failure {
+        bail!("--train: {e}");
+    }
     let mut graphs = match symbolic {
         Some(g) => vec![g],
         None => {
@@ -468,6 +515,8 @@ pub fn export_decoder_with(
         graphs.push(g);
         graphs.extend(prefill_batches);
     }
+    let has_train = train.is_some();
+    graphs.extend(train);
     let has_prefill = stateful && graphs.iter().any(|g| g.name == "prefill");
     // The check: `speculate + 1` tokens after a cache, symbolic in the cache
     // (`check_past`), its state inside like the step's.
@@ -548,6 +597,9 @@ pub fn export_decoder_with(
         "text-generation",
         model.exported_by(),
     );
+    if opts.pack {
+        pack_gguf_matmuls(&mut graphs, &mut refr)?;
+    }
     pkg.graphs = graphs;
     // What the checkpoint's files hold, and the params they do not.
     pkg.reference(refr, out)?;
@@ -690,6 +742,17 @@ pub fn export_decoder_with(
     }
     pkg.entry("generate", entry);
     pkg.metadata("context_length", json!(reach));
+    // What `open_trainer` takes by default: the next token at each row
+    // (labels and mask fed with the batch), a LoRA on the attention and MLP
+    // projections.
+    if has_train {
+        pkg.model["train"] = json!({
+            "function": "train",
+            "loss": {"cross_entropy": {"logits": "logits", "labels": "labels", "mask": "mask"}},
+            "train": {"lora": {"targets": ["*proj.weight"], "rank": 8, "alpha": 16}},
+            "optimizer": {"lr": 2e-4, "weight_decay": 0.0},
+        });
+    }
     // The step's first output is its logits: say so (once the builder's
     // shared names are gone).
     for g in &mut pkg.graphs {
@@ -934,4 +997,80 @@ pub fn export_forward(
         symbolic_failure,
         ..report
     })
+}
+
+/// Read a GGUF's quantized matmul weights as stored: each param used only as
+/// a `MatMul`'s right side and matched to a quantized GGUF tensor as its
+/// transpose (the `[n, k]` blocks `x · Wᵀ` reads) becomes a `u8` param of
+/// those blocks, and its `MatMul`s `Op::DequantMatMul`s — the same values,
+/// a quarter to an eighth of the bytes a step reads. A param used any other
+/// way (a tied embedding a lookup also reads) stays f32.
+fn pack_gguf_matmuls(
+    graphs: &mut [rlx_ir::Graph],
+    refr: &mut crate::package_export::Referencer,
+) -> Result<usize> {
+    use std::collections::{HashMap, HashSet};
+    // Params every use of which, in every graph, is a two-input MatMul's
+    // weight.
+    let mut only_rhs: HashMap<String, bool> = HashMap::new();
+    for g in graphs.iter() {
+        for n in g.nodes() {
+            for (slot, &input) in n.inputs.iter().enumerate() {
+                if let Op::Param { name } = &g.node(input).op {
+                    let rhs = matches!(n.op, Op::MatMul) && n.inputs.len() == 2 && slot == 1;
+                    let e = only_rhs.entry(name.clone()).or_insert(true);
+                    *e &= rhs;
+                }
+            }
+        }
+    }
+    let mut packed: HashMap<String, (rlx_ir::quant::QuantScheme, usize, usize, String)> =
+        HashMap::new();
+    for (name, rhs) in &only_rhs {
+        if !rhs {
+            continue;
+        }
+        let Some((file, key, gguf)) = refr.transposed_gguf(name) else {
+            continue;
+        };
+        let Some(t) = gguf.get(&key) else {
+            continue;
+        };
+        let Some(scheme) = crate::weight_loader::ggml_type_to_quant_scheme(t.dtype) else {
+            continue;
+        };
+        if !scheme.is_gguf() || !crate::weight_loader::dequant_matmul_supported(scheme) {
+            continue;
+        }
+        let bytes = gguf
+            .tensor_bytes(t)
+            .map_err(|e| anyhow::anyhow!("{key}: {e}"))?
+            .len();
+        packed.insert(name.clone(), (scheme, bytes, file, key));
+    }
+    let mut rewritten: HashSet<String> = HashSet::new();
+    for g in graphs.iter_mut() {
+        let todo: Vec<(rlx_ir::NodeId, rlx_ir::NodeId, String)> = g
+            .nodes()
+            .iter()
+            .filter(|n| matches!(n.op, Op::MatMul) && n.inputs.len() == 2)
+            .filter_map(|n| match &g.node(n.inputs[1]).op {
+                Op::Param { name } if packed.contains_key(name) => {
+                    Some((n.id, n.inputs[1], name.clone()))
+                }
+                _ => None,
+            })
+            .collect();
+        for (mm, w, name) in todo {
+            let (scheme, bytes, _, _) = packed[&name];
+            g.node_mut(w).shape = rlx_ir::Shape::new(&[bytes], rlx_ir::DType::U8);
+            g.node_mut(mm).op = Op::DequantMatMul { scheme };
+            rewritten.insert(name);
+        }
+    }
+    for name in &rewritten {
+        let (_, _, file, key) = &packed[name];
+        refr.repack(*file, name, key);
+    }
+    Ok(rewritten.len())
 }

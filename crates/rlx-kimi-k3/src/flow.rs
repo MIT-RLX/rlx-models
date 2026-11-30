@@ -18,6 +18,7 @@ use crate::moe::{
     DenseMlpWeights, FixedRouting, MoeDims, MoeWeights, build_dense_mlp, build_latent_moe,
     build_latent_moe_fixed,
 };
+use crate::tp::HirTpExt;
 use anyhow::Result;
 use rlx_ir::hir::{HirMut, HirNodeId};
 use rlx_ir::op::Activation;
@@ -26,16 +27,19 @@ use std::collections::HashMap;
 
 type Params = HashMap<String, Vec<f32>>;
 
+#[derive(Clone)]
 pub enum AttnWeights {
     Kda(Box<KdaWeights>),
     Mla(Box<MlaWeights>),
 }
 
+#[derive(Clone)]
 pub enum FfnWeights {
     Dense(Box<DenseMlpWeights>),
     Moe(Box<MoeWeights>),
 }
 
+#[derive(Clone)]
 pub struct LayerWeights {
     pub input_ln: Vec<f32>,     // [hidden]
     pub post_ln: Vec<f32>,      // [hidden]
@@ -53,6 +57,117 @@ pub struct FlowWeights {
     pub out_res_norm: Vec<f32>, // [hidden]
     pub out_res_proj: Vec<f32>, // [hidden]
     pub lm_head: Vec<f32>,      // [hidden, vocab]
+}
+
+impl FlowWeights {
+    /// Visit every weight tensor, in a fixed order (layer by layer, then the
+    /// head). For transforms that apply to all of them alike — e.g. tracing
+    /// where each element lands after sharding.
+    pub fn for_each_tensor_mut(&mut self, f: &mut dyn FnMut(&mut Vec<f32>)) {
+        for l in &mut self.layers {
+            l.for_each_tensor_mut(f);
+        }
+        for t in [
+            &mut self.final_norm,
+            &mut self.out_res_norm,
+            &mut self.out_res_proj,
+            &mut self.lm_head,
+        ] {
+            f(t);
+        }
+    }
+}
+
+impl LayerWeights {
+    /// [`FlowWeights::for_each_tensor_mut`] for one layer.
+    pub fn for_each_tensor_mut(&mut self, f: &mut dyn FnMut(&mut Vec<f32>)) {
+        let l = self;
+        {
+            for t in [
+                &mut l.input_ln,
+                &mut l.post_ln,
+                &mut l.sa_res_norm,
+                &mut l.sa_res_proj,
+                &mut l.mlp_res_norm,
+                &mut l.mlp_res_proj,
+            ] {
+                f(t);
+            }
+            match &mut l.attn {
+                AttnWeights::Kda(k) => {
+                    let k = &mut **k;
+                    for t in [
+                        &mut k.q_proj,
+                        &mut k.k_proj,
+                        &mut k.v_proj,
+                        &mut k.q_conv,
+                        &mut k.k_conv,
+                        &mut k.v_conv,
+                        &mut k.f_a,
+                        &mut k.f_b,
+                        &mut k.dt_bias,
+                        &mut k.a_log,
+                        &mut k.b_proj,
+                        &mut k.g_proj,
+                        &mut k.o_norm,
+                        &mut k.o_proj,
+                    ] {
+                        f(t);
+                    }
+                }
+                AttnWeights::Mla(m) => {
+                    let m = &mut **m;
+                    for t in [
+                        &mut m.q_a_proj,
+                        &mut m.q_a_layernorm,
+                        &mut m.q_b_proj,
+                        &mut m.kv_a_proj_with_mqa,
+                        &mut m.kv_a_layernorm,
+                        &mut m.kv_b_proj,
+                        &mut m.g_proj,
+                        &mut m.o_proj,
+                    ] {
+                        f(t);
+                    }
+                    if let Some(ix) = m.indexer.as_deref_mut() {
+                        for t in [
+                            &mut ix.wq_b,
+                            &mut ix.wk,
+                            &mut ix.k_norm,
+                            &mut ix.k_norm_bias,
+                            &mut ix.weights_proj,
+                        ] {
+                            f(t);
+                        }
+                    }
+                }
+            }
+            match &mut l.ffn {
+                FfnWeights::Dense(d) => {
+                    for t in [&mut d.gate, &mut d.up, &mut d.down] {
+                        f(t);
+                    }
+                }
+                FfnWeights::Moe(m) => {
+                    let m = &mut **m;
+                    for t in [
+                        &mut m.router,
+                        &mut m.e_score_bias,
+                        &mut m.down_latent,
+                        &mut m.up_latent,
+                        &mut m.routed_norm,
+                        &mut m.experts_gate_up,
+                        &mut m.experts_down,
+                        &mut m.shared_gate,
+                        &mut m.shared_up,
+                        &mut m.shared_down,
+                    ] {
+                        f(t);
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Shared shape config for the flow (one Dims per attention/FFN kind).
@@ -262,14 +377,16 @@ fn prefill_attention(
     lw: &LayerWeights,
     cfg: &FlowConfig,
 ) -> Result<HirNodeId> {
-    match &lw.attn {
+    let partial = match &lw.attn {
         AttnWeights::Kda(kw) => {
-            build_kda_layer(g, params, &format!("l{i}.self_attn"), hn, kw, cfg.kda)
+            build_kda_layer(g, params, &format!("l{i}.self_attn"), hn, kw, cfg.kda)?
         }
         AttnWeights::Mla(mw) => {
-            build_mla_layer(g, params, &format!("l{i}.self_attn"), hn, mw, cfg.mla)
+            build_mla_layer(g, params, &format!("l{i}.self_attn"), hn, mw, cfg.mla)?
         }
-    }
+    };
+    // Row-parallel o_proj under tensor parallelism: sum the ranks' partials.
+    Ok(g.tp_all_reduce(partial, &crate::tp::current()))
 }
 
 /// Build the KimiLinear text decoder on `h_in` `[batch, seq, hidden]` (embeddings);
@@ -431,6 +548,7 @@ pub fn build_layer(
             )?,
         },
     };
+    let ffn = g.tp_all_reduce(ffn, &crate::tp::current());
     tap(g, format!("l{i}.ffn_out"), ffn);
     let out = g.add(ps, ffn);
     tap(g, format!("l{i}.out"), out);
@@ -453,8 +571,16 @@ pub enum AttnDecodeIn {
         scan: HirNodeId,
     },
     Mla {
+        /// Per-head key cache `[b, s_past, h·qk]`, or — with `cv: None` — the
+        /// latent cache `[b, s_past, kv_lora + rope]` ([`crate::mla::build_mla_decode_step_latent`]).
         ck: HirNodeId,
-        cv: HirNodeId,
+        /// Per-head value cache; `None` selects the latent cache.
+        cv: Option<HirNodeId>,
+        /// Cached DSA indexer keys `[b, s_past, index_head_dim]` (Kimi-K3.1
+        /// layers with an indexer; `None` otherwise).
+        ik: Option<HirNodeId>,
+        /// Tokens already in the caches.
+        s_past: usize,
     },
 }
 
@@ -469,7 +595,9 @@ pub enum AttnDecodeOut {
     },
     Mla {
         k: HirNodeId,
-        v: HirNodeId,
+        /// `None` on the latent cache.
+        v: Option<HirNodeId>,
+        ik: Option<HirNodeId>,
     },
 }
 
@@ -514,12 +642,36 @@ pub fn build_layer_decode_step(
                 },
             )
         }
-        (AttnWeights::Mla(mw), AttnDecodeIn::Mla { ck, cv }) => {
-            let (a, nk, nv) = build_mla_decode_step(g, params, &name, hn, ck, cv, mw, cfg.mla)?;
-            (a, AttnDecodeOut::Mla { k: nk, v: nv })
-        }
+        (AttnWeights::Mla(mw), AttnDecodeIn::Mla { ck, cv, ik, s_past }) => match cv {
+            Some(cv) => {
+                let (a, nk, nv, nik) =
+                    build_mla_decode_step(g, params, &name, hn, ck, cv, ik, s_past, mw, cfg.mla)?;
+                (
+                    a,
+                    AttnDecodeOut::Mla {
+                        k: nk,
+                        v: Some(nv),
+                        ik: nik,
+                    },
+                )
+            }
+            None => {
+                let (a, nc, nik) = crate::mla::build_mla_decode_step_latent(
+                    g, params, &name, hn, ck, ik, s_past, mw, cfg.mla,
+                )?;
+                (
+                    a,
+                    AttnDecodeOut::Mla {
+                        k: nc,
+                        v: None,
+                        ik: nik,
+                    },
+                )
+            }
+        },
         _ => anyhow::bail!("layer {i}: attention weights / decode-state kind mismatch"),
     };
+    let attn = g.tp_all_reduce(attn, &crate::tp::current());
     let (mn, ps) = ffn_prelude(g, params, i, stream, attn, &snapshots, lw, cfg);
     Ok((mn, ps, snapshots, attn_out))
 }

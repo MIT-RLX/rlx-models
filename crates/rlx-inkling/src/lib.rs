@@ -15,6 +15,8 @@
 
 //! Inkling multimodal MoE — [thinkingmachines/Inkling](https://huggingface.co/thinkingmachines/Inkling).
 //!
+//! Inkling 2 (Mini) is a different network and lives in [`inkling2`].
+//!
 //! RLX path today: HF config, Unsloth GGUF metadata sniff, chat helpers, and an
 //! eager CPU text forward / greedy generate (synth + HF tiny fixture). Quant
 //! GGUF dequant and compiled graphs are follow-ups — inference stays on RLX,
@@ -28,6 +30,7 @@ pub mod fixture;
 pub mod gguf_layout;
 pub mod gguf_probe;
 pub mod graph;
+pub mod inkling2;
 pub mod probe;
 pub mod runner;
 pub mod shapes;

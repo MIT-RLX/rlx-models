@@ -101,7 +101,9 @@ pub const MIN_PREFILL_BUCKET_CPU: usize = 32;
 /// CPU, [`MIN_PREFILL_BUCKET`] elsewhere. `RLX_MIN_PREFILL_BUCKET=<n>`
 /// overrides both, for A/B runs.
 pub fn min_prefill_bucket(device: Device) -> usize {
-    if let Some(n) = rlx_ir::env::var("RLX_MIN_PREFILL_BUCKET").and_then(|v| v.parse::<usize>().ok()) {
+    if let Some(n) =
+        rlx_ir::env::var("RLX_MIN_PREFILL_BUCKET").and_then(|v| v.parse::<usize>().ok())
+    {
         return n.max(1);
     }
     if device == Device::Cpu {
@@ -180,10 +182,22 @@ mod prefill_bucket_tests {
 
     #[test]
     fn cpu_floor_is_narrower_and_still_fits_the_prompt() {
-        assert_eq!(prefill_bucket_with_floor(26, 2048, MIN_PREFILL_BUCKET_CPU), 32);
-        assert_eq!(prefill_bucket_with_floor(33, 2048, MIN_PREFILL_BUCKET_CPU), 64);
-        assert_eq!(prefill_bucket_with_floor(300, 2048, MIN_PREFILL_BUCKET_CPU), 512);
-        assert_eq!(prefill_bucket_with_floor(16, 16, MIN_PREFILL_BUCKET_CPU), 16);
+        assert_eq!(
+            prefill_bucket_with_floor(26, 2048, MIN_PREFILL_BUCKET_CPU),
+            32
+        );
+        assert_eq!(
+            prefill_bucket_with_floor(33, 2048, MIN_PREFILL_BUCKET_CPU),
+            64
+        );
+        assert_eq!(
+            prefill_bucket_with_floor(300, 2048, MIN_PREFILL_BUCKET_CPU),
+            512
+        );
+        assert_eq!(
+            prefill_bucket_with_floor(16, 16, MIN_PREFILL_BUCKET_CPU),
+            16
+        );
         for need in [1usize, 31, 32, 33, 255, 257, 2047] {
             let b = prefill_bucket_with_floor(need, 2048, MIN_PREFILL_BUCKET_CPU);
             assert!(b >= need && b <= 2048, "{need} → {b}");

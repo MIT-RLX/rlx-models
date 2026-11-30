@@ -45,6 +45,8 @@ mod audio8;
 pub use audio8::*;
 mod pocket;
 pub use pocket::*;
+mod deberta;
+pub use deberta::*;
 
 /// Runs when the module loads: route Rust panics to `console.error`.
 #[cfg(target_arch = "wasm32")]

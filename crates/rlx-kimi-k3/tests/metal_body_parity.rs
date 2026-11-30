@@ -228,6 +228,7 @@ fn mla_only_parity() {
         kv_b_proj: fill(kvl * h * (nope + vd), 4),
         g_proj: fill(hidden * h * vd, 5),
         o_proj: fill(h * vd * hidden, 6),
+        indexer: None,
     };
     let hin = fill(hidden, 7);
     let run = |device: Device| -> Vec<f32> {

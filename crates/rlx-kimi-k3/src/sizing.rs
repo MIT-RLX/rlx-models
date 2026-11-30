@@ -54,8 +54,9 @@ pub struct Footprint {
     pub experts_total_params: u64,
     /// KDA state floats per layer per sequence (scan + conv windows).
     pub kda_state_floats: u64,
-    /// MLA cache floats per layer per token as this crate's decode caches it
-    /// (expanded K and V).
+    /// MLA cache floats per layer per token as this crate's decode caches it:
+    /// the latent `kv_lora + rope` (`RLX_KIMI_MLA_FULL_KV=1` caches the
+    /// expanded per-head K and V instead).
     pub mla_kv_floats: u64,
     /// Attention-Residual block size (number of snapshots carried ≈ layers / block).
     pub attn_res_block: usize,
@@ -146,7 +147,11 @@ impl Footprint {
             top_k: moe.top_k,
             experts_total_params: experts_total,
             kda_state_floats: heads * hd * hd + 3 * (kk - 1) * proj,
-            mla_kv_floats: mh * (qk + vd),
+            mla_kv_floats: if crate::runner::mla_latent_cache() {
+                kvl + rope
+            } else {
+                mh * (qk + vd)
+            },
             attn_res_block: cfg.attn_res_block_size,
             checkpoint_bytes: 2.0 * (backbone + embed + head) as f64
                 + MXFP4_BYTES * experts_total as f64,

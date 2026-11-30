@@ -115,6 +115,8 @@ pub fn register_builtin_exporters() {
         rlx_embeddinggemma::export::register();
         #[cfg(feature = "jina-v5")]
         rlx_jina_v5::export::register();
+        #[cfg(feature = "deberta")]
+        rlx_deberta::export::register();
         #[cfg(feature = "snac")]
         rlx_snac::export::register();
         #[cfg(feature = "nanocodec")]

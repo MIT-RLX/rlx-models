@@ -94,7 +94,8 @@ pub fn decode_bucket_ladder_from(
         return decode_bucket_ladder(device, max_past);
     }
     let max_past = max_past.max(1);
-    let mut ranges: Vec<Range<u64>> = vec![0..(first + 1)];
+    // The first bucket, then doubling ones (a list of ranges, not a range's values).
+    let mut ranges: Vec<Range<u64>> = std::iter::once(0..(first + 1)).collect();
     let mut start = first + 1;
     let mut extent = first.saturating_mul(2);
     while start <= max_past {

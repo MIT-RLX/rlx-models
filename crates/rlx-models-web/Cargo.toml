@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Browser (wasm32) bindings for small RLX models: Moonshine streaming ASR, EmbeddingGemma / jina-v5 / BERT embeddings, LFM2.5 text generation"
+description = "Browser (wasm32) bindings for small RLX models: Moonshine streaming ASR, EmbeddingGemma / jina-v5 / BERT embeddings, DeBERTa (EdgeCoder) encoders, LFM2.5 text generation"
 keywords.workspace = true
 categories.workspace = true
 repository.workspace = true
@@ -25,6 +25,8 @@ rlx-jina-v5 = { workspace = true }
 rlx-embeddinggemma = { workspace = true }
 # BERT-family sentence encoders (`BertEmbedder`): bge, MiniLM, MedCPT, …
 rlx-embed = { workspace = true }
+# DeBERTa / DeBERTa-v2 encoders (`DebertaEncoder`): EdgeCoder-61M / -31M, ….
+rlx-deberta = { workspace = true }
 rlx-core = { workspace = true }
 rlx-lfm = { workspace = true }
 rlx-qwen35 = { workspace = true }

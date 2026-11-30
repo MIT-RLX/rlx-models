@@ -9,6 +9,7 @@ fetched by the page. Not published (`publish = false`); built with `wasm-pack`.
 | `Embedder(files, "embeddinggemma")` | EmbeddingGemma-300M | + `2_Dense/`, `3_Dense/model.safetensors`, `sentence_bert_config.json`, `config_sentence_transformers.json` |
 | `Embedder(files, "jina-v5", task)` | jina-embeddings-v5-text-nano | + `config_sentence_transformers.json`, `adapters/<task>/adapter_{config.json,model.safetensors}` |
 | `BertEmbedder(files, pooling, seq, backend)` | BERT-family encoders: bge, MiniLM, MedEmbed, MedCPT, … (`pooling` `"cls"` or `"mean"`) | `config.json`, `model.safetensors`, `tokenizer.json` (+ `tokenizer_config.json`, `special_tokens_map.json` when present) |
+| `DebertaEncoder(files, backend)` | DeBERTa / DeBERTa-v2 encoders (`rlx-deberta`): EdgeCoder-Multilingual-61M, EdgeCoder-31M, … — `embed(texts)` (mean-pooled, unit length), `replaced_tokens(text)` (the 61M's RTD head), `*_async` for WebGPU | `config.json`, `model.safetensors`, `tokenizer.json` |
 | `TextGenerator(files, backend)` | LFM2.5-230M / 350M | `config.json`, `model.safetensors`, `tokenizer.json` |
 | `Qwen35Generator(files, backend, max_seq)` | Qwen3.5-0.8B (GGUF: Q4_K_M or BF16) | `model.gguf`, `tokenizer.json` (`just fetch-qwen35-web Q4_K_M\|BF16`) |
 
@@ -36,6 +37,49 @@ just test-web-models-memory               # native: in-memory loading == directo
 
 The demo page runs the models in a Web Worker and serves weights from this
 repo's `weights/` (fetch them with the `just fetch-*` recipes).
+
+`web/edgecoder.html` is the EdgeCoder example: the steps of
+`cargo run -p rlx-deberta --example edgecoder` on the same data
+(`crates/rlx-deberta/examples/edgecoder.json`). They are few-shot topic
+classification from mean-pooled features and, with the 61M, picking the
+replaced word in a sentence. It loads either model from the Hugging Face Hub
+(kept in Cache Storage), runs on the CPU or WebGPU in a worker, and takes
+your own sentences. `?weights=local` reads `weights/embed/edgecoder-*`
+instead. `just edgecoder-web-selftest [multilingual-61m|31m] [cpu|webgpu] [WORKERS]`
+runs it in headless Chrome against the native example's `--json`.
+
+What makes it fast, measured on the 61M (CPU, headless Chrome, M-series):
+
+- **Fewer bytes.** `model.safetensors` is read by HTTP Range: the header,
+  then only the tensors a DeBERTa model reads, in 8 MB pieces over six
+  connections. The 61M's 159 MB ELECTRA generator is never fetched, so the
+  download drops from 300 MB to 139 MB. The trimmed file is what goes into
+  Cache Storage. A server without Range gets one whole-file request.
+- **Several workers.** wasm runs one thread per worker, and a short text
+  costs about 7 ms a token there (the simd128 GEMM; natively every core
+  hides it). The page splits each batch into length-sorted chunks, one per
+  worker, each with its own model (`?workers=N`; default `min(4, cores −
+  1)`, one on WebGPU). Each extra worker adds memory and load time:
+
+  Worker 0 downloads once, and every worker builds its model from a copy of
+  the bytes at the same time.
+
+  | 61M | load | first run (24 texts + 4 RTD) | typed sentence |
+  |---|---|---|---|
+  | CPU, 1 worker | 0.6 s | 5.2 s | 79 ms |
+  | CPU, 4 workers | 0.8 s | 1.6 s | 78 ms |
+  | CPU, 8 workers (built one after another) | 3.0 s | 1.1 s | 81 ms |
+  | WebGPU | 0.4 s | 0.7 s | 127 ms |
+
+  The 31M: 0.6 s / 55 ms on 4 CPU workers, 0.3 s / 58 ms on WebGPU (first
+  run / typed sentence). The page's `Auto` backend picks WebGPU when the
+  browser grants an adapter, else the CPU workers.
+
+- **Compiled shapes.** Every (head, batch bucket, length bucket) is its own
+  graph, and compiling one (~200 ms) costs more than running it. A typed
+  sentence would compile a one-text shape on first use. After the first
+  results, worker 0 compiles the one-text shapes up to 16 and 32 tokens
+  (`DebertaEncoder.warm`), and typed sentences go to it.
 
 ## What it took
 

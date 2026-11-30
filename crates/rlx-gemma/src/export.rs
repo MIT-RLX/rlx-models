@@ -77,7 +77,8 @@ impl Decoder for GemmaDecoder {
         rlx_core::flow_util::graph_from_built(flow.build(weights)?)
     }
     fn windows(&self) -> Vec<(String, usize)> {
-        let sliding = (0..self.cfg.num_hidden_layers).any(|i| !self.cfg.is_full_attention_layer(i));
+        let sliding =
+            (0..self.cfg.num_hidden_layers).any(|i| self.cfg.layer_mask_window(i).is_some());
         match self.cfg.sliding_window {
             Some(w) if sliding => vec![("mask_local".into(), w)],
             _ => Vec::new(),

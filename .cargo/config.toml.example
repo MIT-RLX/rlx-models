@@ -43,10 +43,12 @@ rlx-program = { path = "../rlx/crates/io/rlx-program" }
 rlx-onnx-import = { path = "../rlx/crates/io/rlx-onnx-import" }
 rlx-onnx-proto = { path = "../rlx/crates/io/rlx-onnx-proto" }
 rlx-tensor = { path = "../rlx/crates/core/rlx-tensor" }
+rlx-macros = { path = "../rlx/crates/core/rlx-macros" }
 rlx-search = { path = "../rlx/crates/numerics/rlx-search" }
 rlx-rng = { path = "../rlx/crates/numerics/rlx-rng" }
 rlx-collectives = { path = "../rlx/crates/core/rlx-collectives" }
 rlx-opscope = { path = "../rlx/crates/tooling/rlx-opscope" }
+rlx-quantc = { path = "../rlx/crates/tooling/rlx-quantc" }
 rlx-metal = { path = "../rlx/crates/backends/rlx-metal" }
 rlx-mlx = { path = "../rlx/crates/backends/rlx-mlx" }
 rlx-mlx-sys = { path = "../rlx/crates/backends/rlx-mlx-sys" }

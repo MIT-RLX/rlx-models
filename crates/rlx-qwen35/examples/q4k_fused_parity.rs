@@ -45,13 +45,22 @@ fn kl(a: &[f32], b: &[f32]) -> f64 {
 }
 
 fn set_fused(on: bool, min_n: &str) {
-    rlx_ir::env::set("RLX_Q4K_FUSED_MIN_N", if on { min_n } else { "18446744073709551615" });
+    rlx_ir::env::set(
+        "RLX_Q4K_FUSED_MIN_N",
+        if on { min_n } else { "18446744073709551615" },
+    );
 }
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
-    let weights = std::path::PathBuf::from(args.next().expect("usage: q4k_fused_parity <gguf> [tokens] [fused_min_n]"));
-    let steps: usize = args.next().map(|s| s.parse().expect("tokens")).unwrap_or(48);
+    let weights = std::path::PathBuf::from(
+        args.next()
+            .expect("usage: q4k_fused_parity <gguf> [tokens] [fused_min_n]"),
+    );
+    let steps: usize = args
+        .next()
+        .map(|s| s.parse().expect("tokens"))
+        .unwrap_or(48);
     let min_n = args.next().unwrap_or_else(|| "1".into());
 
     let mut runner = rlx_qwen35::Qwen35RunnerBuilder::default()
@@ -95,7 +104,11 @@ fn main() -> Result<()> {
             let k = kl(r, &l);
             kl_sum += k;
             kl_max = kl_max.max(k);
-            dmax = r.iter().zip(&l).map(|(a, b)| (a - b).abs()).fold(dmax, f32::max);
+            dmax = r
+                .iter()
+                .zip(&l)
+                .map(|(a, b)| (a - b).abs())
+                .fold(dmax, f32::max);
         }
         t_fused += t0.elapsed().as_secs_f64();
 
@@ -122,10 +135,21 @@ fn main() -> Result<()> {
     let n = (PROMPTS.len() * steps) as f64;
     println!("---");
     println!("steps compared        : {total}");
-    println!("top-1 agreement       : {agree}/{total} ({:.2}%)", 100.0 * agree as f64 / total as f64);
-    println!("KL(ref‖fused) mean/max: {:.2e} / {:.2e}", kl_sum / total as f64, kl_max);
+    println!(
+        "top-1 agreement       : {agree}/{total} ({:.2}%)",
+        100.0 * agree as f64 / total as f64
+    );
+    println!(
+        "KL(ref‖fused) mean/max: {:.2e} / {:.2e}",
+        kl_sum / total as f64,
+        kl_max
+    );
     println!("max |Δlogit|          : {dmax:.4}");
     println!("free runs identical   : {free_identical}/{}", PROMPTS.len());
-    println!("decode tok/s ref/fused: {:.2} / {:.2}", n / t_ref, n / t_fused);
+    println!(
+        "decode tok/s ref/fused: {:.2} / {:.2}",
+        n / t_ref,
+        n / t_fused
+    );
     Ok(())
 }

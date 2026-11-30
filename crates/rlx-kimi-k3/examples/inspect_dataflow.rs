@@ -168,6 +168,7 @@ fn mla() {
         kv_b_proj: v(d.kv_lora_rank * nh * (d.qk_nope_head_dim + d.v_head_dim)),
         g_proj: v(d.hidden * nh * d.v_head_dim),
         o_proj: v(nh * d.v_head_dim * d.hidden),
+        indexer: None,
     };
     let mut hir = HirModule::new("mla_layer");
     let mut g = HirMut::new(&mut hir);

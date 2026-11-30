@@ -4,6 +4,222 @@
 
 ### Added
 
+- `rlx-deepdream`: vision transformers as DeepDream backbones, next to
+  GoogLeNet. `load(path)` detects the family and returns a `Backbone`:
+  - DINOv2 (± registers), DINOv3 ViT (RoPE; plain or gated MLP),
+    SigLIP / SigLIP 2, CLIP vision and ViT / DINO v1, all with Hugging Face
+    names, through one pre-LayerNorm graph that starts at the pixels.
+  - Position embeddings are resized like torch (bicubic; antialiased for
+    DINOv2-with-registers).
+  - Safetensors (F32/F16/BF16) are read tensor by tensor from a file, bytes
+    or a range reader. `scripts/fetch_vision_tower.py` downloads only an
+    image tower (SigLIP 2: 327 MB of 1.4 GB).
+  - Gradients match transformers' autograd against a float64 reference on
+    CPU, Metal, MLX and wgpu: tiny random models of all seven variants at a
+    non-native patch grid, and the real DINOv2-S, DINOv2-S+registers,
+    DINOv3-S and SigLIP 2-B. Losses ≤ 1.1e-5, cosine ≥ 0.9999997. For
+    DINOv3, torch's own f32 gradient is 0.9995 from f64.
+  - Metal demos, one per model: `examples/metal_*.rs`,
+    `just deepdream-metal-demo`.
+  - `Dreamer` takes any backbone and edge-pads to the patch size.
+  - Equal tiles replace overlapping ones (−22% CPU time, 640×427). Default
+    tile 384, one cached graph. The loader streams BN folding, and params
+    are borrowed rather than cloned. Peak RSS for a GoogLeNet dream went
+    450 → 228 MB; MLX peak 1.4 → 0.66 GB; wasm heap at load 74 → 30 MB.
+- `rlx-wgpu` (upstream, `../rlx`): `AttentionBackward` read rank-3
+  `[B, S, H·D]` inputs as head-folded (`batch = B / H`, i.e. 0 for B = 1), so
+  every multi-head attention gradient on wgpu was wrong; it now tells the two
+  layouts apart as the forward does. Regression test
+  `tests/attention_backward_multihead.rs`.
+- `rlx-deepdream-web` (new): DeepDream in the browser — `rlx-deepdream`
+  built for wasm32 (CPU SIMD or WebGPU) behind a page with a model picker
+  (GoogLeNet, DINOv2 ± registers, DINOv3, SigLIP 2 from the Hub), image upload /
+  drop, layer presets, random channel, live per-step frames, save and
+  "use result". `rlx-deepdream` gained `DreamRun` (the loop one step at a
+  time), `Dreamer::{gradient,tiled_gradient}_async`, `GoogLeNet::from_bytes`,
+  and dropped its `rlx-cli` dependency. Headless Chrome self-test vs native:
+  gradient within 2.9e-8 (CPU) / 7e-9 (WebGPU) of max|g| 1.2e-2. 512×384,
+  4 octaves × 10 steps: 4.0 s WebGPU, 19 s wasm CPU (M-series, Chrome).
+  By default the page downloads the weights from the Hugging Face Hub
+  (`lucid-dl/googlenet`, torchvision's tensors as safetensors; the Hub sends
+  CORS headers) and keeps them in Cache Storage. `GoogLeNet::open` /
+  `from_bytes` detect safetensors vs torch checkpoints;
+  `tests/weights_formats.rs` gets a bit-identical gradient from both.
+  `just deepdream-web-dist [OUT]` writes it as a static site (5 files,
+  7.9 MB) for any static host; checked served alone (`serve.py --root`, new)
+  on WebGPU and wasm CPU.
+- `rlx-deepdream` (new): DeepDream on torchvision's GoogLeNet
+  (`googlenet-1378be20.pth`, read with `rlx-torch-ckpt`). The trunk is an
+  `rlx_ir::Graph` with BatchNorm folded, cut at the deepest objective layer;
+  `ceil_mode` max pools are exact zero pads (every pool reads a ReLU output).
+  The image gradient comes from `rlx_autodiff::grad_with_loss_wrt` on the
+  `image` input, compiled per tile shape. The loop is the 2015 recipe (octaves,
+  jitter, `mean|g|`-normalized steps, detail carried between octaves), with
+  fixed-size tiles sharing one graph, per-channel and weighted multi-layer
+  objectives, and a zoom feedback mode. CLI `rlx-deepdream`; recipes
+  `fetch-googlenet`, `deepdream`, `test-deepdream`, `test-deepdream-parity`.
+  The objective and image gradient match torchvision autograd at 150×211,
+  160×160 and 224×224 on CPU, Metal, MLX and wgpu. Against the BN-folded
+  torchvision network the gradient agrees to ~1e-8. Stock torchvision differs
+  from its own folded network by ≤ 0.5% of max|g| in one patch, where a
+  near-tied maxpool1 window flips.
+- `rlx-deberta` (new): DeBERTa (`model_type: deberta`) and DeBERTa-v2 / v3
+  encoders with disentangled relative attention (c2p + p2c over
+  log-bucketed distances), covering `knowledgator/EdgeCoder-Multilingual-61M`
+  (encoder under `deberta.`, its RTD head read, generator / window heads
+  ignored) and `knowledgator/EdgeCoder-31M`.
+  The last hidden state matches HF `DebertaV2Model` to ≤ 1.9e-5 on CPU
+  (arm64 + x86-64), Metal, MLX, wgpu and CUDA (TF32 off), with identical
+  token ids. Weight-free tests pin both real
+  manifests, HF's bucket table and a tiny graph against a host transcription
+  of the reference. CLI `rlx-deberta` (mean-pooled features or
+  `--hidden`), facade feature `deberta`. Position terms use a per-distance row
+  gather and a reshape-only skew, not a per-pair `GatherElements` (3.9× faster
+  at 2048 tokens on CPU). Attention is emitted fused or explicit
+  (`flow::Attention`) by device and length: explicit on Metal from 1024
+  tokens (2.9–3.6× faster), fused elsewhere, CUDA included now that its
+  rewritten Tensor-Core attention takes an additive bias, with f32-class
+  split operands below 12288 rows · tokens (2048 tokens: 101 → 50.8 ms, 58.5
+  ms explicit). On CUDA
+  the skew is one `Gather` per term through a constant offset table, with
+  p2c's transpose folded in (`flow::Skew`), instead of two `Narrow` copies
+  and a `Transpose` (2048 tokens: 72.8 → 58.8 ms). With both, 2048 tokens
+  on CUDA is 1.40× ahead of HF.
+  Batched inference (`hidden_states_batch`, `embed_batch`, `embed_texts`;
+  the CLI batches its `--text`s): length-sorted groups of up to
+  32 sequences / 4096 padded tokens, bit-identical to one at a time on CPU,
+  Metal, wgpu and CUDA. Short inputs pad to 16 / 32 / 64 tokens instead of
+  64. On x86 + RTX 3080 Ti, rlx is faster than HF `transformers` in every
+  batch-1 and batched case measured: 1.39–4.92× on CUDA (up to 2048 tokens)
+  and 1.67–3.59× on CPU (up to 512; 1.35–1.42× at 2048), at 2.3–4.2× less
+  memory. `just bench-deberta` measures speed, peak memory and
+  per-format precision against HF `transformers`; results are in the crate
+  README.
+  Variants: v1 (head-major `in_proj` + `q_bias` / `v_bias`, `pos_proj` /
+  `pos_q_proj`, unbucketed distances, talking heads), the v2 conv layer
+  (grouped too), every HF activation, absolute positions and token types
+  (text pairs with segments), and `pytorch_model.bin` checkpoints (read with
+  `rlx-torch-ckpt`). Heads from `architectures` (`flow::Head`): sequence
+  classification (`classify_batch` / `classify_texts` / `classify_pairs`),
+  token classification (`tag_batch` / `tag_texts`), and the 61M's
+  replaced-token-detection head (`replaced_token_logits_batch`; order from
+  the EdgeCoder paper, the checkpoint's code being unpublished). Real
+  checkpoints match HF: nli-deberta-v3-xsmall 2.4e-6, pii-deberta-v3-xsmall
+  8.1e-6, microsoft/deberta-base 1.5e-5, deberta-base-mnli 5.3e-6 (Metal,
+  MLX, wgpu and CUDA too where run), and 16 tiny random checkpoints of every
+  variant ≤ 4.8e-6 on all five backends (`just test-deberta-variants`).
+  Fine-tuning (feature `train`, `train::FineTune`, `rlx-deberta finetune`):
+  sequence / token classification with a masked mean cross-entropy, AdamW,
+  the token / position / type tables trained in-graph unless frozen, a new
+  head initialized as the reference does, saved in the HF task layout.
+  Gradients match finite differences; 8–10 steps match `torch` (losses
+  ≤ 2.9e-6, update ≤ 5.6e-4 relative; `just test-deberta-finetune`); CUDA
+  training equals CPU to 5.2e-6. Export (feature `export`): `embed` and
+  `score` `.rlxp` packages (exporters `deberta`, `deberta-score`) matching
+  the crate to 6e-8 / 3e-7. CLI subcommands `embed`, `classify`, `tag`,
+  `rtd`, `finetune`, also as `rlx-run deberta`; the model registry sends
+  `deberta` / `deberta-v2` checkpoints to the crate (`auto_runner` names it).
+  Then: question-answering, multiple-choice and both masked-LM heads
+  (`answer_batch` / `answer_texts`, `choose_batch`, `masked_lm_logits_batch`
+  / `fill_mask`; CLI `qa`, `choose`, `fill`), matching HF on
+  deberta-v3-xsmall-squad2 (same answers), a HellaSwag model (same picks)
+  and microsoft/deberta-base's own `lm_predictions` head, plus 23 tiny
+  variants, on CPU, Metal, MLX, wgpu and CUDA. Fine-tuning trains all five
+  tasks (`train::Task`; a masked-LM decoder tied to the trained token table,
+  run for the labelled tokens only) with dropout at the reference's sites by
+  default, masks from a counter-based generator (`train::dropout_mask`) that
+  `scripts/deberta_finetune_reference.py` reimplements to run torch with the
+  same masks: per-step losses match within 3.9e-5 (6.3e-4 on a 0.013 MLM
+  loss), the update within 4.3e-3, with dropout on and off, on all five
+  backends. Export writes every head: a `pipeline` entry per length
+  (`hidden_` / `logits_` / `start_end_` / `choices_` / `mlm_` / `rtd_<S>`,
+  bit-identical to the crate) beside `embed` / `score`, and
+  `pytorch_model.bin` checkpoints with their weights held in the package.
+  EdgeCoder example for both checkpoints (`just edgecoder multilingual-61m|31m`,
+  `examples/edgecoder.rs`): few-shot topics from standardized mean-pooled
+  features (8/8 for the 61M across five languages, 4/4 for the 31M) and the
+  61M's replaced-word scores. The same steps run in the browser on wasm SIMD or
+  WebGPU (`crates/rlx-models-web/web/edgecoder.html`, weights from the Hub,
+  new binding `DebertaEncoder`, `Deberta::forward_async` on wasm), matching
+  the native run within 4.4e-5 (`just edgecoder-web-selftest`). The page
+  range-fetches only the tensors the encoder reads (139 of 300 MB), splits
+  batches across Web Workers (first run 5.2 s → 1.6 s with 4; 0.7 s on WebGPU,
+  which `Auto` picks when there is an adapter) and compiles
+  one-text shapes ahead (`Deberta::warm`), so typed sentences take ~100 ms.
+- `rlx-svreg` (new, `publish = false`): SVReg and Slow SVReg JEPA world models
+  from Ren, Wang, Hoang, Kuang, LeCun, *The Content–Geometry Tradeoff in World
+  Models* (AGL-TR-2026-04). Sliced variance floor (Eq. 1) with fresh random
+  slices per step, variance-normalized slow channels (Eq. 2), gated residual
+  predictor (Eq. 3), an optional multi-frame predictor history, and the SG,
+  EMA-target SG, SG + SVReg, SG + straightening, VICReg, SIGReg-BN,
+  element-wise-floor and two-stage baselines as one composable `Objective`;
+  Adam (encoder) + AdamW (predictor) training with warm starts, frozen
+  groups, per-term loss logging, a probe callback, checkpoints and parallel
+  runs; ridge readout R², readout AUC, jaggedness, participation ratio,
+  distance rank correlation and 10-NN overlap; CEM planning in latent space.
+  Worlds: the circle (Sec. 4), arm/object with distractors (App. B), and
+  walled mazes with geodesic distance seen through wall-aware place cells,
+  top-down images or a first-person raycast (CNN encoder; `extra` features
+  can bypass the convolutions and join before its output layer). An EEGNet
+  encoder (`Net::EegNet`, Lawhern et al. 2018: temporal, depthwise spatial
+  and separable convolutions) for `[channels, samples]` EEG frames, Metal and
+  MLX training matching CPU to ~1e-6. A two-sided slice penalty
+  (`Regularizer::Sliced { two_sided }`, `Objective::iso_svreg` /
+  `slow_iso_svreg`) that also caps the widest direction, so the latent's
+  variance cannot concentrate in one or two directions; `Ridge::fit` solves
+  the `n×n` dual when there are more columns than rows. A per-channel then
+  multi-channel encoder (`Net::PerChannel`: one MLP shared by every channel,
+  then a cross-channel linear mix; Metal and MLX match CPU to ~1e-7). A channel-attention
+  encoder (`Net::ChannelAttention`, mean or flattened readout) for
+  two-stage models, and a whitening term (`Objective::with_whitening`,
+  `‖C − I‖²_F / r`) that keeps the latent's dimensions where random-slice
+  floors let one direction carry the variance. Sliced shape
+  regularizers (`Objective::shaped`, `Regularizer::SlicedShape`: Gaussian,
+  uniform, Laplace or bimodal targets by the Epps–Pulley statistic). Separate encoder and
+  predictor optimizers (`TrainOptions::{encoder,predictor}_optimizer`: Adam,
+  Muon or Lion). Variance control on given latent dimensions
+  (`Objective::with_variance`: floors, target covariance, window-mean,
+  within-group and per-dataset covariances, dataset-private dimensions, moment
+  matching), a fixed linear block or residual start (`WorldModelConfig::anchor`),
+  batch whitening by construction (`hard_whiten`) and batches grouped by
+  subject or dataset (`TrainOptions::groups`). The maze example
+  reproduces the paper's per-method sweep and selection. Each term matches an
+  f64 reference and finite differences; Appendix A.5's equilibrium
+  `c = λ/(λ+δ)` without SG (and `c ≥ 1` with it) is reproduced to 0.01;
+  Metal and MLX training (MLP and CNN) follow CPU to about 1e-6. `just
+  test-svreg`, `svreg-circle`, `svreg-content`, `svreg-content-dynamics`,
+  `svreg-nav`, `svreg-maze`.
+- `rlx-inkling::inkling2`: Inkling 2 (thinkingmachines/Inkling-2-Mini,
+  26.4B / 3.4B active looped MoE, text + images) from the released safetensors
+  (ModelOpt NVFP4 + MXFP8 experts, kept packed and exact) and both Unsloth GGUF
+  layouts (top-level `inkling2` and `Mainline_Support/` `inkling2_loop`, all
+  ten quants), graph written in the `rlx!` DSL. Vision tower from the mmproj or
+  the HF directory (`--image`), variable-pass loops (`--passes`), K/V cache
+  resident in the executable on CPU / Metal / MLX. Tiny-checkpoint parity
+  (text and vision) vs a plain-torch reference on CPU, Metal, MLX, CoreML;
+  real-weight parity on the first six released layers and the real vision tower
+  (≤ 5.3e-6, `just test-inkling2-real`); the full Q4_K_M model answers text
+  and image prompts on Metal at ~8–9 tokens/s. CLI `rlx-inkling2`, generic
+  runner `inkling2`, `just fetch-inkling2-mini` / `inkling2` / `test-inkling2`.
+  The MTP draft heads are not ported (no public implementation).
+
+- `rlx-depth-pro2`: Apple Depth Pro 2 metric monocular depth
+  (`apple/DepthPro2-{S,B,L,H}` + the shared `DepthPro2-focal` estimator), read
+  from the released safetensors with no conversion. Photos, clips (cross-frame
+  attention over a clip's frames) and video: buffered (overlapping clips,
+  cross-faded) and unbuffered (one frame at a time against a key–value cache
+  the graph updates itself, kept device-resident via `bind_gpu_handle` +
+  `set_gpu_handle_feed`). At parity with Apple's PyTorch code on all four
+  sizes, CPU / Metal / MLX / wgpu: inverse depth ≤ 2.3e-5 relative, focal
+  length ≤ 2e-6, all six video cases ≤ 1.7e-5. The tensor manifests of all
+  five checkpoints are committed and checked both ways. CLI `rlx-depth-pro2`
+  (`--image`, or `--frames DIR --video buffered|unbuffered`), facade feature
+  `depth-pro2`, `just fetch-depth-pro2` / `depth-pro2` / `test-depth-pro2` /
+  `test-depth-pro2-parity`.
+- `rlx-dinov3`: `rope_tables_timm` / `CoordNormalize` — the 2-D axial RoPE
+  tables for rectangular grids in timm's f32 order, with `separate` / `min` /
+  `max` coordinate normalization (`rope_tables` stays the HF construction).
+
 - DeepSeek-V4.1-Flash-1017 (`deepseek-ai/DeepSeek-V4.1-Flash-1017`) runs
   through the existing `dsv41` port and `rlx-dsv41`: it is a weights-only
   update, with `config.json`, `inference/` code, tokenizer and all 96,085
@@ -85,6 +301,14 @@
   round-trip at ≤ 1.7 GiB; not yet run on a device.
 
 ### Fixed
+
+- Publishing: `rlx-wakeword-core`'s test-only dependency on `rlx-wake` is
+  path-only (cargo strips it from the published manifest), which breaks a
+  publish cycle; `scripts/check-publishable.py` treats such dev-deps as
+  stripped, and `rlx-nanowakeword` / `rlx-porcupine` / `rlx-voxrt` /
+  `rlx-openwakeword` / `rlx-wakeword` move to later tiers after `rlx-wake`.
+- `rlx-models/tests/kimi_auto_runner.rs` reads its rlx-kimi-k3 fixture at run
+  time instead of `include_str!` across the package boundary.
 
 - The GGUF tokenizer reads the header only; it used to load the whole
   checkpoint (~1 GB for LFM3-Audio) just to get the vocabulary.

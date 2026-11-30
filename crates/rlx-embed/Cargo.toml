@@ -31,8 +31,9 @@ hf-hub = { workspace = true, optional = true }
 
 
 # The workspace pin carries no regex backend (see the root Cargo.toml).
+# fancy-regex (Rust), not onig (Oniguruma, C): the same tokens.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-tokenizers = { workspace = true, optional = true, features = ["onig"] }
+tokenizers = { workspace = true, optional = true, features = ["fancy-regex"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 tokenizers = { workspace = true, optional = true, features = ["unstable_wasm"] }

@@ -32,7 +32,7 @@ use rlx_core::weight_loader::{GgufLoader, WeightLoader};
 use rlx_core::{
     GpuKvBinding, device_supports_gpu_kv, infer_prefill_kv_seq, kv_from_prefill_outputs_per_layer,
     packed_prefill_active_extent_enabled, run_bucketed_kv_decode_graph_layers_scratch,
-    run_packed_prefill, sync_gpu_kv_to_host,
+    run_packed_prefill,
 };
 use rlx_flow::CompileProfile;
 use rlx_ir::Graph;
@@ -52,7 +52,7 @@ type PackedWeightMap = HashMap<String, (PackedSrc, QuantScheme, Vec<usize>)>;
 /// (multi-key recipe) is re-concatenated into a reused scratch buffer, so
 /// nothing packed stays resident. `skip(name)` filters keys already attached
 /// as F32 params (they'd otherwise double-write); F32 sentinels are always
-/// skipped. Called on every (re)build of a decode/prefill bucket graph.
+/// skipped, and so is a weight another graph of the sharing scope already holds. Called on every (re)build of a decode/prefill bucket graph.
 fn upload_packed_borrowed(
     compiled: &mut rlx_runtime::CompiledGraph,
     packed: &PackedWeightMap,
@@ -69,7 +69,7 @@ fn upload_packed_borrowed(
     let mut scratch: Vec<u8> = Vec::new();
     let mut comp: Vec<u8> = Vec::new();
     for (name, (src, _scheme, _shape)) in packed.iter() {
-        if src.is_f32() || skip(name) {
+        if src.is_f32() || skip(name) || compiled.param_already_set(name) {
             continue;
         }
         match src {
@@ -124,18 +124,6 @@ const TIED_LM_HEAD: &str = "gemma.packed.decode.lm_head.tied_t";
 /// High bit set on prefill compile-cache keys for post-`model.norm` hidden graphs.
 const PREFILL_HIDDEN_TAG: u64 = 1u64 << 62;
 
-/// Gemma 3/4 ISWA: ring-buffer sliding layers to `sliding_window` rows.
-fn trim_sliding_kv_cache(
-    cfg: &GemmaConfig,
-    cache: &mut LayerKvCache,
-    kv_dims: &[usize],
-) -> Result<()> {
-    let spec = cfg.sliding_kv_trim_spec(kv_dims);
-    cache
-        .trim_sliding_window_per_layer(&spec)
-        .map_err(|e| anyhow!(e))
-}
-
 /// Default on: GPU K/V handles are authoritative; host mirror syncs on bucket rebind.
 fn resident_kv_lazy_host_sync_enabled() -> bool {
     rlx_ir::env::var("RLX_GEMMA_RESIDENT_KV_LAZY_HOST").as_deref() != Some("0")
@@ -149,35 +137,8 @@ fn host_kv_row_count(cache: &LayerKvCache, kv_dim: usize) -> usize {
     }
 }
 
-/// True when advancing to `new_past_len` rows will trim any sliding-window layer.
-fn swa_will_trim_after_advance(cfg: &GemmaConfig, new_past_len: usize, kv_dims: &[usize]) -> bool {
-    cfg.sliding_kv_trim_spec(kv_dims).iter().any(|spec| {
-        spec.map(|(_kd, window)| window > 0 && new_past_len > window)
-            .unwrap_or(false)
-    })
-}
-
-/// Pull GPU K/V into the host mirror when it lags `past_len` or a trim is imminent.
-fn ensure_host_kv_from_gpu(
-    compiled: &rlx_runtime::CompiledGraph,
-    cache: &mut LayerKvCache,
-    kv_dims: &[usize],
-    n_layers: usize,
-) -> Result<()> {
-    let kv_dim = kv_dims.first().copied().unwrap_or(0);
-    if kv_dim == 0 {
-        return Ok(());
-    }
-    let host_rows = host_kv_row_count(cache, kv_dim);
-    if cache.past_len > host_rows {
-        sync_gpu_kv_to_host(compiled, cache, kv_dim, n_layers)?;
-    }
-    Ok(())
-}
-
 /// After `feed_kv_row`, update the host cache — either one row D2H or lazy `past_len` only.
 fn advance_resident_kv_host(
-    cfg: &GemmaConfig,
     compiled: &rlx_runtime::CompiledGraph,
     cache: &mut LayerKvCache,
     kv_dims: &[usize],
@@ -186,18 +147,8 @@ fn advance_resident_kv_host(
     past_seq: usize,
 ) -> Result<()> {
     let new_len = past_seq + 1;
-    let lazy = resident_kv_lazy_host_sync_enabled();
-    let needs_trim = swa_will_trim_after_advance(cfg, new_len, kv_dims);
-
-    if lazy && !needs_trim {
+    if resident_kv_lazy_host_sync_enabled() {
         cache.past_len = new_len;
-        return Ok(());
-    }
-
-    if lazy && needs_trim {
-        ensure_host_kv_from_gpu(compiled, cache, kv_dims, n_layers)?;
-        cache.past_len = new_len;
-        trim_sliding_kv_cache(cfg, cache, kv_dims)?;
         return Ok(());
     }
 
@@ -217,19 +168,46 @@ fn advance_resident_kv_host(
         cache.layers_k[i].extend_from_slice(&nk);
         cache.layers_v[i].extend_from_slice(&nv);
     }
-    trim_sliding_kv_cache(cfg, cache, kv_dims)?;
     Ok(())
 }
 
-/// Sync GPU prefix before rebinding a larger decode bucket (avoids stale host pad_rows).
+/// Bring the host mirror up to date before another bucket is bound, right after
+/// a step: every row but the newest from the resident handles, the newest from
+/// the step's output (row `upper`). A bucket's last step (`past_seq == upper`)
+/// has no handle row for it, and syncing the handles alone lost that token.
 fn sync_resident_kv_before_bucket_change(
     compiled: &rlx_runtime::CompiledGraph,
     cache: &mut LayerKvCache,
     kv_dims: &[usize],
     n_layers: usize,
+    upper: usize,
 ) -> Result<()> {
-    if resident_kv_lazy_host_sync_enabled() {
-        ensure_host_kv_from_gpu(compiled, cache, kv_dims, n_layers)?;
+    if !resident_kv_lazy_host_sync_enabled() {
+        return Ok(());
+    }
+    let kv_dim = kv_dims.first().copied().unwrap_or(0);
+    let past = cache.past_len;
+    if kv_dim == 0 || past == 0 || past <= host_kv_row_count(cache, kv_dim) {
+        return Ok(());
+    }
+    for (i, &kd) in kv_dims.iter().enumerate().take(n_layers) {
+        let rows = |name: String, out: usize| -> Result<Vec<f32>> {
+            let mut rows = compiled
+                .read_gpu_handle(&name)
+                .with_context(|| format!("reading {name}"))?;
+            if rows.len() < (past - 1) * kd {
+                bail!("{name} holds {} values, not {} rows", rows.len(), past - 1);
+            }
+            rows.truncate((past - 1) * kd);
+            rows.extend(
+                compiled
+                    .read_output_row(out, upper, kd)
+                    .with_context(|| format!("reading the new row of {name}"))?,
+            );
+            Ok(rows)
+        };
+        cache.layers_k[i] = rows(format!("past_k_{i}"), 1 + 2 * i)?;
+        cache.layers_v[i] = rows(format!("past_v_{i}"), 2 + 2 * i)?;
     }
     Ok(())
 }
@@ -318,6 +296,8 @@ impl WeightLoader for EmptyWeightLoader {
 #[derive(Default)]
 struct DecodeInputScratch {
     mask: Vec<f32>,
+    /// Empty when the graph has no `mask_sliding` input.
+    mask_sliding: Vec<f32>,
     cos: Vec<f32>,
     sin: Vec<f32>,
     global_cos: Vec<f32>,
@@ -325,12 +305,20 @@ struct DecodeInputScratch {
 }
 
 impl DecodeInputScratch {
-    fn fill_mask(&mut self, past_seq: usize, upper: usize) {
-        if self.mask.len() != upper + 1 {
-            self.mask.resize(upper + 1, 0.0);
-        }
-        for (i, m) in self.mask.iter_mut().enumerate().take(upper + 1) {
-            *m = if i < past_seq || i == upper { 1.0 } else { 0.0 };
+    /// `window`: the sliding layers' (`GemmaConfig::decode_sliding_window`), which
+    /// see the cached rows at most that far back, as prefill's
+    /// `MaskKind::SlidingWindow` does.
+    fn fill_mask(&mut self, past_seq: usize, upper: usize, window: Option<usize>) {
+        let fill = |mask: &mut Vec<f32>, from: usize| {
+            mask.clear();
+            mask.extend(
+                (0..=upper).map(|i| ((from..past_seq).contains(&i) || i == upper) as u8 as f32),
+            );
+        };
+        fill(&mut self.mask, 0);
+        match window {
+            Some(w) => fill(&mut self.mask_sliding, past_seq.saturating_sub(w)),
+            None => self.mask_sliding.clear(),
         }
     }
 
@@ -417,6 +405,17 @@ enum GreedyLmMode {
     HostCpu,
     /// In-graph DequantMatMul + ArgMax; 4-byte token readback on GPU.
     GpuArgmax,
+}
+
+impl GreedyLmMode {
+    /// What this mode's decode graph returns.
+    fn decode_output(self) -> PackedDecodeLmOutput {
+        match self {
+            GreedyLmMode::GpuArgmax => PackedDecodeLmOutput::GreedyToken,
+            GreedyLmMode::HostCpu => PackedDecodeLmOutput::HiddenOnly,
+            GreedyLmMode::Disabled => PackedDecodeLmOutput::FullLogits,
+        }
+    }
 }
 
 fn gpu_greedy_lm_supported(device: Device) -> bool {
@@ -544,13 +543,17 @@ pub(crate) struct GemmaPackedSession {
     /// a Metal numerics edge case (e.g. Gemma 3 `?` = 236881 → all-NaN logits).
     prefill_cache_cpu: Option<CompileCache>,
     prefill_opts: CompileOptions,
-    prefill_packed_loaded: HashSet<u64>,
-    prefill_cpu_packed_loaded: HashSet<u64>,
     decode_cache: BucketedCompileCache,
     /// Decode without in-graph lm_head — host greedy argmax on tied GGUF embed.
     decode_cache_hidden: Option<BucketedCompileCache>,
     decode_opts: CompileOptions,
+    /// Label every accelerator graph compiles under: one copy of the weights
+    /// across the prefill and decode graphs, where the backend shares by scope.
+    weight_scope: String,
     greedy_lm_mode: GreedyLmMode,
+    /// What `decode_cache`'s graphs return: the prewarmed ones a token or the
+    /// hidden row in a greedy mode, the sampled path's the logits.
+    decode_output: PackedDecodeLmOutput,
     /// First decode bucket upper that owns device-resident packed U8 params.
     packed_param_template_upper: Option<u64>,
     /// Decode-only f32 vocab overlay for GPU `input_ids` gather (Metal/MLX/CUDA/…).
@@ -803,12 +806,12 @@ impl GemmaPackedSession {
             prefill_cache_cpu: (exec_device == Device::Metal)
                 .then(|| CompileCache::new(Device::Cpu, 16)),
             prefill_opts,
-            prefill_packed_loaded: HashSet::new(),
-            prefill_cpu_packed_loaded: HashSet::new(),
             decode_cache,
             decode_cache_hidden,
             decode_opts,
+            weight_scope: path_str.clone(),
             greedy_lm_mode,
+            decode_output: greedy_lm_mode.decode_output(),
             packed_param_template_upper: None,
             decode_input_ids_embed,
             decode_f32_overlay: None,
@@ -837,6 +840,8 @@ impl GemmaPackedSession {
             resident_hidden_kv_bound: HashSet::new(),
         };
 
+        session.share_weights();
+
         if gemma_packed_metal_cpu_graphs_enabled(&session.cfg) && device == Device::Metal {
             session.enable_metal_cpu_fallback();
         }
@@ -861,6 +866,16 @@ impl GemmaPackedSession {
         Ok(session)
     }
 
+    /// Compile every accelerator graph under this checkpoint's weight scope.
+    fn share_weights(&mut self) {
+        let scope = Some(self.weight_scope.clone());
+        self.prefill_cache.set_param_sharing_scope(scope.clone());
+        self.decode_cache.set_param_sharing_scope(scope.clone());
+        if let Some(c) = &mut self.decode_cache_hidden {
+            c.set_param_sharing_scope(scope);
+        }
+    }
+
     fn enable_metal_cpu_fallback(&mut self) {
         if self.metal_decode_via_cpu {
             return;
@@ -883,6 +898,7 @@ impl GemmaPackedSession {
                     1,
                     decode_horizon as u64,
                 ));
+                self.share_weights();
             }
         }
         eprintln!("[gemma-runner] Metal decode will use CPU graphs for this session");
@@ -939,11 +955,54 @@ impl GemmaPackedSession {
     }
 
     fn decode_lm_output(&self) -> PackedDecodeLmOutput {
-        match self.greedy_lm_mode {
-            GreedyLmMode::GpuArgmax => PackedDecodeLmOutput::GreedyToken,
-            GreedyLmMode::HostCpu => PackedDecodeLmOutput::HiddenOnly,
-            GreedyLmMode::Disabled => PackedDecodeLmOutput::FullLogits,
+        self.decode_output
+    }
+
+    /// Make `decode_cache`'s graphs return `output`. They all do or none does:
+    /// changing it drops the compiled ones (a prewarmed greedy step before a
+    /// sampled one), and brings the K/V they hold back to the host.
+    fn set_decode_output(&mut self, output: PackedDecodeLmOutput) -> Result<()> {
+        if self.decode_output == output {
+            return Ok(());
         }
+        let bound = self.gpu_kv_binding.upper;
+        // The host-head steps bind theirs in the hidden graphs.
+        let holder = match &self.decode_cache_hidden {
+            Some(c) if self.resident_hidden_kv_bound.contains(&bound) => c,
+            _ => &self.decode_cache,
+        };
+        if bound != 0
+            && let (Some(compiled), Some(cache)) =
+                (holder.compiled_for_upper(bound), self.cache.as_mut())
+        {
+            let past = cache.past_len;
+            for i in 0..self.cfg.num_hidden_layers {
+                let kd = self.cfg.layer_num_kv_heads(i) * self.cfg.layer_head_dim(i);
+                for (name, rows) in [
+                    (format!("past_k_{i}"), &mut cache.layers_k[i]),
+                    (format!("past_v_{i}"), &mut cache.layers_v[i]),
+                ] {
+                    if rows.len() < past * kd {
+                        let held = compiled
+                            .read_gpu_handle(&name)
+                            .filter(|h| h.len() >= past * kd)
+                            .with_context(|| format!("reading {name}"))?;
+                        *rows = held;
+                        rows.truncate(past * kd);
+                    }
+                }
+            }
+        }
+        let horizon = self.max_seq.saturating_add(16).max(32);
+        self.decode_cache =
+            BucketedCompileCache::power_of_two_ladder(self.exec_device, 1, horizon as u64);
+        self.share_weights();
+        self.packed_buckets_loaded.clear();
+        self.packed_param_template_upper = None;
+        self.gpu_kv_binding = GpuKvBinding::default();
+        self.resident_hidden_kv_bound.clear();
+        self.decode_output = output;
+        Ok(())
     }
 
     fn upload_decode_packed_params(
@@ -1020,7 +1079,6 @@ impl GemmaPackedSession {
         let f32_params = Arc::clone(&self.f32_params);
         let packed_tensors = Arc::clone(&self.packed_tensors);
         let opts = self.prefill_opts.clone();
-        let packed_loaded = &mut self.prefill_packed_loaded;
         let packed_for_upload = Arc::clone(&self.packed_tensors);
         let loader_for_upload = Arc::clone(&self.loader);
         packed_gguf_compile_guard(self.exec_device, || {
@@ -1056,23 +1114,20 @@ impl GemmaPackedSession {
                         t_f32.elapsed().as_secs_f64()
                     );
                 }
-                if packed_loaded.insert(key) {
-                    let t_packed = Instant::now();
-                    let n_packed = packed_for_upload.len();
-                    // Graph F32 params (norms, rope) must not be overwritten by
-                    // stale packed-map entries for the same key.
-                    upload_packed_borrowed(
-                        compiled,
-                        &packed_for_upload,
-                        &loader_for_upload,
-                        |name| params.contains_key(name) || f32_params.contains_key(name),
+                // Just compiled, so never holding weights yet: a length the cache
+                // evicted and recompiled needs them again.
+                let t_packed = Instant::now();
+                let n_packed = packed_for_upload.len();
+                // Graph F32 params (norms, rope) must not be overwritten by
+                // stale packed-map entries for the same key.
+                upload_packed_borrowed(compiled, &packed_for_upload, &loader_for_upload, |name| {
+                    params.contains_key(name) || f32_params.contains_key(name)
+                });
+                if trace {
+                    eprintln!(
+                        "[gemma-runner trace]   set_param_typed packed ({n_packed} entries) done at {:.1}s",
+                        t_packed.elapsed().as_secs_f64()
                     );
-                    if trace {
-                        eprintln!(
-                            "[gemma-runner trace]   set_param_typed packed ({n_packed} entries) done at {:.1}s",
-                            t_packed.elapsed().as_secs_f64()
-                        );
-                    }
                 }
             });
         });
@@ -1093,7 +1148,6 @@ impl GemmaPackedSession {
         let f32_params = Arc::clone(&self.f32_params);
         let packed_tensors = Arc::clone(&self.packed_tensors);
         let opts = self.prefill_opts.clone();
-        let packed_loaded = &mut self.prefill_cpu_packed_loaded;
         let packed_for_upload = Arc::clone(&self.packed_tensors);
         let loader_for_upload = Arc::clone(&self.loader);
         packed_gguf_compile_guard(Device::Cpu, || {
@@ -1108,11 +1162,9 @@ impl GemmaPackedSession {
             for (name, data) in &params {
                 compiled.set_param(name, data);
             }
-            if packed_loaded.insert(key) {
-                upload_packed_borrowed(compiled, &packed_for_upload, &loader_for_upload, |name| {
-                    params.contains_key(name) || f32_params.contains_key(name)
-                });
-            }
+            upload_packed_borrowed(compiled, &packed_for_upload, &loader_for_upload, |name| {
+                params.contains_key(name) || f32_params.contains_key(name)
+            });
         });
         Ok(())
     }
@@ -1274,15 +1326,6 @@ impl GemmaPackedSession {
         self.run_prefill_bucketed(prompt_ids, true)
     }
 
-    /// Gemma 3/4 ISWA: ring-buffer sliding layers to `sliding_window` rows.
-    fn trim_sliding_kv_cache(
-        cfg: &GemmaConfig,
-        cache: &mut LayerKvCache,
-        kv_dims: &[usize],
-    ) -> Result<()> {
-        trim_sliding_kv_cache(cfg, cache, kv_dims)
-    }
-
     fn run_prefill_bucketed(
         &mut self,
         prompt_ids: &[u32],
@@ -1345,6 +1388,16 @@ impl GemmaPackedSession {
         } else {
             self.exec_device
         };
+        let mut inputs: Vec<(&str, &[f32])> = vec![if lazy {
+            ("input_embeddings", self.embed_scratch.as_slice())
+        } else {
+            ("input_ids", self.ids_f32.as_slice())
+        }];
+        // Only the graph with an LM head picks a row; the hidden one returns
+        // every row and declares no such input.
+        if !hidden_only {
+            inputs.push(("last_token_idx", self.last_idx.as_slice()));
+        }
         let t0 = Instant::now();
         let key = prefill_cache_key(seq_bucket, hidden_only);
         let outputs = if on_cpu {
@@ -1357,48 +1410,14 @@ impl GemmaPackedSession {
                 || unreachable!("cpu prefill bucket"),
                 &self.prefill_opts,
             );
-            let inputs_id_pair = ("input_ids", self.ids_f32.as_slice());
-            let inputs_emb_pair = if lazy {
-                Some(("input_embeddings", self.embed_scratch.as_slice()))
-            } else {
-                None
-            };
-            let last_pair = ("last_token_idx", self.last_idx.as_slice());
-            if let Some(emb_pair) = inputs_emb_pair {
-                run_packed_prefill(compiled, run_device, n, seq_bucket, &[emb_pair, last_pair])
-            } else {
-                run_packed_prefill(
-                    compiled,
-                    run_device,
-                    n,
-                    seq_bucket,
-                    &[inputs_id_pair, last_pair],
-                )
-            }
+            run_packed_prefill(compiled, run_device, n, seq_bucket, &inputs)
         } else {
             let compiled = self.prefill_cache.get_or_compile_with_options(
                 key,
                 || unreachable!("prefill bucket"),
                 &self.prefill_opts,
             );
-            let inputs_id_pair = ("input_ids", self.ids_f32.as_slice());
-            let inputs_emb_pair = if lazy {
-                Some(("input_embeddings", self.embed_scratch.as_slice()))
-            } else {
-                None
-            };
-            let last_pair = ("last_token_idx", self.last_idx.as_slice());
-            if let Some(emb_pair) = inputs_emb_pair {
-                run_packed_prefill(compiled, run_device, n, seq_bucket, &[emb_pair, last_pair])
-            } else {
-                run_packed_prefill(
-                    compiled,
-                    run_device,
-                    n,
-                    seq_bucket,
-                    &[inputs_id_pair, last_pair],
-                )
-            }
+            run_packed_prefill(compiled, run_device, n, seq_bucket, &inputs)
         };
         if packed_timing_enabled() {
             let active = packed_prefill_active_extent_enabled(run_device) && n < seq_bucket;
@@ -1490,7 +1509,6 @@ impl GemmaPackedSession {
             }
         }
         kv.past_len = n;
-        Self::trim_sliding_kv_cache(&self.cfg, &mut kv, &kv_dims)?;
         if !on_cpu && self.exec_device == Device::Metal && self.prefill_cache_cpu.is_some() {
             let vocab = self.cfg.vocab_size;
             let bad = if hidden_only {
@@ -1535,6 +1553,68 @@ impl GemmaPackedSession {
         Ok((tok, kv))
     }
 
+    /// Ready `decode_cache`'s bucket `upper` for a resident step: weights once
+    /// per bucket, this conversation's K/V whenever another bucket (or prompt)
+    /// was bound last. A prewarmed bucket has the first and not the second.
+    fn bind_resident_kv(
+        &mut self,
+        past_seq: usize,
+        upper: usize,
+        lm_output: PackedDecodeLmOutput,
+    ) -> Result<()> {
+        let upper_u64 = upper as u64;
+        if !self.packed_buckets_loaded.contains(&upper_u64) {
+            let cfg = self.cfg.clone();
+            let f32_params = self.ensure_decode_f32_overlay()?;
+            let packed_tensors = Arc::clone(&self.packed_tensors);
+            let f32_param_keys: HashSet<String> = f32_params.keys().cloned().collect();
+            let (graph, params) =
+                Self::build_decode_graph(&cfg, &f32_params, &packed_tensors, upper, lm_output);
+            packed_decode_compile_guard(self.device, self.exec_device, || {
+                let (_u, compiled) = self
+                    .decode_cache
+                    .get_or_compile_with_options(past_seq as u64, |_u| graph, &self.decode_opts)
+                    .expect("decode bucket must exist");
+                for (name, data) in &params {
+                    compiled.set_param(name, data);
+                }
+            });
+            self.upload_decode_packed_params(upper_u64, past_seq as u64, &params, &f32_param_keys);
+        }
+        if self.gpu_kv_binding.upper == upper_u64 {
+            return Ok(());
+        }
+        let kv_dims = self.per_layer_kv_dims();
+        let cache = self
+            .cache
+            .as_ref()
+            .context("resident decode without cache")?;
+        packed_decode_compile_guard(self.device, self.exec_device, || {
+            let compiled = self
+                .decode_cache
+                .compiled_for_key_mut(past_seq as u64)
+                .expect("decode bucket must exist");
+            for (i, &kd) in kv_dims.iter().enumerate() {
+                for (name, rows, out_idx) in [
+                    (format!("past_k_{i}"), &cache.layers_k[i], 1 + 2 * i),
+                    (format!("past_v_{i}"), &cache.layers_v[i], 2 + 2 * i),
+                ] {
+                    compiled.bind_gpu_handle(&name, &pad_rows(rows, kd, upper_u64));
+                    compiled.register_kv_row_feed(&name, out_idx);
+                }
+            }
+        });
+        self.gpu_kv_binding.upper = upper_u64;
+        Ok(())
+    }
+
+    /// Start from a new prompt's K/V: no bucket holds it yet.
+    fn install_cache(&mut self, kv: LayerKvCache) {
+        self.cache = Some(kv);
+        self.gpu_kv_binding = GpuKvBinding::default();
+        self.resident_hidden_kv_bound.clear();
+    }
+
     /// Bucketed packed decode with GPU-resident K/V (Metal / MLX / CUDA). Binds
     /// `past_k_*`/`past_v_*` once per bucket; per-step logits + one K/V row readback.
     fn decode_step_bucketed_resident(
@@ -1565,71 +1645,14 @@ impl GemmaPackedSession {
             })
             .unwrap_or(upper);
 
-        self.decode_inputs.fill_mask(past_seq, upper);
+        self.decode_inputs
+            .fill_mask(past_seq, upper, self.cfg.decode_sliding_window(upper));
         self.decode_inputs.fill_rope(&self.inv_freq, past_seq);
         if let Some(global) = &self.global_inv_freq {
             self.decode_inputs.fill_global_rope(global, past_seq);
         }
 
-        let _needs_load = !self.packed_buckets_loaded.contains(&(upper as u64));
-        if _needs_load {
-            let cfg = self.cfg.clone();
-            let f32_params = self.ensure_decode_f32_overlay()?;
-            let packed_tensors = Arc::clone(&self.packed_tensors);
-            let f32_param_keys: HashSet<String> = f32_params.keys().cloned().collect();
-            let cache = self
-                .cache
-                .as_ref()
-                .context("resident decode without cache")?;
-            let (graph, params) = Self::build_decode_graph(
-                &cfg,
-                &f32_params,
-                &packed_tensors,
-                upper,
-                PackedDecodeLmOutput::FullLogits,
-            );
-            let bound: Vec<(String, Vec<f32>, usize)> = (0..n_layers)
-                .flat_map(|i| {
-                    let kd = kv_dims[i];
-                    let kp = pad_rows(&cache.layers_k[i], kd, upper as u64);
-                    let vp = pad_rows(&cache.layers_v[i], kd, upper as u64);
-                    [
-                        (format!("past_k_{i}"), kp, 1 + 2 * i),
-                        (format!("past_v_{i}"), vp, 2 + 2 * i),
-                    ]
-                })
-                .collect();
-
-            packed_decode_compile_guard(self.device, self.exec_device, || {
-                let (_u, _compiled) = self
-                    .decode_cache
-                    .get_or_compile_with_options(past_seq as u64, |_u| graph, &self.decode_opts)
-                    .expect("decode bucket must exist");
-                for (name, data) in &params {
-                    self.decode_cache
-                        .compiled_for_key_mut(past_seq as u64)
-                        .expect("decode bucket must exist")
-                        .set_param(name, data);
-                }
-            });
-            self.upload_decode_packed_params(
-                upper as u64,
-                past_seq as u64,
-                &params,
-                &f32_param_keys,
-            );
-            packed_decode_compile_guard(self.device, self.exec_device, || {
-                let compiled = self
-                    .decode_cache
-                    .compiled_for_key_mut(past_seq as u64)
-                    .expect("decode bucket must exist");
-                for (name, buf, out_idx) in &bound {
-                    compiled.bind_gpu_handle(name, buf);
-                    compiled.register_kv_row_feed(name, *out_idx);
-                }
-            });
-            self.gpu_kv_binding.upper = upper as u64;
-        }
+        self.bind_resident_kv(past_seq, upper, PackedDecodeLmOutput::FullLogits)?;
 
         let input_ids_f32 = [input_tok as f32];
         let h = self.cfg.hidden_size;
@@ -1656,6 +1679,9 @@ impl GemmaPackedSession {
         run_inputs.push(("rope_cos", self.decode_inputs.cos.as_slice()));
         run_inputs.push(("rope_sin", self.decode_inputs.sin.as_slice()));
         run_inputs.push(("mask", self.decode_inputs.mask.as_slice()));
+        if !self.decode_inputs.mask_sliding.is_empty() {
+            run_inputs.push(("mask_sliding", self.decode_inputs.mask_sliding.as_slice()));
+        }
         if self.global_inv_freq.is_some() {
             run_inputs.push(("rope_cos_global", self.decode_inputs.global_cos.as_slice()));
             run_inputs.push(("rope_sin_global", self.decode_inputs.global_sin.as_slice()));
@@ -1675,12 +1701,13 @@ impl GemmaPackedSession {
         }
 
         let kd0 = kv_dims[0];
-        compiled.feed_kv_row(upper, past_seq, kd0);
+        // The bucket's last step has no handle row to feed.
+        if past_seq < upper {
+            compiled.feed_kv_row(upper, past_seq, kd0);
+        }
 
         if let Some(cache) = self.cache.as_mut() {
-            advance_resident_kv_host(
-                &self.cfg, compiled, cache, &kv_dims, n_layers, upper, past_seq,
-            )?;
+            advance_resident_kv_host(compiled, cache, &kv_dims, n_layers, upper, past_seq)?;
         }
 
         let logits = outs
@@ -1690,7 +1717,7 @@ impl GemmaPackedSession {
 
         if next_upper != upper {
             if let Some(cache) = self.cache.as_mut() {
-                sync_resident_kv_before_bucket_change(compiled, cache, &kv_dims, n_layers)?;
+                sync_resident_kv_before_bucket_change(compiled, cache, &kv_dims, n_layers, upper)?;
             }
             self.gpu_kv_binding = GpuKvBinding::default();
         }
@@ -1704,6 +1731,7 @@ impl GemmaPackedSession {
 
     /// GPU-resident K/V + in-graph tied lm_head argmax (4-byte token readback).
     fn decode_step_greedy_gpu_resident(&mut self, past_seq: usize, input_tok: u32) -> Result<u32> {
+        self.set_decode_output(PackedDecodeLmOutput::GreedyToken)?;
         let kv_dims = self.per_layer_kv_dims();
         let n_layers = self.cfg.num_hidden_layers;
         let bucket_idx = self
@@ -1716,7 +1744,6 @@ impl GemmaPackedSession {
             .nth(bucket_idx)
             .map(|r| (r.end - 1) as usize)
             .unwrap_or(past_seq);
-        let upper_u64 = upper as u64;
         let next_upper = self
             .decode_cache
             .bucket_for((past_seq + 1) as u64)
@@ -1728,66 +1755,14 @@ impl GemmaPackedSession {
             })
             .unwrap_or(upper);
 
-        self.decode_inputs.fill_mask(past_seq, upper);
+        self.decode_inputs
+            .fill_mask(past_seq, upper, self.cfg.decode_sliding_window(upper));
         self.decode_inputs.fill_rope(&self.inv_freq, past_seq);
         if let Some(global) = &self.global_inv_freq {
             self.decode_inputs.fill_global_rope(global, past_seq);
         }
 
-        let needs_bind = !self.packed_buckets_loaded.contains(&upper_u64);
-        if needs_bind {
-            let cfg = self.cfg.clone();
-            let f32_params = self.ensure_decode_f32_overlay()?;
-            let packed_tensors = Arc::clone(&self.packed_tensors);
-            let f32_param_keys: HashSet<String> = f32_params.keys().cloned().collect();
-            let cache = self
-                .cache
-                .as_ref()
-                .context("resident decode without cache")?;
-            let (graph, params) = Self::build_decode_graph(
-                &cfg,
-                &f32_params,
-                &packed_tensors,
-                upper,
-                PackedDecodeLmOutput::GreedyToken,
-            );
-            let bound: Vec<(String, Vec<f32>, usize)> = (0..n_layers)
-                .flat_map(|i| {
-                    let kd = kv_dims[i];
-                    let kp = pad_rows(&cache.layers_k[i], kd, upper as u64);
-                    let vp = pad_rows(&cache.layers_v[i], kd, upper as u64);
-                    [
-                        (format!("past_k_{i}"), kp, 1 + 2 * i),
-                        (format!("past_v_{i}"), vp, 2 + 2 * i),
-                    ]
-                })
-                .collect();
-
-            packed_decode_compile_guard(self.device, self.exec_device, || {
-                let (_u, _compiled) = self
-                    .decode_cache
-                    .get_or_compile_with_options(past_seq as u64, |_u| graph, &self.decode_opts)
-                    .expect("greedy gpu decode bucket must exist");
-                for (name, data) in &params {
-                    self.decode_cache
-                        .compiled_for_key_mut(past_seq as u64)
-                        .expect("greedy gpu decode bucket must exist")
-                        .set_param(name, data);
-                }
-            });
-            self.upload_decode_packed_params(upper_u64, past_seq as u64, &params, &f32_param_keys);
-            packed_decode_compile_guard(self.device, self.exec_device, || {
-                let compiled = self
-                    .decode_cache
-                    .compiled_for_key_mut(past_seq as u64)
-                    .expect("greedy gpu decode bucket must exist");
-                for (name, buf, out_idx) in &bound {
-                    compiled.bind_gpu_handle(name, buf);
-                    compiled.register_kv_row_feed(name, *out_idx);
-                }
-            });
-            self.gpu_kv_binding.upper = upper_u64;
-        }
+        self.bind_resident_kv(past_seq, upper, PackedDecodeLmOutput::GreedyToken)?;
 
         let input_ids_f32 = [input_tok as f32];
         let h = self.cfg.hidden_size;
@@ -1814,6 +1789,9 @@ impl GemmaPackedSession {
         run_inputs.push(("rope_cos", self.decode_inputs.cos.as_slice()));
         run_inputs.push(("rope_sin", self.decode_inputs.sin.as_slice()));
         run_inputs.push(("mask", self.decode_inputs.mask.as_slice()));
+        if !self.decode_inputs.mask_sliding.is_empty() {
+            run_inputs.push(("mask_sliding", self.decode_inputs.mask_sliding.as_slice()));
+        }
         if self.global_inv_freq.is_some() {
             run_inputs.push(("rope_cos_global", self.decode_inputs.global_cos.as_slice()));
             run_inputs.push(("rope_sin_global", self.decode_inputs.global_sin.as_slice()));
@@ -1833,12 +1811,13 @@ impl GemmaPackedSession {
         }
 
         let kd0 = kv_dims[0];
-        compiled.feed_kv_row(upper, past_seq, kd0);
+        // The bucket's last step has no handle row to feed.
+        if past_seq < upper {
+            compiled.feed_kv_row(upper, past_seq, kd0);
+        }
 
         if let Some(cache) = self.cache.as_mut() {
-            advance_resident_kv_host(
-                &self.cfg, compiled, cache, &kv_dims, n_layers, upper, past_seq,
-            )?;
+            advance_resident_kv_host(compiled, cache, &kv_dims, n_layers, upper, past_seq)?;
         }
 
         let tok_f32 = outs
@@ -1849,7 +1828,7 @@ impl GemmaPackedSession {
 
         if next_upper != upper {
             if let Some(cache) = self.cache.as_mut() {
-                sync_resident_kv_before_bucket_change(compiled, cache, &kv_dims, n_layers)?;
+                sync_resident_kv_before_bucket_change(compiled, cache, &kv_dims, n_layers, upper)?;
             }
             self.gpu_kv_binding = GpuKvBinding::default();
         }
@@ -1883,7 +1862,8 @@ impl GemmaPackedSession {
             })
             .unwrap_or(upper);
 
-        self.decode_inputs.fill_mask(past_seq, upper);
+        self.decode_inputs
+            .fill_mask(past_seq, upper, self.cfg.decode_sliding_window(upper));
         self.decode_inputs.fill_rope(&self.inv_freq, past_seq);
         if let Some(global) = &self.global_inv_freq {
             self.decode_inputs.fill_global_rope(global, past_seq);
@@ -1967,6 +1947,9 @@ impl GemmaPackedSession {
         run_inputs.push(("rope_cos", self.decode_inputs.cos.as_slice()));
         run_inputs.push(("rope_sin", self.decode_inputs.sin.as_slice()));
         run_inputs.push(("mask", self.decode_inputs.mask.as_slice()));
+        if !self.decode_inputs.mask_sliding.is_empty() {
+            run_inputs.push(("mask_sliding", self.decode_inputs.mask_sliding.as_slice()));
+        }
         if self.global_inv_freq.is_some() {
             run_inputs.push(("rope_cos_global", self.decode_inputs.global_cos.as_slice()));
             run_inputs.push(("rope_sin_global", self.decode_inputs.global_sin.as_slice()));
@@ -1987,12 +1970,13 @@ impl GemmaPackedSession {
         }
 
         let kd0 = kv_dims[0];
-        compiled.feed_kv_row(upper, past_seq, kd0);
+        // The bucket's last step has no handle row to feed.
+        if past_seq < upper {
+            compiled.feed_kv_row(upper, past_seq, kd0);
+        }
 
         if let Some(cache) = self.cache.as_mut() {
-            advance_resident_kv_host(
-                &self.cfg, compiled, cache, &kv_dims, n_layers, upper, past_seq,
-            )?;
+            advance_resident_kv_host(compiled, cache, &kv_dims, n_layers, upper, past_seq)?;
         }
 
         let hidden = outs
@@ -2002,7 +1986,7 @@ impl GemmaPackedSession {
 
         if next_upper != upper {
             if let Some(cache) = self.cache.as_mut() {
-                sync_resident_kv_before_bucket_change(compiled, cache, &kv_dims, n_layers)?;
+                sync_resident_kv_before_bucket_change(compiled, cache, &kv_dims, n_layers, upper)?;
             }
             self.gpu_kv_binding = GpuKvBinding::default();
             self.resident_hidden_kv_bound.remove(&upper_u64);
@@ -2020,6 +2004,7 @@ impl GemmaPackedSession {
     }
 
     fn decode_step_bucketed(&mut self, past_seq: usize, input_tok: u32) -> Result<Vec<f32>> {
+        self.set_decode_output(PackedDecodeLmOutput::FullLogits)?;
         if self.use_gpu_kv && !self.metal_decode_via_cpu {
             return self.decode_step_bucketed_resident(past_seq, input_tok);
         }
@@ -2048,7 +2033,8 @@ impl GemmaPackedSession {
         };
 
         self.decode_scratch.ensure_bucket(upper, &kv_dims);
-        self.decode_inputs.fill_mask(past_seq, upper);
+        self.decode_inputs
+            .fill_mask(past_seq, upper, self.cfg.decode_sliding_window(upper));
         self.decode_inputs.fill_rope(&self.inv_freq, past_seq);
         if let Some(global) = &self.global_inv_freq {
             self.decode_inputs.fill_global_rope(global, past_seq);
@@ -2099,6 +2085,13 @@ impl GemmaPackedSession {
                 row_inner: None,
             },
         ];
+        if !self.decode_inputs.mask_sliding.is_empty() {
+            fixed.push(CacheRunInput {
+                name: "mask_sliding",
+                data: &self.decode_inputs.mask_sliding,
+                row_inner: None,
+            });
+        }
         if self.global_inv_freq.is_some() {
             fixed.push(CacheRunInput {
                 name: "rope_cos_global",
@@ -2185,7 +2178,6 @@ impl GemmaPackedSession {
         cache_mut.layers_k = new_k;
         cache_mut.layers_v = new_v;
         cache_mut.layers_kv_base = vec![0; n_layers];
-        Self::trim_sliding_kv_cache(&self.cfg, cache_mut, &kv_dims)?;
 
         let vocab = self.cfg.vocab_size;
         if logits.len() < vocab {
@@ -2234,7 +2226,8 @@ impl GemmaPackedSession {
             .unwrap_or(past_seq);
 
         self.decode_scratch.ensure_bucket(upper, &kv_dims);
-        self.decode_inputs.fill_mask(past_seq, upper);
+        self.decode_inputs
+            .fill_mask(past_seq, upper, self.cfg.decode_sliding_window(upper));
         self.decode_inputs.fill_rope(&self.inv_freq, past_seq);
         if let Some(global) = &self.global_inv_freq {
             self.decode_inputs.fill_global_rope(global, past_seq);
@@ -2285,6 +2278,13 @@ impl GemmaPackedSession {
                 row_inner: None,
             },
         ];
+        if !self.decode_inputs.mask_sliding.is_empty() {
+            fixed.push(CacheRunInput {
+                name: "mask_sliding",
+                data: &self.decode_inputs.mask_sliding,
+                row_inner: None,
+            });
+        }
         if self.global_inv_freq.is_some() {
             fixed.push(CacheRunInput {
                 name: "rope_cos_global",
@@ -2348,7 +2348,6 @@ impl GemmaPackedSession {
         cache_mut.layers_k = new_k;
         cache_mut.layers_v = new_v;
         cache_mut.layers_kv_base = vec![0; n_layers];
-        Self::trim_sliding_kv_cache(&self.cfg, cache_mut, &kv_dims)?;
 
         if hidden.len() < h {
             bail!("decode hidden short: {} < {h}", hidden.len());
@@ -2365,7 +2364,7 @@ impl GemmaPackedSession {
         let (logits, kv) = self.run_prefill_with_cache(prompt_ids)?;
         self.tokens.clear();
         self.tokens.extend_from_slice(prompt_ids);
-        self.cache = Some(kv);
+        self.install_cache(kv);
         let vocab = self.cfg.vocab_size;
         if logits.len() < vocab {
             bail!("logits short: {} < {vocab}", logits.len());
@@ -2504,7 +2503,7 @@ impl GemmaPackedSession {
                     self.prefill_logits = None;
                 }
                 let (tok, kv) = self.prefill_hidden_greedy_first_token(prompt_ids)?;
-                self.cache = Some(kv);
+                self.install_cache(kv);
                 tok
             }
         } else if self.prompt_prefill_ready(prompt_ids) {
@@ -2516,7 +2515,7 @@ impl GemmaPackedSession {
             self.cache = None;
             self.prefill_logits = None;
             let (logits, kv) = self.run_prefill_with_cache(prompt_ids)?;
-            self.cache = Some(kv);
+            self.install_cache(kv);
             if logits.len() < vocab {
                 bail!("logits short: {} < {vocab}", logits.len());
             }
@@ -2559,7 +2558,213 @@ impl GemmaPackedSession {
 
 #[cfg(test)]
 mod tests {
-    use super::prefill_bucket_len;
+    use super::*;
+    use rlx_gguf::{GgmlType, GgufWriter, MetaValue};
+
+    const VOCAB: usize = 96;
+    const WINDOW: usize = 4;
+
+    /// The tests read env switches while building sessions.
+    static ENV: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    /// A Gemma 3 checkpoint of random weights: 7 layers (layer 5 attends to
+    /// everything, the rest over `WINDOW`), tied Q8_0 head.
+    fn tiny_gguf(tag: &str) -> std::path::PathBuf {
+        let (h, ff, heads, kv, hd) = (64usize, 128usize, 2usize, 1usize, 32usize);
+        let mut w = GgufWriter::new();
+        w.set_arch("gemma3");
+        for (k, v) in [
+            ("block_count", 7),
+            ("embedding_length", h),
+            ("feed_forward_length", ff),
+            ("context_length", 128),
+            ("vocab_size", VOCAB),
+            ("attention.head_count", heads),
+            ("attention.head_count_kv", kv),
+            ("attention.key_length", hd),
+            ("attention.value_length", hd),
+            ("attention.sliding_window", WINDOW),
+        ] {
+            w.set_meta(format!("gemma3.{k}"), MetaValue::U32(v as u32));
+        }
+        w.set_meta("gemma3.rope.freq_base", MetaValue::F32(1_000_000.0));
+        w.set_meta(
+            "gemma3.attention.layer_norm_rms_epsilon",
+            MetaValue::F32(1e-6),
+        );
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut unit = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % 20_001) as f32 / 10_000.0 - 1.0
+        };
+        // `[n_out, n_in]` values, stored in ggml's `[n_in, n_out]` order.
+        let mut mat = |w: &mut GgufWriter, name: String, n_in: usize, n_out: usize| {
+            let v: Vec<f32> = (0..n_in * n_out).map(|_| unit() * 0.3).collect();
+            let bytes = rlx_gguf::quantize(&v, GgmlType::Q8_0).unwrap();
+            w.add_tensor_bytes(name, vec![n_in, n_out], GgmlType::Q8_0, bytes)
+                .unwrap();
+        };
+        let ones = |w: &mut GgufWriter, name: String, n: usize| {
+            let bytes = (0..n)
+                .flat_map(|i| (1.0 + 0.1 * (i as f32).sin()).to_le_bytes())
+                .collect();
+            w.add_tensor_bytes(name, vec![n], GgmlType::F32, bytes)
+                .unwrap();
+        };
+        mat(&mut w, "token_embd.weight".into(), h, VOCAB);
+        ones(&mut w, "output_norm.weight".into(), h);
+        for l in 0..7 {
+            let n = |s: &str| format!("blk.{l}.{s}.weight");
+            mat(&mut w, n("attn_q"), h, heads * hd);
+            mat(&mut w, n("attn_k"), h, kv * hd);
+            mat(&mut w, n("attn_v"), h, kv * hd);
+            mat(&mut w, n("attn_output"), heads * hd, h);
+            mat(&mut w, n("ffn_gate"), h, ff);
+            mat(&mut w, n("ffn_up"), h, ff);
+            mat(&mut w, n("ffn_down"), ff, h);
+            for s in [
+                "attn_norm",
+                "post_attention_norm",
+                "ffn_norm",
+                "post_ffw_norm",
+            ] {
+                ones(&mut w, n(s), h);
+            }
+            ones(&mut w, n("attn_q_norm"), hd);
+            ones(&mut w, n("attn_k_norm"), hd);
+        }
+        let path = std::env::temp_dir().join(format!(
+            "rlx_gemma_session_{tag}_{}.gguf",
+            std::process::id()
+        ));
+        w.write_to_path(&path).unwrap();
+        path
+    }
+
+    fn session(path: &Path, device: Device) -> GemmaPackedSession {
+        let raw = rlx_gguf::GgufFile::from_path(path).unwrap();
+        let cfg = crate::config::gemma_cfg_from_gguf(&raw).unwrap();
+        assert_eq!(cfg.sliding_window, Some(WINDOW));
+        assert_eq!(cfg.layer_mask_window(5), None);
+        assert_eq!(cfg.layer_mask_window(0), Some(WINDOW - 1));
+        GemmaPackedSession::build(cfg, path, 40, device).unwrap()
+    }
+
+    fn token(i: usize) -> u32 {
+        ((i * 37 + i * i * 11 + 5) % VOCAB) as u32
+    }
+
+    fn argmax(v: &[f32]) -> u32 {
+        (0..v.len()).max_by(|&a, &b| v[a].total_cmp(&v[b])).unwrap() as u32
+    }
+
+    /// Every decode step, teacher-forced from a 6-token prompt through three
+    /// decode buckets and well past the window, against a prefill of the same
+    /// prefix; then a second, shorter prompt in buckets already used.
+    fn decode_matches_prefill(device: Device, tag: &str, env: &[(&str, &str)], greedy: bool) {
+        let _turn = ENV.lock().unwrap_or_else(|e| e.into_inner());
+        // The host gathers embedding rows, as for any embedding of real size.
+        let _env: Vec<_> = env
+            .iter()
+            .chain(&[("RLX_GEMMA_HOST_EMBED_GATHER", "1")])
+            .map(|(k, v)| rlx_ir::env::scoped(k, v.to_string()))
+            .collect();
+        let path = tiny_gguf(tag);
+        let mut reference = session(&path, Device::Cpu);
+        let mut s = session(&path, device);
+        for (start, prompt, len) in [(0, 6, 36), (50, 3, 20)] {
+            let ids: Vec<u32> = (start..start + len).map(token).collect();
+            if greedy {
+                let (_, kv) = s.prefill_hidden_greedy_first_token(&ids[..prompt]).unwrap();
+                s.install_cache(kv);
+            } else {
+                s.predict_logits(&ids[..prompt]).unwrap();
+            }
+            for past in prompt..len {
+                let want = reference.predict_logits(&ids[..=past]).unwrap();
+                if greedy {
+                    let got = s.decode_step_greedy_host(past, ids[past]).unwrap();
+                    assert_eq!(got, argmax(&want), "{tag}: token after {past}");
+                } else {
+                    let got = s.decode_step_bucketed(past, ids[past]).unwrap();
+                    let scale = want.iter().fold(0f32, |a, v| a.max(v.abs()));
+                    for (i, (a, b)) in got.iter().zip(&want).enumerate() {
+                        assert!(
+                            (a - b).abs() <= 2e-3 * scale,
+                            "{tag}: logit {i} after {past}: {a} vs prefill {b}"
+                        );
+                    }
+                }
+            }
+        }
+        drop((s, reference));
+        std::fs::remove_file(&path).ok();
+    }
+
+    /// Greedy and sampled steps alternating in one conversation keep its K/V.
+    #[cfg(feature = "metal")]
+    #[test]
+    fn metal_switching_between_greedy_and_sampled_keeps_the_conversation() {
+        if !rlx_runtime::is_available(Device::Metal) {
+            return;
+        }
+        let _turn = ENV.lock().unwrap_or_else(|e| e.into_inner());
+        let _env = rlx_ir::env::scoped("RLX_GEMMA_HOST_EMBED_GATHER", "1".to_string());
+        let path = tiny_gguf("switch");
+        let mut reference = session(&path, Device::Cpu);
+        let mut s = session(&path, Device::Metal);
+        let ids: Vec<u32> = (0..34).map(token).collect();
+        let (_, kv) = s.prefill_hidden_greedy_first_token(&ids[..6]).unwrap();
+        s.install_cache(kv);
+        for past in 6..ids.len() {
+            let want = argmax(&reference.predict_logits(&ids[..=past]).unwrap());
+            let got = if past % 5 < 3 {
+                s.decode_step_greedy_host(past, ids[past]).unwrap()
+            } else {
+                argmax(&s.decode_step_bucketed(past, ids[past]).unwrap())
+            };
+            assert_eq!(got, want, "token after {past}");
+        }
+        std::fs::remove_file(&path).ok();
+    }
+
+    #[test]
+    fn cpu_decode_logits_match_prefill_past_the_window() {
+        let env = [("RLX_GEMMA_GRAPH_LM_HEAD", "1")];
+        decode_matches_prefill(Device::Cpu, "cpu_logits", &env, false);
+        // Where the greedy mode prewarms graphs without logits.
+        decode_matches_prefill(Device::Cpu, "cpu_sampled", &[], false);
+    }
+
+    #[test]
+    fn cpu_greedy_decode_matches_prefill_past_the_window() {
+        decode_matches_prefill(Device::Cpu, "cpu_greedy", &[], true);
+    }
+
+    #[cfg(feature = "metal")]
+    #[test]
+    fn metal_decode_matches_prefill_past_the_window() {
+        if !rlx_runtime::is_available(Device::Metal) {
+            return;
+        }
+        let head = ("RLX_GEMMA_GRAPH_LM_HEAD", "1");
+        let host_kv = ("RLX_GEMMA_PACKED_GPU_KV", "0");
+        let host_head = ("RLX_GEMMA_HOST_GREEDY_LM", "1");
+        let eager = ("RLX_GEMMA_RESIDENT_KV_LAZY_HOST", "0");
+        let run = |tag, env: &[_], greedy| decode_matches_prefill(Device::Metal, tag, env, greedy);
+        // Sampled steps where the prewarmed graphs return a greedy token, or
+        // the hidden row.
+        run("sampled", &[], false);
+        run("sampled_host_head", &[host_head], false);
+        run("resident", &[head], false);
+        run("resident_eager", &[head, eager], false);
+        run("host_kv", &[head, host_kv], false);
+        run("greedy", &[], true);
+        run("greedy_host_head", &[host_head], true);
+        run("greedy_eager", &[eager], true);
+    }
 
     #[test]
     fn prefill_bucket_pow2_when_waste_small() {

@@ -2881,11 +2881,11 @@ impl Llama32Generator {
     /// graph input — for every arch whose layers are all full-attention.
     ///
     /// The plain `mask` only zeroes a bucket's padding rows; a sliding-window
-    /// layer must additionally drop real past keys older than `past_seq - w`.
+    /// layer must additionally drop real past keys `w` or more back.
     fn swa_decode_mask(&self, past_seq: usize, upper: usize) -> Option<Vec<f32>> {
         self.cfg.swa_pattern()?;
         let w = self.cfg.sliding_window?;
-        Some(bucket_decode_mask_windowed(past_seq, upper, w))
+        Some(swa_keep_mask(past_seq, upper, w))
     }
 
     #[allow(clippy::type_complexity)]
@@ -4634,6 +4634,35 @@ fn decode_position_input(past_seq: usize) -> [f32; 1] {
 #[allow(dead_code)]
 fn compute_rope_slice(inv_freq: &[f64], pos: usize) -> (Vec<f32>, Vec<f32>) {
     rope_slice(inv_freq, pos)
+}
+
+/// The keep mask of a step at `past_seq` whose layer sees `window` tokens, the
+/// step's own (row `upper`) among them. `bucket_decode_mask_windowed` counts
+/// the cached ones and reads 0 as no window, where one token keeps none.
+fn swa_keep_mask(past_seq: usize, upper: usize, window: usize) -> Vec<f32> {
+    match window {
+        1 => bucket_decode_mask(0, upper),
+        w => bucket_decode_mask_windowed(past_seq, upper, w.saturating_sub(1)),
+    }
+}
+
+#[cfg(test)]
+mod swa_mask_tests {
+    use super::swa_keep_mask;
+
+    #[test]
+    fn a_step_keeps_window_tokens_with_its_own() {
+        for window in 1..9 {
+            for past in 0..=8 {
+                let mask = swa_keep_mask(past, 8, window);
+                for (row, &m) in mask.iter().enumerate() {
+                    // llama.cpp masks `p1 - p0 >= n_swa`; the step is `past`.
+                    let keep = row == 8 || (row < past && past - row < window);
+                    assert_eq!(m > 0.5, keep, "window {window} past {past} row {row}");
+                }
+            }
+        }
+    }
 }
 
 #[cfg(test)]

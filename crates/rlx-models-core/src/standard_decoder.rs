@@ -268,13 +268,29 @@ impl DecoderSpec {
         self.num_key_value_heads * self.head_dim
     }
 
-    /// Attention mask from the sliding-window config: a window when the
-    /// model enables one (Mistral-style), else full causal.
-    pub fn attn_mask_kind(&self) -> MaskKind {
+    /// Layer `layer`'s attention mask from the sliding-window config: a window
+    /// where the model enables one and this layer has it, else full causal.
+    pub fn attn_mask_kind(&self, layer: usize) -> MaskKind {
         match self.sliding_window {
-            Some(w) if self.use_sliding_window && w > 0 => MaskKind::SlidingWindow(w),
+            // `w` tokens with the query's own (HF, vLLM); the mask counts the
+            // ones before it.
+            Some(w) if self.use_sliding_window && w > 0 && self.layer_is_local(layer) => {
+                MaskKind::SlidingWindow(w - 1)
+            }
             _ => MaskKind::Causal,
         }
+    }
+
+    /// Whether a window, when enabled, is layer `layer`'s: Gemma 3's by its
+    /// pattern, Gemma 2's on even layers, otherwise from `max_window_layers` on.
+    fn layer_is_local(&self, layer: usize) -> bool {
+        if let Some((_, pattern)) = self.rope_dual {
+            return !(layer + 1).is_multiple_of(pattern);
+        }
+        if self.arch.to_ascii_lowercase().starts_with("gemma2") {
+            return layer.is_multiple_of(2);
+        }
+        layer >= self.max_window_layers
     }
 
     /// Reject topologies this dense-decoder builder does not model, with
@@ -12552,7 +12568,7 @@ pub fn build_standard_decoder_packed(
                 num_heads: nh,
                 head_dim: dh,
                 v_head_dim: None,
-                mask_kind: spec.attn_mask_kind(),
+                mask_kind: spec.attn_mask_kind(layer_idx),
                 score_scale: spec.attn_score_scale,
                 attn_logit_softcap: spec.attn_logit_softcap,
             },
@@ -13177,7 +13193,8 @@ impl DecoderSpec {
             .get("use_sliding_window")
             .and_then(|x| x.as_bool())
             .unwrap_or(sliding_window.is_some());
-        let max_window_layers = cfg_usize(text, "max_window_layers").unwrap_or(usize::MAX);
+        // Without the field (Mistral) a window is every layer's.
+        let max_window_layers = cfg_usize(text, "max_window_layers").unwrap_or(0);
         let num_experts = cfg_usize(text, "num_experts")
             .or_else(|| cfg_usize(text, "n_routed_experts"))
             .or_else(|| cfg_usize(text, "num_local_experts"))
@@ -17861,6 +17878,31 @@ mod tests {
         assert!((s.inv_freq(63, 128, 10000.0) - base(63) / 8.0).abs() < 1e-15);
         // None is the vanilla base (identity scaling).
         assert!((RopeScaling::None.inv_freq(5, 128, 10000.0) - base(5)).abs() < 1e-15);
+    }
+
+    #[test]
+    fn a_window_counts_the_query_itself() {
+        let mut spec = base_spec();
+        spec.sliding_window = Some(4096);
+        spec.max_window_layers = 0;
+        assert_eq!(spec.attn_mask_kind(0), MaskKind::Causal, "not enabled");
+        spec.use_sliding_window = true;
+        // HF and vLLM: 4096 tokens, so 4095 before the query's own.
+        let local = MaskKind::SlidingWindow(4095);
+        assert_eq!(spec.attn_mask_kind(0), local);
+        let masks = |spec: &DecoderSpec| -> Vec<bool> {
+            (0..6).map(|l| spec.attn_mask_kind(l) == local).collect()
+        };
+        spec.max_window_layers = 4;
+        assert_eq!(masks(&spec), [false, false, false, false, true, true]);
+        // Gemma's own patterns: 3 by `sliding_window_pattern`, 2 even layers.
+        spec.max_window_layers = 0;
+        spec.arch = "Gemma3ForCausalLM".into();
+        spec.rope_dual = Some((10_000.0, 6));
+        assert_eq!(masks(&spec), [true, true, true, true, true, false]);
+        spec.arch = "Gemma2ForCausalLM".into();
+        spec.rope_dual = None;
+        assert_eq!(masks(&spec), [true, false, true, false, true, false]);
     }
 
     fn base_spec() -> DecoderSpec {

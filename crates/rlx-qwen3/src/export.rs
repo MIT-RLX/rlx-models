@@ -58,6 +58,17 @@ struct Qwen3Decoder {
     media: Option<MediaBuilder>,
 }
 
+impl Qwen3Decoder {
+    /// The config an inference graph is built from: the package's context
+    /// stops at the window, so the graph needs none.
+    fn unwindowed(&self) -> Qwen3Config {
+        Qwen3Config {
+            use_sliding_window: false,
+            ..self.cfg.clone()
+        }
+    }
+}
+
 /// Builds a GGUF's `tokenizer.json` from its metadata.
 pub type GgufTokenizer = fn(&Path) -> Result<Vec<u8>>;
 
@@ -101,11 +112,11 @@ impl Decoder for Qwen3Decoder {
         }
     }
     fn step(&self, weights: &mut dyn WeightLoader, batch: usize, upper: usize) -> Result<Built> {
-        build_qwen3_decode_graph_sized_ext(&self.cfg, weights, batch, upper, true)
+        build_qwen3_decode_graph_sized_ext(&self.unwindowed(), weights, batch, upper, true)
     }
     fn prompt(&self, weights: &mut dyn WeightLoader, batch: usize, seq: usize) -> Result<Built> {
         let (g, mut params) =
-            build_qwen3_graph_sized_last_logits(&self.cfg, weights, batch, seq, true)?;
+            build_qwen3_graph_sized_last_logits(&self.unwindowed(), weights, batch, seq, true)?;
         // The prompt graph's tables are params: scaled, they are the
         // step's rows, which the exporter then shares.
         if let Some(r) = &self.scaled {
@@ -116,6 +127,32 @@ impl Decoder for Qwen3Decoder {
         }
         Ok((g, params))
     }
+    fn train(&self, weights: &mut dyn WeightLoader, seq: usize) -> Result<Option<Built>> {
+        let o = crate::flow::Qwen3PrefillOpts {
+            batch: 1,
+            seq,
+            with_lm_head: true,
+            with_kv_outputs: false,
+            with_qk_outputs: false,
+            last_logits_only: false,
+            last_token_from_input: false,
+            packed: false,
+            profile: None,
+            rope_cos: None,
+            rope_sin: None,
+        };
+        let (g, mut params) = rlx_core::flow_util::graph_from_built(
+            crate::flow::build_qwen3_prefill_built(&self.cfg, weights, &o)?,
+        )?;
+        // Scaled RoPE as the prompt graph's (see `prompt`).
+        if let Some(r) = &self.scaled {
+            let rows = params.get("rope.cos").map_or(0, Vec::len) / r.half().max(1);
+            let (cos, sin) = r.table(rows);
+            params.insert("rope.cos".into(), cos);
+            params.insert("rope.sin".into(), sin);
+        }
+        Ok(Some((g, params)))
+    }
     fn check(&self, weights: &mut dyn WeightLoader, past: usize, tokens: usize) -> Result<Built> {
         let o = crate::flow::Qwen3DecodeOpts {
             batch: 1,
@@ -124,7 +161,10 @@ impl Decoder for Qwen3Decoder {
             ..Default::default()
         };
         rlx_core::flow_util::graph_from_built(crate::flow::build_qwen3_check_built(
-            &self.cfg, weights, &o, tokens,
+            &self.unwindowed(),
+            weights,
+            &o,
+            tokens,
         )?)
     }
     fn prompt_rope_params(&self) -> Vec<(String, String)> {
@@ -273,16 +313,10 @@ pub fn export_rlxp_with(
         }
     }
     let rope = Rope::from_config(&raw_cfg, cfg.head_dim, cfg.rope_theta);
-    // Mistral windows every layer whenever it names a window; Qwen only
-    // with `use_sliding_window`, from `max_window_layers` on.
-    let window = match family.as_str() {
-        "mistral" => cfg.sliding_window,
-        _ if cfg.use_sliding_window && cfg.max_window_layers == 0 => cfg.sliding_window,
-        _ if cfg.use_sliding_window && cfg.max_window_layers < cfg.num_hidden_layers => {
-            bail!("{family}: sliding window on some layers only is not exported")
-        }
-        _ => None,
-    };
+    let window = cfg.layer_window(0);
+    if (1..cfg.num_hidden_layers).any(|l| cfg.layer_window(l) != window) {
+        bail!("{family}: sliding window on some layers only is not exported");
+    }
     let model = Qwen3Decoder {
         cfg,
         family,

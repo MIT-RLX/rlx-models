@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EdgeCoder in the browser — rlx</title>
+<style>
+  body { font: 15px/1.45 system-ui, sans-serif; max-width: 54rem; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; }
+  .muted { color: #6e6e73; }
+  select, button, input[type=text] { font: inherit; padding: .3rem .5rem; }
+  input[type=text] { width: 100%; box-sizing: border-box; }
+  table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+  td, th { padding: .25rem .4rem; border-bottom: 1px solid #e5e5ea; text-align: left; vertical-align: top; }
+  .ok { color: #1a7f37; } .miss { color: #c62828; }
+  .bar { display: inline-block; height: .6rem; background: #0a84ff; border-radius: 2px; vertical-align: middle; }
+  .tok { padding: 0 .05rem; border-radius: 3px; }
+  .top { outline: 2px solid #c62828; }
+  #status { min-height: 1.4em; }
+  .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+  @media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } td, th { border-color: #333; } }
+</style>
+<h1>EdgeCoder in the browser</h1>
+<p class="muted">
+  Knowledgator's <a href="https://huggingface.co/knowledgator/EdgeCoder-Multilingual-61M">EdgeCoder-Multilingual-61M</a>
+  and <a href="https://huggingface.co/knowledgator/EdgeCoder-31M">EdgeCoder-31M</a> (DeBERTa-v3 encoders pre-trained
+  with replaced-token detection) running in WebAssembly or WebGPU through rlx (<code>rlx-deberta</code>).
+  Weights come from the Hugging Face Hub and stay in your browser's cache.
+</p>
+<div class="row">
+  <label>Model <select id="model">
+    <option value="EdgeCoder-Multilingual-61M">EdgeCoder-Multilingual-61M (284 MB, 46 languages)</option>
+    <option value="EdgeCoder-31M">EdgeCoder-31M (62 MB, English)</option>
+  </select></label>
+  <label>Backend <select id="backend">
+    <option value="auto">Auto (WebGPU if available)</option>
+    <option value="cpu">CPU (wasm SIMD, several workers)</option>
+    <option value="webgpu">WebGPU</option>
+  </select></label>
+  <button id="load">Load</button>
+</div>
+<p id="status" class="muted"></p>
+
+<h2>1. Topic from a few examples</h2>
+<p class="muted">
+  The encoder is not trained as an embedder, but its features already separate topics: each topic's four
+  example sentences make a centroid (mean-pooled last layer, each dimension standardized with the examples'
+  mean and spread), and a sentence gets the nearest topic. The 61M also places the German, French, Spanish
+  and Russian sentences against the English examples.
+</p>
+<div class="row" style="flex-wrap: nowrap">
+  <input id="query" type="text" placeholder="Type a sentence about sport, cooking, computing or the weather…">
+  <button id="classify" disabled>Classify</button>
+</div>
+<table id="topics"></table>
+
+<h2>2. Which word was replaced?</h2>
+<p class="muted" id="rtdnote">
+  The 61M ships its replaced-token-detection head: it scores each token's probability of having been swapped in.
+  The wrong word scores highest (outlined), though below 0.5: the head was trained on its generator's subtler swaps.
+</p>
+<div class="row" style="flex-wrap: nowrap">
+  <input id="rtdtext" type="text" placeholder="A sentence with one wrong word…">
+  <button id="rtd" disabled>Score</button>
+</div>
+<table id="rtdout"></table>
+<script type="module" src="./edgecoder.js"></script>

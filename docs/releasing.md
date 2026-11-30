@@ -91,6 +91,14 @@ benefit. Being in a later tier than necessary is harmless.
 does. Self dev-deps (a crate depending on itself to enable test features) are
 *not* an instance — cargo strips those entirely.
 
+**A dependency cycle through a dev-dependency.** A versioned dev-dep must
+already be on the index, so `A -dev-> B -> A` cannot be ordered into tiers at
+all (`rlx-wakeword-core` ↔ `rlx-wake`, 0.2.20 cycle). Make that dev-dep
+**path-only**: cargo strips a dev-dependency with no version from the published
+manifest (verified — the packaged `[dev-dependencies]` comes out empty), so it
+orders nothing and the tests still build in the workspace.
+`check-publishable.py` treats path-only dev-deps as stripped.
+
 **Crate size.** crates.io caps a `.crate` at 10 MiB, and float weights barely
 compress.
 

@@ -254,6 +254,10 @@ pub struct ToolCallOut {
 pub struct RespMessage {
     pub role: &'static str,
     pub content: String,
+    /// The model's thinking channel, split out of `content` for models that
+    /// mark it (Kimi-K3's `<|open|>think<|sep|>…`), as vLLM reports it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tool_calls: Option<Vec<ToolCallOut>>,
 }
@@ -294,12 +298,26 @@ pub struct ChatCompletionResponse {
 }
 
 // streaming chunk
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Default)]
 pub struct Delta {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub role: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content: Option<String>,
+    /// Thinking-channel text (Kimi-K3), streamed apart from `content`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reasoning_content: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tool_calls: Option<Vec<ToolCallDelta>>,
+}
+
+/// One tool call in a streamed `delta.tool_calls` (OpenAI: `index` plus the
+/// call; this server sends each call whole, in the final chunk).
+#[derive(Debug, Clone, Serialize)]
+pub struct ToolCallDelta {
+    pub index: u32,
+    #[serde(flatten)]
+    pub call: ToolCallOut,
 }
 
 #[derive(Debug, Clone, Serialize)]

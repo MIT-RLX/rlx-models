@@ -107,6 +107,15 @@ pub struct ServeOptions<'a> {
     /// Inference shapes for a sequence length (default: the checkpoint config at
     /// batch 1).
     pub inference_cfg: Option<Box<dyn Fn(usize) -> FlowConfig + Send + Sync + 'a>>,
+    /// Run this worker's layer range tensor-parallel over these local devices
+    /// (one rank thread each; empty = one rank on `device`). Inference only.
+    pub tp_devices: Vec<Device>,
+    /// How that group splits the work ([`crate::tp::TpShares`]).
+    pub tp_shares: crate::tp::TpShares,
+    /// Wire dtype of that group's all-reduces ([`crate::tp::TpGroup::set_wire`]).
+    pub tp_wire: Option<rlx_ir::DType>,
+    /// Decode context parallelism over that group ([`crate::tp::TpScope::with_dcp`]).
+    pub dcp: bool,
 }
 
 impl Default for ServeOptions<'_> {
@@ -115,6 +124,10 @@ impl Default for ServeOptions<'_> {
             device: Device::Cpu,
             max_requests: 0,
             inference_cfg: None,
+            tp_devices: Vec::new(),
+            tp_shares: crate::tp::TpShares::Even,
+            tp_wire: None,
+            dcp: false,
         }
     }
 }
@@ -129,6 +142,9 @@ struct Worker<'a> {
     decode: HashMap<u64, DecodeState>,
     cache: LayerCache,
     stage: Option<Stage>,
+    /// This worker's rank of the node-local tensor-parallel group.
+    tp: crate::tp::TpGroup,
+    dcp: bool,
 }
 
 impl RpcHandler for Worker<'_> {
@@ -144,6 +160,15 @@ impl Worker<'_> {
 
     fn handle_op(&mut self, op_code: u8, payload: &[u8]) -> Result<Vec<u8>> {
         let mut d = Dec(payload);
+        ensure!(
+            self.tp.is_single() || op_code < op::TRAIN_INIT,
+            "training is not tensor-parallel; start this worker without --tp-devices"
+        );
+        let _scope = if self.dcp {
+            crate::tp::TpScope::with_dcp(self.tp)
+        } else {
+            crate::tp::TpScope::new(self.tp)
+        };
         match op_code {
             op::PING => {
                 let tc = self.tc();
@@ -157,6 +182,8 @@ impl Worker<'_> {
                     "vocab": tc.vocab_size,
                     "training": self.stage.as_ref().map(|s| (s.range.start, s.range.end)),
                     "sequences": self.decode.len(),
+                    "tp": self.tp.world(),
+                    "dcp": self.dcp,
                 });
                 Ok(Enc::default().str(&info.to_string()).0)
             }
@@ -167,16 +194,35 @@ impl Worker<'_> {
                 let seq = h.len() / self.tc().hidden_size.max(1);
                 let cfg = (self.inference_cfg)(seq);
                 let tc = self.config.text_config.clone();
-                let (h, snaps) = run_layer_range_streaming(
-                    &mut self.ck,
-                    &tc,
-                    &cfg,
-                    h,
-                    snaps,
-                    start,
-                    end,
-                    self.device,
-                )?;
+                let (h, snaps) = if self.tp.is_single() {
+                    run_layer_range_streaming(
+                        &mut self.ck,
+                        &tc,
+                        &cfg,
+                        h,
+                        snaps,
+                        start,
+                        end,
+                        self.device,
+                    )?
+                } else {
+                    // the streaming loader prefetches on a thread outside the
+                    // TP scope; the decode path with a fresh state is the same
+                    // math and loads each rank's shard
+                    let mut state = DecodeState::zeros(&tc, &(self.inference_cfg)(1));
+                    decode_forward_range(
+                        &mut self.ck,
+                        &tc,
+                        &cfg,
+                        h,
+                        snaps,
+                        &mut state,
+                        start,
+                        end,
+                        &mut LayerCache::disabled(),
+                        self.device,
+                    )?
+                };
                 Ok(Enc::default().state(&h, &snaps).0)
             }
             op::DECODE => {
@@ -328,6 +374,25 @@ pub fn config_fingerprint(tc: &KimiLinearConfig) -> String {
 /// Returns after a shutdown request (or `max_requests`).
 pub fn serve(addr: &str, model_dir: &str, opts: ServeOptions<'_>) -> Result<()> {
     let listener = TcpListener::bind(addr).with_context(|| format!("bind {addr}"))?;
+    if opts.tp_devices.len() > 1 {
+        ensure!(
+            opts.inference_cfg.is_none(),
+            "a tensor-parallel worker derives its shapes from the checkpoint"
+        );
+        let leader = TpLeader::start(
+            model_dir,
+            &opts.tp_devices,
+            opts.dcp,
+            &opts.tp_shares,
+            opts.tp_wire,
+        )?;
+        eprintln!(
+            "kimi worker on {addr} (checkpoint {model_dir}, tensor parallel over {:?}{})",
+            opts.tp_devices,
+            if opts.dcp { ", context parallel" } else { "" }
+        );
+        return rlx_distributed::rpc::serve(listener, leader, opts.max_requests);
+    }
     let config = KimiK3Config::load(Path::new(model_dir).join("config.json"))?;
     let tc = config.text_config.clone();
     let worker = Worker {
@@ -341,12 +406,171 @@ pub fn serve(addr: &str, model_dir: &str, opts: ServeOptions<'_>) -> Result<()> 
         decode: HashMap::new(),
         cache: LayerCache::from_env(),
         stage: None,
+        tp: crate::tp::TpGroup::single(),
+        dcp: false,
     };
     eprintln!(
         "kimi worker on {addr} (checkpoint {model_dir}, {:?})",
         opts.device
     );
     rlx_distributed::rpc::serve(listener, worker, opts.max_requests)
+}
+
+/// This rank's worker of a node-local tensor-parallel group: the layer range
+/// sharded over `tp` (shapes per rank from [`crate::tp::local_config`]).
+fn tp_worker(
+    model_dir: &str,
+    device: Device,
+    tp: crate::tp::TpGroup,
+    dcp: bool,
+) -> Result<Worker<'static>> {
+    let config = KimiK3Config::load(Path::new(model_dir).join("config.json"))?;
+    let tc = config.text_config.clone();
+    crate::tp::local_config(&tc.flow_config(1, 1), &tp)?;
+    Ok(Worker {
+        model_dir: model_dir.to_string(),
+        ck: CheckpointLoader::open(model_dir)?,
+        inference_cfg: Box::new(move |seq| {
+            crate::tp::local_config(&tc.flow_config(1, seq), &tp).expect("split checked")
+        }),
+        config,
+        device,
+        decode: HashMap::new(),
+        cache: LayerCache::from_env(),
+        stage: None,
+        tp,
+        dcp,
+    })
+}
+
+/// Rank 0 of a worker's tensor-parallel group, answering the coordinator:
+/// every inference request goes to all ranks (each on its own thread and
+/// device, collectives in memory), which run it in lockstep; rank 0's reply
+/// is the stage's output — after every rank succeeded.
+struct TpLeader {
+    worker: Worker<'static>,
+    /// The group's shared transport: failing it wakes every waiting rank.
+    abort: std::sync::Arc<rlx_collectives::prelude::InProcessTransport>,
+    followers: Vec<(
+        std::sync::mpsc::Sender<(u8, Vec<u8>)>,
+        std::sync::mpsc::Receiver<std::result::Result<(), String>>,
+    )>,
+}
+
+impl TpLeader {
+    fn start(
+        model_dir: &str,
+        devices: &[Device],
+        dcp: bool,
+        shares: &crate::tp::TpShares,
+        wire: Option<rlx_ir::DType>,
+    ) -> Result<Self> {
+        use std::sync::mpsc::channel;
+        // measured or fixed here, once: every rank then sets the same list
+        let shares = shares.for_devices(devices)?;
+        let mut ts =
+            rlx_collectives::prelude::InProcessTransport::fan_out(devices.len() as u32).into_iter();
+        let lead_t = ts.next().expect("at least one rank");
+        let mut followers = Vec::new();
+        for (t, &device) in ts.zip(&devices[1..]) {
+            let (req_tx, req_rx) = channel::<(u8, Vec<u8>)>();
+            let (res_tx, res_rx) = channel::<std::result::Result<(), String>>();
+            let dir = model_dir.to_string();
+            let shares = shares.clone();
+            std::thread::Builder::new()
+                .name(format!(
+                    "kimi-tp-rank-{}",
+                    rlx_collectives::prelude::Transport::rank(&*t)
+                ))
+                .stack_size(64 << 20)
+                .spawn(move || {
+                    let abort = t.clone();
+                    let tp = crate::tp::TpGroup::with_transport(t);
+                    if let Some(w) = wire {
+                        tp.set_wire(w);
+                    }
+                    let loaded = shares
+                        .as_deref()
+                        .map_or(Ok(()), |s| tp.set_shares(s))
+                        .map_err(anyhow::Error::from)
+                        .and_then(|()| tp_worker(&dir, device, tp, dcp));
+                    let mut w = match loaded {
+                        Ok(w) => {
+                            let _ = res_tx.send(Ok(()));
+                            w
+                        }
+                        Err(e) => {
+                            let _ = res_tx.send(Err(format!("{e:#}")));
+                            return;
+                        }
+                    };
+                    for (op_code, payload) in req_rx {
+                        // an error or panic here would leave the other ranks
+                        // waiting in a collective: fail the group instead
+                        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                            w.handle_op(op_code, &payload).map(|_| ())
+                        }))
+                        .unwrap_or_else(|_| Err(anyhow::anyhow!("panicked")))
+                        .map_err(|e| format!("{e:#}"));
+                        if let Err(e) = &r {
+                            abort.abort(format!("rank {} failed: {e}", tp.rank()));
+                        }
+                        if res_tx.send(r).is_err() {
+                            break;
+                        }
+                    }
+                })?;
+            res_rx
+                .recv()
+                .context("tensor-parallel rank died while loading")?
+                .map_err(anyhow::Error::msg)?;
+            followers.push((req_tx, res_rx));
+        }
+        let lead_abort = lead_t.clone();
+        let tp = crate::tp::TpGroup::with_transport(lead_t);
+        if let Some(w) = wire {
+            tp.set_wire(w);
+        }
+        if let Some(s) = &shares {
+            tp.set_shares(s)?;
+            eprintln!("tensor-parallel shares: {s:?}");
+        }
+        Ok(Self {
+            worker: tp_worker(model_dir, devices[0], tp, dcp)?,
+            abort: lead_abort,
+            followers,
+        })
+    }
+}
+
+impl RpcHandler for TpLeader {
+    fn handle(&mut self, op_code: u8, payload: &[u8]) -> Result<Vec<u8>> {
+        let all = matches!(op_code, op::RANGE_FWD | op::DECODE | op::DECODE_DROP);
+        if all {
+            for (tx, _) in &self.followers {
+                tx.send((op_code, payload.to_vec()))
+                    .map_err(|_| anyhow::anyhow!("a tensor-parallel rank has exited"))?;
+            }
+        }
+        let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.worker.handle_op(op_code, payload)
+        }))
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("rank 0 panicked")));
+        if let Err(e) = &out
+            && all
+        {
+            self.abort
+                .abort(format!("rank 0 failed: {e:#} (restart this worker)"));
+        }
+        if all {
+            for (r, (_, rx)) in self.followers.iter().enumerate() {
+                rx.recv()
+                    .map_err(|_| anyhow::anyhow!("tensor-parallel rank {} exited", r + 1))?
+                    .map_err(|e| anyhow::anyhow!("tensor-parallel rank {}: {e}", r + 1))?;
+            }
+        }
+        out
+    }
 }
 
 // ── coordinator side ───────────────────────────────────────────────────────
@@ -536,6 +760,7 @@ pub fn serve_worker(
             device,
             max_requests: n_requests,
             inference_cfg: Some(Box::new(make_cfg)),
+            ..ServeOptions::default()
         },
     )
 }

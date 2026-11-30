@@ -686,6 +686,7 @@ fn mla_w(d: MlaDims, sd: u64) -> MlaWeights {
         kv_b_proj: fill(kvl * h * (nope + vd), sd + 4),
         g_proj: fill(hidden * h * vd, sd + 5),
         o_proj: fill(h * vd * hidden, sd + 6),
+        indexer: None,
     }
 }
 

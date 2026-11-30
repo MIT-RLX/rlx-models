@@ -1,0 +1,57 @@
+[package]
+name = "rlx-deberta"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "DeBERTa-v2/v3 encoders on RLX (disentangled relative attention; EdgeCoder-31M / EdgeCoder-Multilingual-61M)"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+anyhow = { workspace = true }
+rlx-cli = { workspace = true }
+rlx-core = { workspace = true }
+rlx-flow = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-torch-ckpt = { workspace = true }
+serde_json = { workspace = true }
+tokenizers = { workspace = true, optional = true }
+rlx-tune = { path = "../rlx-tune", version = "0.2.20", optional = true }
+
+[dev-dependencies]
+rlx-autodiff = { workspace = true }
+# The export test opens the package as any rlx program does.
+rlx-text = { workspace = true }
+tempfile = "3"
+
+[[bin]]
+name = "rlx-deberta"
+path = "src/bin/rlx_deberta.rs"
+required-features = ["tokenizer"]
+
+[features]
+default = ["tokenizer"]
+# Text in (`tokenize` / `embed_text`); without it only id input is available.
+tokenizer = ["dep:tokenizers"]
+# Fine-tuning for sequence / token classification (`train::FineTune`).
+train = ["dep:rlx-tune"]
+# `export::export_rlxp`: a checkpoint as an `.rlxp` package rlx runs alone.
+export = ["rlx-core/export"]
+metal = ["rlx-runtime/metal"]
+mlx = ["rlx-runtime/mlx"]
+cuda = ["rlx-runtime/cuda"]
+rocm = ["rlx-runtime/rocm"]
+gpu = ["rlx-runtime/gpu"]
+vulkan = ["rlx-runtime/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+
+[lints]
+workspace = true

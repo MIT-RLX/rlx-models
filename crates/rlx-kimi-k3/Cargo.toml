@@ -22,6 +22,8 @@ rlx-deepseek = { workspace = true }
 rlx-llada2 = { workspace = true }
 # Liveness-checked RPC + stage planning (dist.rs); expert offload (feature `cluster`).
 rlx-distributed = { workspace = true }
+# Tensor parallelism (`tp`): group handle, shard math, in-graph all-reduce.
+rlx-collectives = { workspace = true }
 # Training (LoRA injection, optimizers, data-parallel gradient reduction) and
 # the layer VJPs the streamed trainer chains.
 rlx-tune = { path = "../rlx-tune", version = "0.2.20" }
@@ -66,6 +68,10 @@ metal = ["rlx-runtime/metal", "rlx-deepseek/metal", "rlx-tune/metal"]
 mlx = ["rlx-runtime/mlx", "rlx-deepseek/mlx"]
 cuda = ["rlx-runtime/cuda", "rlx-deepseek/cuda", "rlx-tune/cuda"]
 rocm = ["rlx-runtime/rocm", "rlx-deepseek/rocm"]
+# Device-resident tensor-parallel collectives (`--tp-device-collectives`):
+# NCCL between CUDA ranks, RCCL between ROCm ranks.
+nccl = ["cuda", "rlx-runtime/nccl"]
+rccl = ["rocm", "rlx-runtime/rccl"]
 gpu = ["rlx-runtime/gpu", "rlx-deepseek/gpu", "rlx-tune/gpu"]
 vulkan = ["rlx-runtime/vulkan", "rlx-deepseek/vulkan"]
 coreml = ["rlx-runtime/coreml", "rlx-core/coreml", "rlx-deepseek/coreml"]

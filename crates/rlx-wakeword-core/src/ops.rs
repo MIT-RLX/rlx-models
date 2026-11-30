@@ -484,7 +484,20 @@ mod kernel_tests {
             let w: Vec<f32> = (0..c_out * c_in * k).map(|i| val(i + 3) * 0.1).collect();
             let b: Vec<f32> = (0..c_out).map(|i| val(i + 77)).collect();
             let mut full = vec![0.0; c_out * t];
-            conv1d_dilated(&x, c_in, t, &w, c_out, k, d, &b, &mut full, 0, t, &mut Vec::new());
+            conv1d_dilated(
+                &x,
+                c_in,
+                t,
+                &w,
+                c_out,
+                k,
+                d,
+                &b,
+                &mut full,
+                0,
+                t,
+                &mut Vec::new(),
+            );
             for o in 0..c_out {
                 for p in 0..t {
                     let mut want = b[o] as f64;
@@ -505,7 +518,20 @@ mod kernel_tests {
             }
             for (lo, hi) in [(0, 3), (1, 12), (t / 2, t), (t - 1, t)] {
                 let mut part = vec![f32::NAN; c_out * t];
-                conv1d_dilated(&x, c_in, t, &w, c_out, k, d, &b, &mut part, lo, hi, &mut Vec::new());
+                conv1d_dilated(
+                    &x,
+                    c_in,
+                    t,
+                    &w,
+                    c_out,
+                    k,
+                    d,
+                    &b,
+                    &mut part,
+                    lo,
+                    hi,
+                    &mut Vec::new(),
+                );
                 for o in 0..c_out {
                     assert_eq!(
                         &part[o * t + lo..o * t + hi.min(t)],

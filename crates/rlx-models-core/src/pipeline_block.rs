@@ -101,7 +101,7 @@ pub trait PipelineFamily: Send {
     /// second token on. Prefill is unaffected, because there the rope tables
     /// are a parameter rather than an input, which is what makes this look
     /// like a decode bug rather than a wiring one.
-    fn decode_inputs(&self, past: usize) -> Vec<(&'static str, Vec<f32>)>;
+    fn decode_inputs(&self, past: usize, custom_mask: bool) -> Vec<(&'static str, Vec<f32>)>;
 
     fn compile_options(&self, device: Device, decode: bool) -> CompileOptions;
 
@@ -308,7 +308,7 @@ impl<F: PipelineFamily> FamilyPipelineStage<F> {
     /// Steady-state decode, reusing a compiled graph per bucket.
     fn decode_bucketed(&mut self, input: BlockInput<'_>) -> Result<Vec<f32>> {
         let past = self.cache.as_ref().expect("seeded").past_len;
-        let extra = self.family.decode_inputs(past);
+        let extra = self.family.decode_inputs(past, true);
         let opts = self.family.compile_options(self.device, true);
         let kv_dim = self.family.kv_proj_dim();
         let block_len = self.layers.len();
@@ -383,7 +383,7 @@ impl<F: PipelineFamily> FamilyPipelineStage<F> {
     /// for isolating the compile cache when something looks wrong.
     fn decode_recompile(&mut self, input: BlockInput<'_>) -> Result<Vec<f32>> {
         let past = self.cache.as_ref().expect("seeded").past_len;
-        let extra = self.family.decode_inputs(past);
+        let extra = self.family.decode_inputs(past, false);
         let (main_name, main_buf) = self.decode_input(input, past)?;
 
         // Borrowed, not cloned: copying the KV cache per token is
@@ -502,7 +502,7 @@ mod tests {
         fn tie_word_embeddings(&self) -> bool {
             self.tied
         }
-        fn decode_inputs(&self, past: usize) -> Vec<(&'static str, Vec<f32>)> {
+        fn decode_inputs(&self, past: usize, _m: bool) -> Vec<(&'static str, Vec<f32>)> {
             vec![("position", vec![past as f32])]
         }
         fn compile_options(&self, _d: Device, _decode: bool) -> CompileOptions {

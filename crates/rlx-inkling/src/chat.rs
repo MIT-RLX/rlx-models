@@ -123,6 +123,18 @@ pub fn format_user_turn(user: &str, effort: ReasoningEffort) -> String {
 
 /// Optional system text, then user turn (effort inserted before first non-system role).
 pub fn format_chat(system: Option<&str>, user: &str, effort: ReasoningEffort) -> String {
+    format_chat_with_images(system, user, effort, 0)
+}
+
+/// [`format_chat`] with `images` image parts ahead of the text, one
+/// placeholder each (Inkling 2's template; the caller expands each placeholder
+/// to the image's tile count after tokenizing).
+pub fn format_chat_with_images(
+    system: Option<&str>,
+    user: &str,
+    effort: ReasoningEffort,
+    images: usize,
+) -> String {
     let mut out = String::new();
     if let Some(sys) = system {
         out.push_str(tokens::MESSAGE_SYSTEM);
@@ -131,6 +143,12 @@ pub fn format_chat(system: Option<&str>, user: &str, effort: ReasoningEffort) ->
         out.push_str(tokens::END_MESSAGE);
     }
     out.push_str(&thinking_effort_header(effort));
+    for _ in 0..images {
+        out.push_str(tokens::MESSAGE_USER);
+        out.push_str(tokens::CONTENT_IMAGE);
+        out.push_str(tokens::IMAGE_PLACEHOLDER);
+        out.push_str(tokens::END_MESSAGE);
+    }
     out.push_str(tokens::MESSAGE_USER);
     out.push_str(tokens::CONTENT_TEXT);
     out.push_str(user);

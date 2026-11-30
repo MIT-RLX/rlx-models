@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepDream — RLX in WebAssembly</title>
+<style>
+  :root { color-scheme: dark; --bg: #111317; --panel: #1a1d23; --line: #2b2f37; --text: #e6e6e6; --dim: #9aa0a8; --accent: #8fb8ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--dim); }
+  main { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 52px); }
+  aside { background: var(--panel); border-right: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  /* fieldsets default to min-width: min-content and would overflow the column */
+  fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  legend { color: var(--dim); padding: 0 4px; }
+  label { display: grid; grid-template-columns: 92px 1fr 40px; align-items: center; gap: 8px; }
+  input[type=range] { width: 100%; min-width: 0; }
+  code { word-break: break-all; }
+  label output { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=text], select { width: 100%; background: #0d0f12; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { background: #262b34; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: #2c4a7a; border-color: #3d63a0; font-weight: 600; flex: 1; }
+  button:disabled { opacity: .45; cursor: default; }
+  #stage { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 12px; }
+  #drop { position: relative; max-width: 100%; }
+  canvas { max-width: min(100%, 1000px); max-height: calc(100vh - 160px); border-radius: 6px; background: #000; display: block; }
+  #drop.over canvas { outline: 2px dashed var(--accent); outline-offset: 4px; }
+  progress { width: min(100%, 1000px); height: 6px; accent-color: var(--accent); }
+  #status { color: var(--dim); font-variant-numeric: tabular-nums; min-height: 1.4em; }
+  #status.err { color: #ff8f8f; }
+  .hint { color: var(--dim); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DeepDream</h1>
+  <span>gradient ascent on GoogLeNet, DINOv2, DINOv3 or SigLIP 2, running in your browser — RLX compiled to WebAssembly</span>
+</header>
+<main>
+  <aside>
+    <fieldset>
+      <legend>Model</legend>
+      <label style="grid-template-columns: 92px 1fr">Model
+        <select id="model"></select>
+      </label>
+      <label style="grid-template-columns: 92px 1fr">Backend
+        <select id="backend"><option value="webgpu">WebGPU</option><option value="cpu">CPU (wasm)</option></select>
+      </label>
+      <label style="grid-template-columns: 92px 1fr">Weights
+        <select id="source">
+          <option value="hub" selected>Hugging Face</option>
+          <option value="server">This server</option>
+        </select>
+      </label>
+      <div class="row"><button id="load">Load</button><button id="pick">From files…</button></div>
+      <input id="pthFile" type="file" accept=".pth,.bin,.safetensors,.json" multiple hidden>
+      <div class="hint" id="sourceHint"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Image</legend>
+      <div class="row">
+        <button id="open">Open…</button><button id="card">Test card</button><button id="noise">Noise</button><button id="again" title="Dream on the current result">Use result</button>
+      </div>
+      <input id="imgFile" type="file" accept="image/*" hidden>
+      <div class="hint">Or drop an image on the canvas.</div>
+    </fieldset>
+
+    <fieldset>
+      <legend>What to dream</legend>
+      <select id="preset"><option value="">Custom…</option></select>
+      <input id="layers" type="text" value="" placeholder="load a model first" spellcheck="false" title="layer[:channel][*weight], comma separated">
+      <button id="random" title="Pick a random channel of the chosen layer">Random channel</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Settings</legend>
+      <label>Octaves <input id="octaves" type="range" min="1" max="6" value="4"><output></output></label>
+      <label>Steps <input id="steps" type="range" min="1" max="40" value="10"><output></output></label>
+      <label>Step size <input id="step" type="range" min="0.5" max="8" step="0.5" value="3"><output></output></label>
+      <label>Max size <input id="maxSize" type="range" min="128" max="1024" step="32" value="512"><output></output></label>
+    </fieldset>
+
+    <div class="row">
+      <button id="dream" class="primary" disabled>Dream</button>
+      <button id="stop" disabled>Stop</button>
+      <button id="save" disabled>Save PNG</button>
+    </div>
+  </aside>
+
+  <section id="stage">
+    <div id="drop"><canvas id="canvas" width="512" height="384"></canvas></div>
+    <progress id="bar" value="0" max="1"></progress>
+    <div id="status">Load the model to begin.</div>
+  </section>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

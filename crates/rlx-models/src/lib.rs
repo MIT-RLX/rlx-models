@@ -76,6 +76,10 @@ pub mod dinov2 {
 pub mod dinov3 {
     pub use rlx_dinov3::*;
 }
+#[cfg(feature = "depth-pro2")]
+pub mod depth_pro2 {
+    pub use rlx_depth_pro2::*;
+}
 #[cfg(feature = "trellis2")]
 pub mod trellis2 {
     pub use rlx_trellis2::*;
@@ -148,6 +152,10 @@ pub mod embeddinggemma {
 #[cfg(feature = "jina-v5")]
 pub mod jina_v5 {
     pub use rlx_jina_v5::*;
+}
+#[cfg(feature = "deberta")]
+pub mod deberta {
+    pub use rlx_deberta::*;
 }
 
 #[cfg(feature = "timesfm3")]
@@ -295,6 +303,10 @@ pub mod vad {
 #[cfg(feature = "ten-vad")]
 pub mod ten_vad {
     pub use rlx_ten_vad::*;
+}
+#[cfg(feature = "nmfp")]
+pub mod nmfp {
+    pub use rlx_nmfp::*;
 }
 #[cfg(feature = "wake")]
 pub mod wake {

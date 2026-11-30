@@ -155,9 +155,10 @@ pub struct Llama32Config {
     pub rope_dim: Option<usize>,
     /// Sliding-window width for local attention layers
     /// (`{arch}.attention.sliding_window`, llama.cpp `n_swa`). A local layer
-    /// attends to keys within `w` positions **inclusive** of the query
-    /// (`q_pos - k_pos <= w`), matching llama.cpp `LLAMA_SWA_TYPE_STANDARD`
-    /// and [`rlx_ir::op::MaskKind::SlidingWindow`]. `None` = all layers full.
+    /// attends to `w` tokens, the query's own among them (`q_pos - k_pos < w`):
+    /// llama.cpp `LLAMA_SWA_TYPE_STANDARD` masks `p1 - p0 >= n_swa`.
+    /// [`rlx_ir::op::MaskKind::SlidingWindow`] counts the tokens before the
+    /// query, so it takes `w - 1`. `None` = all layers full.
     #[serde(default)]
     pub sliding_window: Option<usize>,
     /// Local/global interleave period

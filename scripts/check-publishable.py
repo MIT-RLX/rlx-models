@@ -16,7 +16,10 @@ happened to have:
      the fixture.
   3. A path dependency with no version. `cargo publish` hard-rejects it. Self
      dev-deps (a crate depending on itself to enable test features) are exempt:
-     cargo strips those entirely, verified against a scratch crate.
+     cargo strips those entirely, verified against a scratch crate. So are
+     path-only dev-deps on another crate (verified the same way: the packaged
+     manifest's `[dev-dependencies]` comes out empty) — the way to break a
+     dependency cycle that only tests create.
   4. A packaged crate over the crates.io 10 MiB `.crate` cap.
   5. `scripts/publish.sh` TIERS: a crate missing from every tier is silently
      never published, and a dependency sitting in the same or a later tier than
@@ -121,6 +124,8 @@ def check_path_deps(problems, pkgs):
                 continue
             if d["name"] == p["name"]:
                 continue  # self dev-dep: cargo strips it entirely
+            if d["kind"] == "dev":
+                continue  # path-only dev-dep: stripped from the published manifest
             problems.append(
                 f"{p['name']} -> {d['name']} [{d['kind'] or 'normal'}]: "
                 f"path dependency with no version (cargo publish hard-rejects)"
@@ -178,10 +183,15 @@ def check_tiers(problems, pkgs):
             )
     for crate in sorted(publishable - set(tier_of)):
         problems.append(f"publish.sh TIERS: {crate} is in no tier (silently never published)")
-    # Self-deps excluded for the same reason as in check_path_deps: a crate
-    # depending on itself to enable test features is not an ordering edge.
+    # Self-deps and path-only dev-deps excluded for the same reason as in
+    # check_path_deps: cargo strips both on publish, so neither orders anything.
+    def stripped(p, d):
+        return d["name"] == p["name"] or (
+            d["kind"] == "dev" and d.get("path") and d.get("req") in (None, "*")
+        )
+
     deps = {p["name"]: {d["name"] for d in p["dependencies"]
-                        if d["name"] in publishable and d["name"] != p["name"]}
+                        if d["name"] in publishable and not stripped(p, d)}
             for p in pkgs if p["name"] in publishable}
     for crate in sorted(publishable & set(tier_of)):
         for dep in sorted(deps[crate]):

@@ -269,6 +269,36 @@ fn build_builtin(name: &str, path: &Path, opts: &AutoOptions) -> Result<Box<dyn 
                 );
             }
         }
+        "kimi-k3" => {
+            #[cfg(feature = "kimi-k3")]
+            {
+                // A HF checkpoint directory; experts are paged from it.
+                Box::new(rlx_kimi_k3::serve::KimiRunner::open(weights, device)?)
+                    as Box<dyn LmRunner>
+            }
+            #[cfg(not(feature = "kimi-k3"))]
+            {
+                bail!(
+                    "auto_runner: runner `kimi-k3` requires feature `kimi-k3` \
+                     (enable rlx-models/kimi-k3)"
+                );
+            }
+        }
+        "inkling2" => {
+            #[cfg(feature = "inkling")]
+            {
+                let o = rlx_inkling::inkling2::runner::options(opts);
+                Box::new(rlx_inkling::inkling2::Inkling2Runner::open(weights, o)?)
+                    as Box<dyn LmRunner>
+            }
+            #[cfg(not(feature = "inkling"))]
+            {
+                bail!(
+                    "auto_runner: runner `inkling2` requires feature `inkling` \
+                     (enable rlx-models/inkling)"
+                );
+            }
+        }
         "mistral-large4" => {
             #[cfg(feature = "mistral-large4")]
             {
@@ -472,7 +502,9 @@ builtin_ctor!(ctor_llama4, "llama4");
 builtin_ctor!(ctor_mllama, "mllama");
 builtin_ctor!(ctor_minimax_m3, "minimax-m3");
 builtin_ctor!(ctor_flint, "flint");
+builtin_ctor!(ctor_kimi_k3, "kimi-k3");
 builtin_ctor!(ctor_mistral_large4, "mistral-large4");
+builtin_ctor!(ctor_inkling2, "inkling2");
 
 /// Register every builtin family's constructor.
 ///
@@ -513,9 +545,14 @@ pub fn register_builtin_lm_runners() {
                 "the M3 VL variant takes its vision config from the checkpoint's config.json",
             ),
             LmRunnerRegistration::new("flint", ctor_flint).mmproj_note("Flint is text-only"),
+            LmRunnerRegistration::new("kimi-k3", ctor_kimi_k3).mmproj_note(
+                "the MoonViT vision tower is not wired into the runner yet; text only",
+            ),
             LmRunnerRegistration::new("mistral-large4", ctor_mistral_large4).mmproj_note(
                 "the Pixtral vision tower of Mistral Large 4 is not ported; text only",
             ),
+            LmRunnerRegistration::new("inkling2", ctor_inkling2)
+                .mmproj_note("the Inkling 2 vision tower is not ported; text only"),
         ];
         for reg in regs {
             register_lm_runner(reg);

@@ -209,7 +209,9 @@ fn padded_bank(
     mut down: Vec<f32>,
     cfg: &FlowConfig,
 ) -> Result<(Vec<f32>, Vec<f32>)> {
-    let (l, mi, n) = (cfg.moe.latent, cfg.moe.moe_inter, r.bank_size());
+    // under tensor parallelism the bank holds this rank's expert channels
+    let mi = crate::tp::current().local(cfg.moe.moe_inter)?;
+    let (l, n) = (cfg.moe.latent, r.bank_size());
     ensure!(
         gate_up.len() == r.uniq.len() * l * 2 * mi && down.len() == r.uniq.len() * mi * l,
         "compact bank does not match {} experts",
@@ -259,7 +261,12 @@ fn finish(
     let (mut graph, mut params) = rlx_core::flow_util::graph_from_hir(hir, params)?;
     let mut adapters = Vec::new();
     if let Some(lora) = spec.lora {
-        let (g2, ad) = rlx_tune::inject_lora(&graph, lora, rlx_tune::FuseMode::Unfused);
+        let (g2, ad, _) = rlx_tune::inject_lora_wrapped(
+            &graph,
+            lora,
+            rlx_tune::FuseMode::Unfused,
+            &mut crate::tp::wrap_lora_factors,
+        );
         graph = g2;
         adapters = ad;
     }
@@ -392,7 +399,10 @@ pub fn build_layer_graph(
     let fixed = match (&lw.ffn, routing) {
         (FfnWeights::Moe(_), Some((r, gate_up, down))) => {
             let n = r.bank_size();
-            let (l, mi) = (cfg.moe.latent, cfg.moe.moe_inter);
+            let (l, mi) = (
+                cfg.moe.latent,
+                crate::tp::current().local(cfg.moe.moe_inter)?,
+            );
             ensure!(
                 gate_up.len() == n * l * 2 * mi && down.len() == n * mi * l,
                 "layer {i}: compact bank is not padded to {n} experts"

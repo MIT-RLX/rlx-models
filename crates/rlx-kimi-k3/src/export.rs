@@ -174,11 +174,15 @@ enum Out {
 }
 
 /// Convert trained graph params into checkpoint tensors `name → (shape, data)`.
-/// `shape_of` returns the checkpoint shape of a tensor (from the source index).
+/// `shape_of` returns the checkpoint shape of a tensor (from the source index);
+/// `source` its values, read only for a 1-D tensor the graph uses a prefix of
+/// (`A_log`, padded past `num_heads` in the checkpoint), so the padding is
+/// written back unchanged.
 fn to_checkpoint_tensors(
     trained: &HashMap<String, Vec<f32>>,
     graph_shapes: &HashMap<String, Vec<usize>>,
     mut shape_of: impl FnMut(&str) -> Result<Vec<usize>>,
+    mut source: impl FnMut(&str) -> Result<Vec<f32>>,
     bf16: bool,
 ) -> Result<BTreeMap<String, (Vec<usize>, Out)>> {
     let mut out = BTreeMap::new();
@@ -203,6 +207,18 @@ fn to_checkpoint_tensors(
         match layout {
             Layout::Same => {
                 let shape = shape_of(&hf)?;
+                let n = shape.iter().product::<usize>();
+                if shape.len() == 1 && n > values.len() {
+                    let mut full = source(&hf)?;
+                    ensure!(
+                        full.len() == n,
+                        "{hf}: {} values, shape {shape:?}",
+                        full.len()
+                    );
+                    full[..values.len()].copy_from_slice(values);
+                    out.insert(hf, (shape, float(full)));
+                    continue;
+                }
                 ensure!(
                     shape.iter().product::<usize>() == values.len(),
                     "{gname}: {} values for checkpoint shape {shape:?}",
@@ -309,7 +325,14 @@ pub fn export_full(
     );
     std::fs::create_dir_all(out_dir)?;
     let mut ck = crate::loader::CheckpointLoader::open(src_dir)?;
-    let tensors = to_checkpoint_tensors(trained, graph_shapes, |n| ck.tensor_shape(n), bf16)?;
+    let mut src = crate::loader::CheckpointLoader::open(src_dir)?;
+    let tensors = to_checkpoint_tensors(
+        trained,
+        graph_shapes,
+        |n| ck.tensor_shape(n),
+        |n| src.tensor_f32(n),
+        bf16,
+    )?;
     const SHARD: &str = "model-trained.safetensors";
     write_safetensors(&out_dir.join(SHARD), &tensors)?;
 

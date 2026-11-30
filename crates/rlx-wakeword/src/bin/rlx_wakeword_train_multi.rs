@@ -188,12 +188,22 @@ fn main() -> Result<()> {
                 .ok_or_else(|| anyhow::anyhow!("--teacher FILE:OUT[,OUT…], got {s}"))?;
             let weights = rlx_wake::WakeCnnWeights::load(Path::new(file))
                 .with_context(|| format!("load teacher {file}"))?;
-            let outputs = outs.split(',').map(|o| o.trim().parse()).collect::<Result<Vec<usize>, _>>()?;
-            eprintln!("[rlx-wakeword-train-multi] teacher {file} for outputs {outputs:?} (weight {})", tc.teacher_weight);
+            let outputs = outs
+                .split(',')
+                .map(|o| o.trim().parse())
+                .collect::<Result<Vec<usize>, _>>()?;
+            eprintln!(
+                "[rlx-wakeword-train-multi] teacher {file} for outputs {outputs:?} (weight {})",
+                tc.teacher_weight
+            );
             let window_frames = flag(&args, "--teacher-window-ms")
                 .and_then(|v| v.parse::<f32>().ok())
                 .map(|ms| (ms / 10.0).round() as usize);
-            Ok(Teacher { weights, outputs, window_frames })
+            Ok(Teacher {
+                weights,
+                outputs,
+                window_frames,
+            })
         })
         .collect::<Result<_>>()?;
 

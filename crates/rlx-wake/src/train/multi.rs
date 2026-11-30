@@ -200,7 +200,11 @@ fn body_on(
     // The input may be longer than the window (a teacher reading a causal student's rows):
     // its last `t` frames.
     let x = g.input("x", sh(&[b, t_in, total]));
-    let x = if t_in > t { g.narrow_(x, 1, t_in - t, t) } else { x };
+    let x = if t_in > t {
+        g.narrow_(x, 1, t_in - t, t)
+    } else {
+        x
+    };
     let x = if total == c.in_ch() {
         x
     } else {
@@ -637,8 +641,10 @@ fn fill_batch(
                         rlx_wakeword_core::pcen_inplace(&mut norm, n_mels, &mut level);
                         let at = aug.warm * n_mels;
                         for (f, fr) in row.chunks_exact_mut(wd).enumerate() {
-                            fr[..n_mels].copy_from_slice(&span[at + f * n_mels..at + (f + 1) * n_mels]);
-                            fr[n_mels..].copy_from_slice(&norm[at + f * n_mels..at + (f + 1) * n_mels]);
+                            fr[..n_mels]
+                                .copy_from_slice(&span[at + f * n_mels..at + (f + 1) * n_mels]);
+                            fr[n_mels..]
+                                .copy_from_slice(&norm[at + f * n_mels..at + (f + 1) * n_mels]);
                         }
                     } else {
                         if aug.pcen {
@@ -859,7 +865,9 @@ pub fn train_multi_taught(
                 (w.cfg.res_blocks > 0).then(|| format!(", {} residual blocks", w.cfg.res_blocks)),
                 w.cfg.attn.then(|| ", attention pooling".to_string()),
                 w.cfg.pcen.then(|| format!(", PCEN ({warm} frames before)")),
-                w.cfg.dual.then(|| format!(", log-mel + PCEN input ({warm} frames before)")),
+                w.cfg
+                    .dual
+                    .then(|| format!(", log-mel + PCEN input ({warm} frames before)")),
                 (!teachers.is_empty()).then(|| format!(", {} teachers", teachers.len())),
                 cfg.bn.then(|| ", batch norm".to_string()),
             ]
@@ -908,7 +916,9 @@ pub fn train_multi_taught(
             (_, true, _) if w.cfg.dual => 0,
             (true, false, pcen) => usize::from(pcen) * n_mels,
             (false, false, pcen) if pcen == w.cfg.pcen => 0,
-            _ => anyhow::bail!("a teacher must read the student's input (or one half of a dual one)"),
+            _ => {
+                anyhow::bail!("a teacher must read the student's input (or one half of a dual one)")
+            }
         };
         if tc.n_mels != n_mels || tch.outputs.iter().any(|&k| k >= kt.min(n_out)) {
             anyhow::bail!("a teacher's mel bands or outputs do not match the student's");
@@ -938,7 +948,7 @@ pub fn train_multi_taught(
                     let back = next() % (POS_JITTER + 1).min(f.max(1));
                     let fwd = next() % (cfg.pos_tail.min(ext[item] - f) + 1);
                     // Before the end or after it, half and half when there is a tail.
-                    let e = if cfg.pos_tail > 0 && next() % 2 == 0 {
+                    let e = if cfg.pos_tail > 0 && next().is_multiple_of(2) {
                         f + fwd
                     } else {
                         f - back
@@ -1132,7 +1142,8 @@ pub fn train_multi_taught(
                 for r in 0..b {
                     for &k in &tch.outputs {
                         let y = &mut yb[r * n_out + k];
-                        *y = (1.0 - cfg.teacher_weight) * *y + cfg.teacher_weight * o[0][r * *kt + k];
+                        *y = (1.0 - cfg.teacher_weight) * *y
+                            + cfg.teacher_weight * o[0][r * *kt + k];
                     }
                 }
             }
