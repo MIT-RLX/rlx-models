@@ -1715,6 +1715,7 @@ fn finish_build(
         stage_generated: 0,
         stage_last_trunk: None,
         gdn_resident: None,
+        prefix_snapshot: None,
         stage_sampler: None,
         decode_rows: 1,
         rows_undo: None,
@@ -1968,6 +1969,17 @@ fn upload_decode_packed(
     upload_packed_opt(compiled, Some(&mut loader), packed, &mut HashMap::new()).map(|_| ())
 }
 
+/// A processed prompt and the decode state right after it (before any token
+/// was generated), for prefix reuse.
+#[derive(Clone)]
+struct PrefixSnapshot {
+    tokens: Vec<u32>,
+    cache: Qwen35DecodeCache,
+    /// The last position's output: hidden state when `hidden`, else logits.
+    trunk: Vec<f32>,
+    hidden: bool,
+}
+
 pub struct Qwen35Runner {
     compiled: Option<rlx_runtime::CompiledGraph>,
     prefill_cache: Option<rlx_runtime::CompiledGraph>,
@@ -2068,6 +2080,11 @@ pub struct Qwen35Runner {
     /// state as GPU handles (wgpu step-at-a-time decode); the host copy in the
     /// decode cache is stale meanwhile. `None` after a prefill.
     gdn_resident: Option<u64>,
+    /// The last processed prompt and the state right after it, for
+    /// [`Qwen35Runner::prefill_or_reuse`]. Chat sends the same tool prompt and
+    /// history again every round; a prompt that extends this one processes only
+    /// its new tokens.
+    prefix_snapshot: Option<PrefixSnapshot>,
     /// Sampling for the step-at-a-time drivers ([`Qwen35Runner::set_sampling`]);
     /// `None` = greedy.
     stage_sampler: Option<StageSampler>,
@@ -3684,7 +3701,7 @@ impl Qwen35Runner {
         let bench = rlx_ir::env::flag("RLX_QWEN35_BENCH");
         let t_all = Instant::now();
         let t_prefill = Instant::now();
-        let (trunk, mut cache, _) = self.prefill_seed_decode_cache(prompts)?;
+        let (trunk, mut cache, trunk_is_hidden) = self.prefill_or_reuse(prompts, &opts)?;
         // Bound a long prompt's KV immediately so the first decode steps read a
         // capped cache (sink+window). No-op unless enabled.
         self.maybe_evict_kv(&mut cache);
@@ -3713,18 +3730,15 @@ impl Qwen35Runner {
 
         let t_decode = Instant::now();
         let mut step_timer = crate::trace::StepTimer::start();
-        let mut next_tokens = if self.fast_greedy_lm_head && opts.greedy {
+        let mut next_tokens = if trunk_is_hidden && opts.greedy {
             crate::trace::log_lm_head_path("host_greedy");
             step_timer.time_lm(|| self.argmax_batch_from_hidden(&trunk))?
-        } else if self.fast_greedy_lm_head
-            && sample_lm_cap(&opts, self.lm_vocab_size()) < self.lm_vocab_size()
-        {
+        } else if trunk_is_hidden && sample_lm_cap(&opts, self.lm_vocab_size()) < self.lm_vocab_size() {
             crate::trace::log_lm_head_path("host_sample");
             step_timer.time_lm(|| self.sample_batch_from_hidden(&trunk, opts, &row_gen_count))?
         } else {
             crate::trace::log_lm_head_path("graph_or_logits");
-            let logits =
-                step_timer.time_lm(|| self.trunk_to_logits(trunk, self.fast_greedy_lm_head))?;
+            let logits = step_timer.time_lm(|| self.trunk_to_logits(trunk, trunk_is_hidden))?;
             if crate::trace::tap_enabled() && !logits.is_empty() {
                 let row = &logits[..logits.len().min(self.lm_vocab_size())];
                 let fp = crate::trace::fingerprint(row, 16);
@@ -4230,6 +4244,131 @@ impl Qwen35Runner {
     }
 
     /// Run the prefill-cache graph, seed decode state, return flattened batch logits.
+    /// Padded KV rows for a reuse chunk ending at `rows`: the prefill bucket
+    /// of that length (`RLX_QWEN35_REUSE_UPPER=max` pads to `max_seq`, as
+    /// speculative verify does).
+    fn reuse_chunk_upper(&self, rows: usize) -> usize {
+        if std::env::var("RLX_QWEN35_REUSE_UPPER").is_ok_and(|v| v == "max") {
+            return self.verify_bucket_upper(rows);
+        }
+        rlx_core::prefill_bucket_for_device(rows, self.max_seq, self.device).max(rows)
+    }
+
+    /// Free the reuse chunk graphs compiled for narrower padding than `upper`:
+    /// a conversation only grows, so they would sit idle, each with its own
+    /// arena. (Speculative verify compiles at `max_seq`, never below this.)
+    fn drop_chunk_graphs_below(&mut self, upper: usize) {
+        let before = self.verify_bucket_graphs.len();
+        self.verify_bucket_graphs.retain(|&(u, _), _| u >= upper);
+        if self.verify_bucket_graphs.len() < before {
+            trim_accelerator_arena_pool(self.device);
+        }
+    }
+
+    /// Process `prompts` for generation, reusing the last processed prompt
+    /// when this one extends it: only the new tokens go through the model
+    /// ([`Self::prefill_chunk`], in chunks of a few fixed sizes so each size
+    /// compiles once), and decode then re-seeds its GPU state from the result.
+    /// Measured on Qwen3.5-0.8B (Metal, a 1,911-token prompt plus 16 new
+    /// tokens): first token 2.86 s cold, 0.46 s reusing; whole chat rounds of
+    /// ~36 new tokens 3x faster, ~150 new tokens 2.5-3.5x, token for token the
+    /// same. Only up to `RLX_QWEN35_PREFIX_REUSE_MAX_NEW` (512) new tokens:
+    /// past that, the prompt is processed in full (and kept for the next one).
+    ///
+    /// Returns the last position's output (`hidden` = it is a hidden state,
+    /// not logits) and the decode cache, as [`Self::prefill_seed_decode_cache`]
+    /// does. Greedy, batch-1 text only; `RLX_QWEN35_PREFIX_REUSE=0` turns it off.
+    fn prefill_or_reuse(
+        &mut self,
+        prompts: &[Vec<u32>],
+        opts: &SampleOpts,
+    ) -> Result<(Vec<f32>, Qwen35DecodeCache, bool)> {
+        /// Fewer tokens than this are not worth keeping.
+        const MIN_PREFIX: usize = 64;
+        let eligible = self.batch == 1
+            && opts.greedy
+            && self.kv_window == 0
+            && self.moe_offload.is_none()
+            && !self.residual_out
+            && std::env::var("RLX_QWEN35_PREFIX_REUSE").map_or(true, |v| v != "0");
+        if !eligible {
+            self.prefix_snapshot = None;
+            let (trunk, cache, _) = self.prefill_seed_decode_cache(prompts)?;
+            return Ok((trunk, cache, self.fast_greedy_lm_head));
+        }
+        let prompt = &prompts[0];
+
+        // (taken, not cloned: the snapshot is replaced below either way, and
+        // its cache is the largest thing here, ~24 KB a token)
+        // Chunks are padded to the prefill bucket of the prompt so far
+        // ([`Self::reuse_chunk_upper`]); padded to `max_seq` (8192) instead, a
+        // 128-token chunk took 0.73-1.04 s against 0.37-0.44 s at 3072. With
+        // that, measured on a ~2.1k-token chat (Qwen3.5-0.8B, Metal, loaded
+        // machine): ~150 new tokens a round 1.2-1.8 s reusing against 4.3-4.6 s
+        // in full; ~470 new, 3.3-4.4 s against 3.4-6.2 s. Past ~512 the chunks
+        // (a fixed ~0.13 s each, plus the padded KV feed) stop paying.
+        let max_new: usize = std::env::var("RLX_QWEN35_PREFIX_REUSE_MAX_NEW")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(512);
+        let usable = self.prefix_snapshot.as_ref().is_some_and(|s| {
+            let new = prompt.len().saturating_sub(s.tokens.len());
+            new != 1 && new <= max_new && prompt.starts_with(&s.tokens)
+        });
+        if let Some(snap) = usable.then(|| self.prefix_snapshot.take()).flatten() {
+            let suffix = &prompt[snap.tokens.len()..];
+            if rlx_ir::env::flag("RLX_QWEN35_BENCH") {
+                eprintln!(
+                    "[qwen35] prefix reuse: {} of {} tokens cached, {} new",
+                    snap.tokens.len(),
+                    prompt.len(),
+                    suffix.len()
+                );
+            }
+            let mut cache = snap.cache;
+            let (trunk, hidden) = if suffix.is_empty() {
+                (snap.trunk, snap.hidden)
+            } else {
+                let mut last = Vec::new();
+                let mut at = 0;
+                for n in reuse_chunks(suffix.len()) {
+                    let upper = self.reuse_chunk_upper(cache.past_seq + n);
+                    self.drop_chunk_graphs_below(upper);
+                    last = self.prefill_chunk_at(&mut cache, &suffix[at..at + n], upper)?;
+                    at += n;
+                }
+                (last, false)
+            };
+            // Decode masks with `prompt_lens + generated`: left at the cached
+            // prompt's length, the new tokens are masked out of every step after
+            // the first (the model answered the new question's first word, then
+            // went on from the old one).
+            cache.prompt_lens = vec![prompt.len()];
+            // As a fresh prefill: decode re-seeds its GPU-resident KV and GDN
+            // state from this host cache.
+            self.gpu_kv_upper = 0;
+            self.gdn_resident = None;
+            self.prefix_snapshot = snapshot_within_cap(PrefixSnapshot {
+                tokens: prompt.clone(),
+                cache: cache.clone(),
+                trunk: trunk.clone(),
+                hidden,
+            });
+            return Ok((trunk, cache, hidden));
+        }
+
+        let (trunk, cache, _) = self.prefill_seed_decode_cache(prompts)?;
+        self.prefix_snapshot = (prompt.len() >= MIN_PREFIX)
+            .then(|| PrefixSnapshot {
+                tokens: prompt.clone(),
+                cache: cache.clone(),
+                trunk: trunk.clone(),
+                hidden: self.fast_greedy_lm_head,
+            })
+            .and_then(snapshot_within_cap);
+        Ok((trunk, cache, self.fast_greedy_lm_head))
+    }
+
     fn prefill_seed_decode_cache(
         &mut self,
         prompts: &[Vec<u32>],
@@ -5410,11 +5549,33 @@ impl Qwen35Runner {
             let generated = dense_generated_per_row(cache);
             return self.decode_forward_logits_batch(cache, tokens, &generated, false);
         }
+        let upper = self.verify_bucket_upper(cache.past_seq);
+        self.prefill_chunk_at(cache, tokens, upper)
+    }
+
+    /// [`Self::prefill_chunk`] for `n >= 2` tokens through the verify graph
+    /// compiled at `upper` rows of padded KV (at least `past_seq + n`).
+    fn prefill_chunk_at(
+        &mut self,
+        cache: &mut Qwen35DecodeCache,
+        tokens: &[u32],
+        upper: usize,
+    ) -> Result<Vec<f32>> {
+        let n = tokens.len();
         // Same BUCKETED graph as `verify_and_commit` (verify_all=true, bias mask):
         // pad KV up to a coarse bucket, block pad slots, commit the C tokens, and
         // return the LAST position's next-token logits.
-        let upper = self.verify_bucket_upper(cache.past_seq);
+        let bench = rlx_ir::env::flag("RLX_QWEN35_BENCH");
+        let t_compile = Instant::now();
+        let compiled_now = !self.verify_bucket_graphs.contains_key(&(upper, n));
         self.ensure_verify_bucket(upper, n)?;
+        if bench && compiled_now {
+            eprintln!(
+                "[qwen35] chunk graph ({upper} rows, {n} tokens) compiled in {:.2?}",
+                t_compile.elapsed()
+            );
+        }
+        let t_run = Instant::now();
         let owned = self.build_continued_feed_bucketed(cache, tokens, upper)?;
         let feeds: Vec<(&str, &[f32])> = owned
             .iter()
@@ -5442,6 +5603,12 @@ impl Qwen35Runner {
                 "prefill_chunk: trunk len {} < n*vocab {}",
                 trunk.len(),
                 n * vocab
+            );
+        }
+        if bench {
+            eprintln!(
+                "[qwen35] chunk of {n} at {upper} rows ran in {:.2?}",
+                t_run.elapsed()
             );
         }
         Ok(trunk[(n - 1) * vocab..n * vocab].to_vec())
@@ -7048,5 +7215,61 @@ mod sampling_tests {
             toks[0],
             rlx_qwen3::sampling::sample_token_at(&flat, opts, 3) as u32
         );
+    }
+}
+
+/// The snapshot, unless keeping it would hold more than
+/// `RLX_QWEN35_PREFIX_REUSE_MAX_MB` (default 512) between requests. Its host
+/// cache is ~24 KB a token on Qwen3.5-0.8B; larger models hold more.
+fn snapshot_within_cap(snap: PrefixSnapshot) -> Option<PrefixSnapshot> {
+    let cap_mb: usize = std::env::var("RLX_QWEN35_PREFIX_REUSE_MAX_MB")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(512);
+    let floats: usize = snap
+        .cache
+        .layers
+        .iter()
+        .map(|l| match l {
+            Qwen35LayerState::Linear { conv_state, ssm_state } => conv_state.len() + ssm_state.len(),
+            Qwen35LayerState::FullAttn { past_k, past_v, .. } => past_k.len() + past_v.len(),
+        })
+        .sum();
+    (floats * 4 <= cap_mb << 20).then_some(snap)
+}
+
+/// How [`Qwen35Runner::prefill_or_reuse`] splits `n` new tokens: chunks of
+/// 256 then powers of two, never 1 (a lone token takes the decode kernel, which
+/// reads the GPU-resident state rather than the cache being extended), so at
+/// most nine chunk graphs compile per padding width. `n` must be at least 2.
+fn reuse_chunks(n: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut rem = n;
+    while rem > 0 {
+        let size = [256, 128, 64, 32, 16, 8, 4, 2]
+            .into_iter()
+            .find(|&s| s <= rem && rem - s != 1)
+            .unwrap_or(rem); // rem == 3
+        out.push(size);
+        rem -= size;
+    }
+    out
+}
+
+#[cfg(test)]
+mod reuse_chunk_tests {
+    use super::reuse_chunks;
+
+    #[test]
+    fn chunks_cover_the_tokens_with_no_lone_token() {
+        for n in 2..2000 {
+            let c = reuse_chunks(n);
+            assert_eq!(c.iter().sum::<usize>(), n, "{n}: {c:?}");
+            assert!(c.iter().all(|&s| s >= 2 && s <= 256), "{n}: {c:?}");
+            assert!(
+                c.iter().all(|s| [256, 128, 64, 32, 16, 8, 4, 3, 2].contains(s)),
+                "{n}: {c:?}"
+            );
+        }
     }
 }

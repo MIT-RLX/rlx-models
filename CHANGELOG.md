@@ -4,6 +4,28 @@
 
 ### Added
 
+- `rlx-qwen35`: prefix reuse. Greedy, batch-1 `generate` keeps the state
+  right after each prompt; a prompt that extends it by at most 512 tokens
+  (`RLX_QWEN35_PREFIX_REUSE_MAX_NEW`) processes only the new ones, in chunks
+  of fixed sizes padded to the prompt's prefill bucket (not `max_seq`: 2x
+  cheaper per chunk at 3072 than at 8192), and decode re-seeds its
+  GPU-resident KV from the result. Chunk graphs for narrower padding are
+  freed as the conversation grows.
+  Chat sends the same system prompt and history every round, and a client's
+  warm pass sends the coming prompt first. Qwen3.5-0.8B, Metal, ~2k-token
+  prompt: rounds of ~36 new tokens 3x faster (1.7-1.8 s to 0.5-0.6 s),
+  ~150 new tokens 4.3-4.6 s to 1.2-1.8 s, ~470 new about even, a
+  repeated prompt's first token in ms; through skill's daemon test, tool-on
+  chat rounds 5.1 s to 0.5 s. Token for token the same as without it.
+  Snapshots over `RLX_QWEN35_PREFIX_REUSE_MAX_MB` (512) are not kept;
+  `RLX_QWEN35_PREFIX_REUSE=0` turns it off.
+- Prefill buckets also step at 3/4 of each power of two from 2048 (3072,
+  6144, …), so a wide prompt is padded at most ~1.33x rather than 2x.
+  Qwen3.5-0.8B, Metal: a 2,492-token prompt 4.2-4.6 s to 2.5-2.9 s
+  (bucket 4096 to 3072), 4,123 tokens 14.3-15.0 s to 9.1-9.3 s (8192 to
+  6144); one more graph per doubling. `RLX_PREFILL_POW2=1` restores powers
+  of two.
+
 - `rlx-deepdream`: vision transformers as DeepDream backbones, next to
   GoogLeNet. `load(path)` detects the family and returns a `Backbone`:
   - DINOv2 (± registers), DINOv3 ViT (RoPE; plain or gated MLP),

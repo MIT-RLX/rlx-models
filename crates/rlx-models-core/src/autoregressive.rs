@@ -83,6 +83,13 @@ pub const MIN_PREFILL_BUCKET: usize = 256;
 /// Powers of two from [`MIN_PREFILL_BUCKET`] give at most
 /// `log2(cap / MIN_PREFILL_BUCKET)` distinct graphs per session with at most 2x
 /// padded compute, which is the right side of both trades.
+///
+/// From [`THREE_QUARTER_STEPS_FROM`] up there is also a step at 3/4 of each
+/// power of two (2048, 3072, 4096, 6144, 8192, …): padding at most ~1.33x where
+/// it costs most (attention grows with the square of the width), for one more
+/// graph per doubling. A chat's ~2.2k-token tool prompt ran at 4096 for every
+/// cold request; it now runs at 3072. `RLX_PREFILL_POW2=1` restores plain
+/// powers of two.
 pub fn prefill_bucket_for(need: usize, cap: usize) -> usize {
     prefill_bucket_with_floor(need, cap, MIN_PREFILL_BUCKET)
 }
@@ -118,12 +125,23 @@ pub fn prefill_bucket_for_device(need: usize, cap: usize, device: Device) -> usi
     prefill_bucket_with_floor(need, cap, min_prefill_bucket(device))
 }
 
+/// Width from which prefill buckets also step at 3/4 of each power of two.
+pub const THREE_QUARTER_STEPS_FROM: usize = 2048;
+
 fn prefill_bucket_with_floor(need: usize, cap: usize, floor: usize) -> usize {
     let floor = floor.min(cap.max(1));
-    need.max(floor)
-        .next_power_of_two()
-        .min(cap.max(1))
-        .max(floor)
+    let want = need.max(floor);
+    let pow2 = want.next_power_of_two();
+    let three_quarters = pow2 / 4 * 3;
+    let width = if pow2 > THREE_QUARTER_STEPS_FROM
+        && want <= three_quarters
+        && !rlx_ir::env::flag("RLX_PREFILL_POW2")
+    {
+        three_quarters
+    } else {
+        pow2
+    };
+    width.min(cap.max(1)).max(floor)
 }
 
 /// Whether packed prefill should hint [`CompiledGraph::set_active_extent`].
@@ -172,7 +190,7 @@ mod prefill_bucket_tests {
         assert_eq!(prefill_bucket_for(257, 8192), 512);
         assert_eq!(prefill_bucket_for(1024, 8192), 1024);
         // Never over the cap, even when the next power of two would be.
-        assert_eq!(prefill_bucket_for(5000, 8192), 8192);
+        assert_eq!(prefill_bucket_for(7000, 8192), 8192);
         assert_eq!(prefill_bucket_for(9000, 8192), 8192);
         // A cap under the floor wins: a model compiled for 128 cannot be asked
         // for a 256-wide graph.
@@ -202,6 +220,21 @@ mod prefill_bucket_tests {
             let b = prefill_bucket_with_floor(need, 2048, MIN_PREFILL_BUCKET_CPU);
             assert!(b >= need && b <= 2048, "{need} → {b}");
         }
+    }
+
+    #[test]
+    fn wide_buckets_also_step_at_three_quarters() {
+        // (up to 2048: powers of two, as before)
+        assert_eq!(prefill_bucket_for(1500, 8192), 2048);
+        assert_eq!(prefill_bucket_for(2049, 8192), 3072);
+        assert_eq!(prefill_bucket_for(2159, 8192), 3072);
+        assert_eq!(prefill_bucket_for(3072, 8192), 3072);
+        assert_eq!(prefill_bucket_for(3073, 8192), 4096);
+        assert_eq!(prefill_bucket_for(4123, 8192), 6144);
+        assert_eq!(prefill_bucket_for(5000, 8192), 6144);
+        assert_eq!(prefill_bucket_for(6145, 8192), 8192);
+        // (a 3/4 step past the cap is still capped)
+        assert_eq!(prefill_bucket_for(4123, 5000), 5000);
     }
 
     #[test]
