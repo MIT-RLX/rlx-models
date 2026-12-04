@@ -257,3 +257,100 @@ fn the_schedule_falls_back_to_the_interval() {
     );
     assert_eq!(cfg.indexer_compress_ratio, 4, "from the indexer key group");
 }
+
+#[test]
+fn qwen4_35b_a3b_gguf_41block_metadata_parses_with_10m_ple_base() {
+    let ref_cfg = Qwen4ExpConfig::qwen4_35b_a3b();
+    let h = rlx_qwen4exp::PleHash::derive(&ref_cfg, 0);
+
+    let mut g = GgufFile::empty();
+    g.metadata.insert(
+        "general.architecture".into(),
+        MetaValue::String("qwen4exp".into()),
+    );
+    g.metadata.insert(
+        "general.name".into(),
+        MetaValue::String("Qwen4-35B-A3B".into()),
+    );
+    for (k, v) in [
+        ("qwen4exp.block_count", 41u32),
+        ("qwen4exp.nextn_predict_layers", 1),
+        ("qwen4exp.context_length", 1_048_576),
+        ("qwen4exp.embedding_length", 2048),
+        ("qwen4exp.attention.head_count", 16),
+        ("qwen4exp.attention.head_count_kv", 2),
+        ("qwen4exp.attention.key_length", 256),
+        ("qwen4exp.attention.value_length", 256),
+        ("qwen4exp.expert_count", 256),
+        ("qwen4exp.expert_used_count", 8),
+        ("qwen4exp.expert_feed_forward_length", 512),
+        ("qwen4exp.expert_shared_feed_forward_length", 512),
+        ("qwen4exp.ssm.conv_kernel", 4),
+        ("qwen4exp.ssm.state_size", 128),
+        ("qwen4exp.ssm.group_count", 16),
+        ("qwen4exp.ssm.time_step_rank", 32),
+        ("qwen4exp.ssm.inner_size", 4096),
+        ("qwen4exp.full_attention_interval", 4),
+        ("qwen4exp.rope.dimension_count", 64),
+        ("qwen4exp.hyper_connection.count", 4),
+        ("qwen4exp.hyper_connection.low_rank", 256),
+        ("qwen4exp.attention.indexer.head_count", 4),
+        ("qwen4exp.attention.indexer.key_length", 128),
+        ("qwen4exp.attention.indexer.top_k", 2048),
+        ("qwen4exp.ple.ngram_size", 3),
+        ("qwen4exp.ple.heads_per_ngram", 8),
+        ("qwen4exp.ple.conv_kernel", 4),
+        ("qwen4exp.ple.eos_token_id", 248_044),
+        ("qwen4exp.ple.image_token_id", 248_056),
+        ("qwen4exp.embedding_length_per_layer_input", 128),
+    ] {
+        g.metadata.insert(k.into(), MetaValue::U32(v));
+    }
+    g.metadata.insert(
+        "qwen4exp.attention.layer_norm_rms_epsilon".into(),
+        MetaValue::F32(1e-6),
+    );
+    g.metadata
+        .insert("qwen4exp.rope.freq_base".into(), MetaValue::F32(1e7));
+    let arr_u32 = |v: Vec<u32>| MetaValue::Array(v.into_iter().map(MetaValue::U32).collect());
+    let arr_u64 = |v: Vec<u64>| MetaValue::Array(v.into_iter().map(MetaValue::U64).collect());
+    g.metadata.insert(
+        "qwen4exp.rope.dimension_sections".into(),
+        arr_u32(vec![11, 11, 10, 0]),
+    );
+    g.metadata.insert(
+        "qwen4exp.attention.compress_ratios".into(),
+        arr_u32(
+            (0..41)
+                .map(|i| if i == 40 || (i + 1) % 4 == 0 { 4 } else { 0 })
+                .collect(),
+        ),
+    );
+    g.metadata
+        .insert("qwen4exp.ple.layers".into(), arr_u32(vec![1]));
+    g.metadata.insert(
+        "qwen4exp.ple.layer_multipliers".into(),
+        arr_u64(h.layer_multipliers.clone()),
+    );
+    g.metadata.insert(
+        "qwen4exp.ple.head_offsets".into(),
+        arr_u64(h.head_offsets.clone()),
+    );
+    g.metadata.insert(
+        "qwen4exp.ple.head_vocab_sizes".into(),
+        arr_u64(h.head_vocab_sizes.clone()),
+    );
+    g.metadata.insert(
+        "tokenizer.ggml.tokens".into(),
+        MetaValue::Array(vec![MetaValue::U32(0); 248_320]),
+    );
+
+    let mut cfg = Qwen4ExpConfig::from_gguf(&g).expect("parse 40L GGUF metadata");
+    assert_eq!(cfg.num_hidden_layers, 40);
+    assert_eq!(cfg.num_nextn_predict_layers, 1);
+    assert_eq!(cfg.ngram_vocab_size_base, 10_000_000);
+    assert_eq!(cfg.make_ngram_vocab_size_divisible_by, 512);
+    assert_eq!(cfg.ple_head_dim, 128);
+    cfg.ple_constants = None;
+    assert_eq!(cfg, ref_cfg);
+}

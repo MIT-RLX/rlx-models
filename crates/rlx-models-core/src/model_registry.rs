@@ -224,11 +224,17 @@ fn register_builtin_gguf_models() {
     register_gguf_model(GgufModelRegistration {
         id: "qwen4exp",
         arches: &["qwen4exp"],
-        hf_model_types: &["qwen4_exp", "qwen4exp", "qwen4_exp_text"],
+        hf_model_types: &[
+            "qwen4_exp",
+            "qwen4exp",
+            "qwen4_exp_text",
+            "qwen4_moe",
+            "qwen4_moe_text",
+        ],
         runner: Some("qwen4exp"),
         family: None,
-        hint: "rlx-qwen4exp (Qwen3.8-Flash-Next; needs the n-gram table shard — \
-               see RunnerOptions::ple_table)",
+        hint: "rlx-qwen4exp (Qwen3.8-Flash-Next / Qwen4-35B-A3B; needs the n-gram table \
+               shard — see RunnerOptions::ple_table)",
     });
     register_gguf_model(GgufModelRegistration {
         id: "qwen3-vl",

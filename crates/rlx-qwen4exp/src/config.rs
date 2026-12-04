@@ -63,10 +63,14 @@ use std::path::Path;
 /// GGUF `general.architecture` values this crate claims.
 pub const ACCEPTED_ARCHES: &[&str] = &["qwen4exp"];
 
-/// HF `model_type` of the multimodal wrapper.
+/// HF `model_type` of the multimodal wrapper (`Qwen3.8-Flash-Next`).
 pub const HF_MODEL_TYPE: &str = "qwen4_exp";
-/// HF `model_type` of `config.json["text_config"]`.
+/// HF `model_type` of `config.json["text_config"]` (`Qwen3.8-Flash-Next`).
 pub const HF_TEXT_MODEL_TYPE: &str = "qwen4_exp_text";
+/// HF `model_type` of the multimodal wrapper (`Qwen4-35B-A3B`).
+pub const HF_MODEL_TYPE_MOE: &str = "qwen4_moe";
+/// HF `model_type` of `config.json["text_config"]` (`Qwen4-35B-A3B`).
+pub const HF_TEXT_MODEL_TYPE_MOE: &str = "qwen4_moe_text";
 
 /// Which token mixer a decoder layer runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -843,6 +847,82 @@ impl Qwen4ExpConfig {
             with_mtp: false,
         }
     }
+
+    /// The published **Qwen4-35B-A3B** (`qwen4_moe` / `qwen4exp`) 40-layer text
+    /// configuration, spelled out.
+    ///
+    /// 40 trunk layers (30 GatedDeltaNet + 10 QSA), `hidden = 2048`, `16:2` Q/KV
+    /// heads (`head_dim = 256`), 256 routed experts + 1 shared expert (`Top-8`,
+    /// `ff = 512`), 4-stream hyper-connections (`low_rank = 256`), 1M native
+    /// context, 20B-param PLE n-gram table (`10_000_000` base, `512`-aligned,
+    /// `ple_head_dim = 128` at layer 1), plus 1 MTP layer.
+    pub fn qwen4_35b_a3b() -> Self {
+        let layer_types: Vec<LayerKind> = (0usize..40)
+            .map(|i| {
+                if (i + 1).is_multiple_of(4) {
+                    LayerKind::Indexed
+                } else {
+                    LayerKind::Linear
+                }
+            })
+            .collect();
+        let compress_ratios = layer_types
+            .iter()
+            .map(|k| match k {
+                LayerKind::Indexed => 4,
+                LayerKind::Linear => 0,
+            })
+            .collect();
+        Self {
+            vocab_size: 248320,
+            hidden_size: 2048,
+            num_hidden_layers: 40,
+            num_attention_heads: 16,
+            num_key_value_heads: 2,
+            head_dim: 256,
+            rms_norm_eps: 1e-6,
+            max_position_embeddings: 1_048_576,
+            tie_word_embeddings: false,
+            rms_norm_offset: false,
+            rope_theta: 1e7,
+            rope_dim_count: 64,
+            rope_dim_sections: vec![11, 11, 10, 0],
+            mrope_interleaved: true,
+            layer_types,
+            compress_ratios,
+            ssm_conv_kernel: 4,
+            ssm_state_size: 128,
+            ssm_group_count: 16,
+            ssm_time_step_rank: 32,
+            ssm_inner_size: 4096,
+            output_gate_sigmoid: true,
+            hc_count: 4,
+            hc_lowrank: 256,
+            indexer_n_heads: 4,
+            indexer_head_dim: 128,
+            indexer_budget: 2048,
+            indexer_compress_ratio: 4,
+            ple_layers: vec![1],
+            ple_ngram_size: 3,
+            ple_heads_per_ngram: 8,
+            ple_conv_kernel: 4,
+            ple_head_dim: 128,
+            ple_eos_token_id: 248044,
+            ple_image_token_id: 248056,
+            ngram_vocab_size_base: 10_000_000,
+            make_ngram_vocab_size_divisible_by: 512,
+            seed: 1234,
+            ple_constants: None,
+            num_experts: 256,
+            num_experts_per_tok: 8,
+            expert_ffn_size: 512,
+            shared_expert_ffn_size: 512,
+            norm_topk_prob: true,
+            expert_weights_scale: 1.0,
+            num_nextn_predict_layers: 1,
+            with_mtp: false,
+        }
+    }
 }
 
 // ─────────────────────────── GGUF ───────────────────────────
@@ -986,7 +1066,7 @@ impl Qwen4ExpConfig {
         // Reconstruct the ratios when the key was absent, so the two always
         // agree and `validate` can check them against each other.
         let compress_ratios: Vec<usize> = if compress_ratios.len() >= num_hidden_layers {
-            compress_ratios
+            compress_ratios[..num_hidden_layers].to_vec()
         } else {
             layer_types
                 .iter()
@@ -1015,6 +1095,33 @@ impl Qwen4ExpConfig {
 
         let rope_dim_sections =
             meta_u32_vec(raw, "qwen4exp.rope.dimension_sections").unwrap_or_default();
+        let hidden_size = meta_u32(raw, "qwen4exp.embedding_length")? as usize;
+        let inferred_ple_base = ple_constants
+            .as_ref()
+            .and_then(|c| c.head_vocab_sizes.first().copied())
+            .filter(|&v| v >= 1_000_000)
+            .map(|v| (v / 1_000_000) * 1_000_000)
+            .unwrap_or(if num_hidden_layers == 40 && hidden_size == 2048 {
+                10_000_000
+            } else {
+                20_000_000
+            });
+        let ngram_vocab_size_base = meta_u32_or(
+            raw,
+            "qwen4exp.ple.ngram_vocab_size_base",
+            inferred_ple_base as u32,
+        ) as u64;
+        let default_div = if ngram_vocab_size_base <= 10_000_000 {
+            512
+        } else {
+            128
+        };
+        let make_ngram_vocab_size_divisible_by = meta_u32_or(
+            raw,
+            "qwen4exp.ple.make_ngram_vocab_size_divisible_by",
+            default_div,
+        ) as u64;
+        let seed = meta_u32_or(raw, "qwen4exp.ple.seed", 1234) as u64;
 
         let cfg = Self {
             vocab_size: meta_u32(raw, "qwen4exp.vocab_size").or_else(|_| {
@@ -1024,7 +1131,7 @@ impl Qwen4ExpConfig {
                     .map(|t| t.len() as u32)
                     .context("qwen4exp: no vocab_size and no tokenizer token list")
             })? as usize,
-            hidden_size: meta_u32(raw, "qwen4exp.embedding_length")? as usize,
+            hidden_size,
             num_hidden_layers,
             num_attention_heads: meta_u32(raw, "qwen4exp.attention.head_count")? as usize,
             num_key_value_heads: meta_u32(raw, "qwen4exp.attention.head_count_kv")? as usize,
@@ -1071,9 +1178,9 @@ impl Qwen4ExpConfig {
             ple_head_dim: meta_u32_or(raw, "qwen4exp.embedding_length_per_layer_input", 0) as usize,
             ple_eos_token_id: meta_u32_or(raw, "qwen4exp.ple.eos_token_id", 0),
             ple_image_token_id: meta_u32_or(raw, "qwen4exp.ple.image_token_id", 0),
-            ngram_vocab_size_base: 20_000_000,
-            make_ngram_vocab_size_divisible_by: 128,
-            seed: 1234,
+            ngram_vocab_size_base,
+            make_ngram_vocab_size_divisible_by,
+            seed,
             ple_layers,
             ple_constants,
 
@@ -1666,5 +1773,89 @@ mod tests {
         assert_eq!(cfg.gdn_conv_dim(), 10240);
         assert_eq!(cfg.layer_kind(3), LayerKind::Indexed);
         assert!(cfg.rms_norm_offset);
+    }
+
+    #[test]
+    fn qwen4_35b_a3b_config_and_ple_hash_match_published_shape() {
+        let cfg = Qwen4ExpConfig::qwen4_35b_a3b();
+        cfg.validate().unwrap();
+        assert_eq!(cfg.num_hidden_layers, 40);
+        assert_eq!(
+            cfg.layer_types
+                .iter()
+                .filter(|k| **k == LayerKind::Linear)
+                .count(),
+            30
+        );
+        assert_eq!(
+            cfg.layer_types
+                .iter()
+                .filter(|k| **k == LayerKind::Indexed)
+                .count(),
+            10
+        );
+        assert_eq!(cfg.num_experts, 256);
+        assert_eq!(cfg.num_experts_per_tok, 8);
+        assert_eq!(cfg.gdn_conv_dim(), 8192);
+        assert_eq!(cfg.hc_dim(), 8192);
+        assert_eq!(cfg.ple_embed_dim(), 2048);
+
+        let h = PleHash::derive(&cfg, 0);
+        assert_eq!(h.n_heads, 16);
+        // `per_layer_token_embd.weight` in Qwen4-35B-A3B is [128, 160003584].
+        assert_eq!(h.padded_rows, 160_003_584);
+    }
+
+    #[test]
+    fn hf_qwen4_moe_40l_parses_cleanly() {
+        let json = r#"{
+          "model_type": "qwen4_moe",
+          "image_token_id": 248056,
+          "text_config": {
+            "model_type": "qwen4_moe_text",
+            "vocab_size": 248320,
+            "hidden_size": 2048,
+            "num_hidden_layers": 40,
+            "num_attention_heads": 16,
+            "num_key_value_heads": 2,
+            "head_dim": 256,
+            "max_position_embeddings": 1048576,
+            "full_attention_interval": 4,
+            "linear_conv_kernel_dim": 4,
+            "linear_key_head_dim": 128,
+            "linear_value_head_dim": 128,
+            "linear_num_key_heads": 16,
+            "linear_num_value_heads": 32,
+            "output_gate_type": "sigmoid",
+            "hc_count": 4,
+            "hc_lowrank": 256,
+            "indexer_n_heads": 4,
+            "indexer_head_dim": 128,
+            "indexer_budget": 2048,
+            "indexer_compress_ratio": 4,
+            "ple_layer_ids": [2],
+            "ple_embed_dim": 2048,
+            "ngram_size": 3,
+            "heads_per_ngram": 8,
+            "ngram_vocab_size_base": 10000000,
+            "make_ngram_vocab_size_divisible_by": 512,
+            "eos_token_id": 248044,
+            "num_experts": 256,
+            "num_experts_per_tok": 8,
+            "moe_intermediate_size": 512,
+            "shared_expert_intermediate_size": 512,
+            "mtp_num_hidden_layers": 1,
+            "rope_parameters": {
+              "rope_theta": 10000000.0,
+              "partial_rotary_factor": 0.25,
+              "mrope_section": [11, 11, 10],
+              "mrope_interleaved": true
+            }
+          }
+        }"#;
+        let mut cfg = Qwen4ExpConfig::from_hf_json(json).unwrap();
+        assert!(cfg.rms_norm_offset);
+        cfg.rms_norm_offset = false;
+        assert_eq!(cfg, Qwen4ExpConfig::qwen4_35b_a3b());
     }
 }

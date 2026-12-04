@@ -152,16 +152,36 @@ pub fn ngram_embeddings(
     Ok(out)
 }
 
+/// Telemetry from a [`PleRowSource`] — tracks both packed storage reads and
+/// f32 embedding bytes transferred into the step graph's `ple_embeddings.*`
+/// input.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PleTelemetry {
+    /// Total n-gram row lookups requested across steps.
+    pub rows_requested: u64,
+    /// Row lookups served from the dequantized block-window cache.
+    pub cache_hits: u64,
+    /// Packed bytes read from disk or packed RAM storage on cache misses.
+    pub packed_bytes_read: u64,
+    /// F32 embedding bytes transferred to the host gather buffer (`rows_requested * head_dim * 4`).
+    pub bytes_transferred: u64,
+}
+
 /// Where [`prepare_ple_embeddings`] reads table rows from.
 ///
-/// The row read is behind a trait because the real table is 51 billion weights:
-/// a serving path implements this over a `pread` into the GGUF (at
-/// `head_dim = 160` and `IQ4_NL`, 90 bytes per row), while a test uses
-/// [`DensePleTable`]. `&mut self` so an implementation can keep a file handle
-/// or a cache.
+/// The row read is behind a trait because the real table is 20–51 billion
+/// weights: a serving path implements this over a `pread` into the GGUF
+/// ([`GgufPleRows`]) or a RAM-resident packed table ([`RamPleRows`]), while a
+/// test uses [`DensePleTable`]. `&mut self` so an implementation can keep a file
+/// handle or a cache.
 pub trait PleRowSource {
     /// `head_dim` floats for table row `index`.
     fn row(&mut self, index: u32) -> Result<Vec<f32>>;
+
+    /// Cumulative transfer and cache statistics for this row source.
+    fn telemetry(&self) -> PleTelemetry {
+        PleTelemetry::default()
+    }
 }
 
 /// A whole n-gram table held in memory, row-major `[rows, head_dim]`.
@@ -177,62 +197,25 @@ pub struct DensePleTable {
 /// The published n-gram table name.
 pub const PLE_TABLE_TENSOR: &str = "per_layer_token_embd.weight";
 
-/// A [`PleRowSource`] that reads rows out of a GGUF without holding the table.
-///
-/// This is what makes the real checkpoint runnable. `per_layer_token_embd` is
-/// `[160, 320001536]` — 51 billion parameters, ~28 GB as the published IQ4_NL —
-/// and a decode step needs **nine** of its 320 million rows. Holding it is not
-/// an option, and neither is mapping it: borrowing tensor bytes from an mmap
-/// makes every page it touches resident, and on macOS that memory cannot be
-/// handed back without `munmap`. So this seeks and reads.
-///
-/// A row costs the quantization blocks it overlaps, not the tensor. For the
-/// published type that is exact — IQ4_NL blocks 32 elements, a row is 160, so
-/// every row is 5 whole blocks of 18 bytes: **90 bytes read per row**. Nothing
-/// here is specialized to that type, though; the block geometry comes from
-/// [`rlx_gguf::bytes_for_public`], so an f32, k-quant or i-quant table all work
-/// and a row that straddles a block boundary simply reads the two blocks.
-pub struct GgufPleRows {
-    file: std::fs::File,
-    /// Absolute file offset of the tensor's first byte.
-    base: u64,
+struct PleTableGeometry {
     dtype: rlx_gguf::GgmlType,
     head_dim: usize,
     rows: u64,
     blk_elems: usize,
     blk_bytes: usize,
-    buf: Vec<u8>,
-    /// `first_block` → that window, dequantized.
-    cache: std::collections::HashMap<u64, Vec<f32>>,
-    order: std::collections::VecDeque<u64>,
-    cache_cap: usize,
-    bytes_read: u64,
-    hits: u64,
+    base: u64,
 }
 
-impl GgufPleRows {
-    /// Open [`PLE_TABLE_TENSOR`] in `path`.
-    pub fn open(path: impl AsRef<std::path::Path>, head_dim: usize) -> Result<Self> {
-        Self::open_tensor(path, PLE_TABLE_TENSOR, head_dim)
-    }
-
-    /// Open a named tensor as the row table.
-    pub fn open_tensor(
-        path: impl AsRef<std::path::Path>,
-        tensor: &str,
-        head_dim: usize,
-    ) -> Result<Self> {
-        let path = path.as_ref();
+impl PleTableGeometry {
+    fn from_gguf_header(path: &std::path::Path, tensor: &str, head_dim: usize) -> Result<Self> {
         if head_dim == 0 {
             bail!("qwen4exp: ple head_dim must be > 0");
         }
-        // Header only: the point of this type is never to map the data.
         let header = rlx_gguf::GgufFile::header_from_path(path)
             .map_err(|e| anyhow::anyhow!("qwen4exp: reading {path:?} header: {e}"))?;
         let t = header
             .get(tensor)
             .ok_or_else(|| anyhow::anyhow!("qwen4exp: {path:?} has no tensor {tensor:?}"))?;
-        // GGML order: the innermost dimension is the row width.
         if t.shape.len() != 2 || t.shape[0] != head_dim {
             bail!(
                 "qwen4exp: {tensor} is {:?}, expected [{head_dim}, rows]",
@@ -248,47 +231,276 @@ impl GgufPleRows {
             .data_offset()
             .checked_add(t.offset)
             .ok_or_else(|| anyhow::anyhow!("qwen4exp: {tensor} offset overflows"))?;
-        let file = std::fs::File::open(path)
-            .map_err(|e| anyhow::anyhow!("qwen4exp: opening {path:?}: {e}"))?;
-        Ok(GgufPleRows {
-            file,
-            base,
+        Ok(Self {
             dtype: t.dtype,
             head_dim,
             rows,
             blk_elems,
             blk_bytes,
+            base,
+        })
+    }
+
+    fn from_raw(dtype: rlx_gguf::GgmlType, head_dim: usize, rows: u64) -> Result<Self> {
+        if head_dim == 0 {
+            bail!("qwen4exp: ple head_dim must be > 0");
+        }
+        let blk_elems = block_elements(dtype)
+            .ok_or_else(|| anyhow::anyhow!("qwen4exp: no block geometry for {dtype:?}"))?;
+        let blk_bytes = rlx_gguf::bytes_for_public(dtype, blk_elems)
+            .ok_or_else(|| anyhow::anyhow!("qwen4exp: no block size for {dtype:?}"))?;
+        Ok(Self {
+            dtype,
+            head_dim,
+            rows,
+            blk_elems,
+            blk_bytes,
+            base: 0,
+        })
+    }
+}
+
+struct PleBlockReader {
+    geom: PleTableGeometry,
+    buf: Vec<u8>,
+    cache: std::collections::HashMap<u64, Vec<f32>>,
+    order: std::collections::VecDeque<u64>,
+    cache_cap: usize,
+    telemetry: PleTelemetry,
+}
+
+impl PleBlockReader {
+    fn new(geom: PleTableGeometry) -> Self {
+        Self {
+            geom,
             buf: Vec::new(),
             cache: std::collections::HashMap::new(),
             order: std::collections::VecDeque::new(),
             cache_cap: 256,
-            bytes_read: 0,
-            hits: 0,
+            telemetry: PleTelemetry::default(),
+        }
+    }
+
+    fn set_cache_blocks(&mut self, n: usize) {
+        self.cache_cap = n;
+        self.cache.clear();
+        self.order.clear();
+    }
+
+    fn read_row<F>(&mut self, index: u32, mut fetch: F) -> Result<Vec<f32>>
+    where
+        F: FnMut(u64, &mut [u8]) -> Result<()>,
+    {
+        let idx = index as u64;
+        if idx >= self.geom.rows {
+            bail!(
+                "qwen4exp: n-gram row {idx} is past the table's {} rows",
+                self.geom.rows
+            );
+        }
+        self.telemetry.rows_requested += 1;
+        self.telemetry.bytes_transferred +=
+            (self.geom.head_dim * std::mem::size_of::<f32>()) as u64;
+
+        let first_el = idx * self.geom.head_dim as u64;
+        let blk = self.geom.blk_elems as u64;
+        let first_blk = first_el / blk;
+        let last_blk = (first_el + self.geom.head_dim as u64 - 1) / blk;
+        let n_blk = (last_blk - first_blk + 1) as usize;
+        let start = (first_el - first_blk * blk) as usize;
+
+        if self.cache_cap > 0
+            && let Some(w) = self.cache.get(&first_blk)
+            && w.len() >= start + self.geom.head_dim
+        {
+            self.telemetry.cache_hits += 1;
+            return Ok(w[start..start + self.geom.head_dim].to_vec());
+        }
+
+        let n_bytes = n_blk * self.geom.blk_bytes;
+        let rel_off = first_blk * self.geom.blk_bytes as u64;
+        self.buf.resize(n_bytes, 0);
+        fetch(rel_off, &mut self.buf)?;
+        self.telemetry.packed_bytes_read += n_bytes as u64;
+
+        let window = rlx_gguf::dequant_typed(
+            self.geom.dtype,
+            &self.buf,
+            n_blk * self.geom.blk_elems,
+            PLE_TABLE_TENSOR,
+        )
+        .map_err(|e| anyhow::anyhow!("qwen4exp: dequantizing n-gram row {idx}: {e}"))?;
+        let out = window[start..start + self.geom.head_dim].to_vec();
+        if self.cache_cap > 0 {
+            if self.order.len() == self.cache_cap
+                && let Some(old) = self.order.pop_front()
+            {
+                self.cache.remove(&old);
+            }
+            self.order.push_back(first_blk);
+            self.cache.insert(first_blk, window);
+        }
+        Ok(out)
+    }
+}
+
+/// A [`PleRowSource`] that reads rows out of a GGUF without holding the table.
+///
+/// This is what makes the real checkpoint runnable on low-RAM hosts.
+/// `per_layer_token_embd` is `[160, 320001536]` on Flash-Next (~28 GB) and
+/// `[128, 160003584]` on Qwen4-35B-A3B (~11.5 GB as published IQ4_NL), while a
+/// decode step needs only `n_heads` rows (16 × 72 = 1152 bytes read per token on
+/// Qwen4-35B-A3B). Holding it is optional (see [`RamPleRows`]), and mapping it
+/// pins touched pages in the OS cache, so this seeks and reads only the
+/// overlapping quantization blocks.
+pub struct GgufPleRows {
+    file: std::fs::File,
+    reader: PleBlockReader,
+}
+
+impl GgufPleRows {
+    /// Open [`PLE_TABLE_TENSOR`] in `path`.
+    pub fn open(path: impl AsRef<std::path::Path>, head_dim: usize) -> Result<Self> {
+        Self::open_tensor(path, PLE_TABLE_TENSOR, head_dim)
+    }
+
+    /// Open a named tensor as the row table.
+    pub fn open_tensor(
+        path: impl AsRef<std::path::Path>,
+        tensor: &str,
+        head_dim: usize,
+    ) -> Result<Self> {
+        let path = path.as_ref();
+        let geom = PleTableGeometry::from_gguf_header(path, tensor, head_dim)?;
+        let file = std::fs::File::open(path)
+            .map_err(|e| anyhow::anyhow!("qwen4exp: opening {path:?}: {e}"))?;
+        Ok(GgufPleRows {
+            file,
+            reader: PleBlockReader::new(geom),
         })
     }
 
     /// How many dequantized block windows to keep. `0` disables the cache.
     pub fn with_cache_blocks(mut self, n: usize) -> Self {
-        self.cache_cap = n;
-        self.cache.clear();
-        self.order.clear();
+        self.reader.set_cache_blocks(n);
         self
     }
 
     /// Rows in the table.
     pub fn rows(&self) -> u64 {
-        self.rows
+        self.reader.geom.rows
     }
 
-    /// Bytes actually read from the file so far — the number the whole design
-    /// exists to keep small, so it is observable rather than asserted.
+    /// Packed bytes actually read from the file so far.
     pub fn bytes_read(&self) -> u64 {
-        self.bytes_read
+        self.reader.telemetry.packed_bytes_read
+    }
+
+    /// F32 embedding bytes transferred to the host gather buffer so far.
+    pub fn bytes_transferred(&self) -> u64 {
+        self.reader.telemetry.bytes_transferred
     }
 
     /// Rows served from the window cache without touching the file.
     pub fn cache_hits(&self) -> u64 {
-        self.hits
+        self.reader.telemetry.cache_hits
+    }
+}
+
+/// A RAM-resident packed [`PleRowSource`]: loads the quantized `per_layer_token_embd`
+/// tensor into host RAM once (~11.5 GB for Qwen4-35B-A3B IQ4_NL) and dequantizes
+/// only the requested rows per step, avoiding per-token disk seeks while tracking
+/// exact [`PleTelemetry`].
+pub struct RamPleRows {
+    data: Vec<u8>,
+    reader: PleBlockReader,
+}
+
+impl RamPleRows {
+    /// Load [`PLE_TABLE_TENSOR`] from `path` into packed host RAM.
+    pub fn open(path: impl AsRef<std::path::Path>, head_dim: usize) -> Result<Self> {
+        Self::open_tensor(path, PLE_TABLE_TENSOR, head_dim)
+    }
+
+    /// Load a named 2-D tensor `[head_dim, rows]` from `path` into packed host RAM.
+    pub fn open_tensor(
+        path: impl AsRef<std::path::Path>,
+        tensor: &str,
+        head_dim: usize,
+    ) -> Result<Self> {
+        use std::io::{Read, Seek, SeekFrom};
+        let path = path.as_ref();
+        let geom = PleTableGeometry::from_gguf_header(path, tensor, head_dim)?;
+        let total_elems = (geom.rows as usize)
+            .checked_mul(geom.head_dim)
+            .ok_or_else(|| anyhow::anyhow!("qwen4exp: {tensor} element count overflows"))?;
+        let total_bytes = rlx_gguf::bytes_for_public(geom.dtype, total_elems).ok_or_else(|| {
+            anyhow::anyhow!(
+                "qwen4exp: cannot compute byte size for {tensor} ({:?}, {total_elems} elems)",
+                geom.dtype
+            )
+        })?;
+        let mut file = std::fs::File::open(path)
+            .map_err(|e| anyhow::anyhow!("qwen4exp: opening {path:?}: {e}"))?;
+        file.seek(SeekFrom::Start(geom.base))
+            .map_err(|e| anyhow::anyhow!("qwen4exp: seeking to {tensor}: {e}"))?;
+        let mut data = vec![0u8; total_bytes];
+        file.read_exact(&mut data).map_err(|e| {
+            anyhow::anyhow!("qwen4exp: reading packed {tensor} ({total_bytes} B): {e}")
+        })?;
+        Self::from_packed(data, geom.dtype, head_dim, geom.rows)
+    }
+
+    /// Construct from an in-memory packed quantized buffer `[head_dim, rows]`.
+    pub fn from_packed(
+        data: Vec<u8>,
+        dtype: rlx_gguf::GgmlType,
+        head_dim: usize,
+        rows: u64,
+    ) -> Result<Self> {
+        let geom = PleTableGeometry::from_raw(dtype, head_dim, rows)?;
+        let total_elems = (rows as usize)
+            .checked_mul(head_dim)
+            .ok_or_else(|| anyhow::anyhow!("qwen4exp: PLE element count overflows"))?;
+        let expected = rlx_gguf::bytes_for_public(dtype, total_elems)
+            .ok_or_else(|| anyhow::anyhow!("qwen4exp: unaligned PLE byte size for {dtype:?}"))?;
+        if data.len() != expected {
+            bail!(
+                "qwen4exp: RamPleRows got {} bytes, expected {expected} for [{head_dim}, {rows}] {:?}",
+                data.len(),
+                dtype
+            );
+        }
+        Ok(Self {
+            data,
+            reader: PleBlockReader::new(geom),
+        })
+    }
+
+    /// How many dequantized block windows to keep. `0` disables the cache.
+    pub fn with_cache_blocks(mut self, n: usize) -> Self {
+        self.reader.set_cache_blocks(n);
+        self
+    }
+
+    /// Packed bytes resident in host RAM.
+    pub fn packed_bytes_total(&self) -> usize {
+        self.data.len()
+    }
+
+    /// Rows in the table.
+    pub fn rows(&self) -> u64 {
+        self.reader.geom.rows
+    }
+
+    /// Packed bytes read/dequantized from the RAM slab so far.
+    pub fn bytes_read(&self) -> u64 {
+        self.reader.telemetry.packed_bytes_read
+    }
+
+    /// F32 embedding bytes transferred to the host gather buffer so far.
+    pub fn bytes_transferred(&self) -> u64 {
+        self.reader.telemetry.bytes_transferred
     }
 }
 
@@ -305,59 +517,39 @@ pub fn block_elements(dtype: rlx_gguf::GgmlType) -> Option<usize> {
 
 impl PleRowSource for GgufPleRows {
     fn row(&mut self, index: u32) -> Result<Vec<f32>> {
-        let idx = index as u64;
-        if idx >= self.rows {
-            bail!(
-                "qwen4exp: n-gram row {idx} is past the table's {} rows",
-                self.rows
-            );
-        }
-        let first_el = idx * self.head_dim as u64;
-        let blk = self.blk_elems as u64;
-        let first_blk = first_el / blk;
-        let last_blk = (first_el + self.head_dim as u64 - 1) / blk;
-        let n_blk = (last_blk - first_blk + 1) as usize;
-        let start = (first_el - first_blk * blk) as usize;
+        use std::io::{Read, Seek, SeekFrom};
+        let file = &mut self.file;
+        let base = self.reader.geom.base;
+        self.reader.read_row(index, |rel_off, dst| {
+            file.seek(SeekFrom::Start(base + rel_off))
+                .map_err(|e| anyhow::anyhow!("qwen4exp: seeking to n-gram row {index}: {e}"))?;
+            file.read_exact(dst)
+                .map_err(|e| anyhow::anyhow!("qwen4exp: reading n-gram row {index}: {e}"))?;
+            Ok(())
+        })
+    }
 
-        if self.cache_cap > 0
-            && let Some(w) = self.cache.get(&first_blk)
-            && w.len() >= start + self.head_dim
-        {
-            self.hits += 1;
-            return Ok(w[start..start + self.head_dim].to_vec());
-        }
+    fn telemetry(&self) -> PleTelemetry {
+        self.reader.telemetry
+    }
+}
 
-        let n_bytes = n_blk * self.blk_bytes;
-        let off = self.base + first_blk * self.blk_bytes as u64;
-        self.buf.resize(n_bytes, 0);
-        {
-            use std::io::{Read, Seek, SeekFrom};
-            self.file
-                .seek(SeekFrom::Start(off))
-                .map_err(|e| anyhow::anyhow!("qwen4exp: seeking to n-gram row {idx}: {e}"))?;
-            self.file
-                .read_exact(&mut self.buf)
-                .map_err(|e| anyhow::anyhow!("qwen4exp: reading n-gram row {idx}: {e}"))?;
-        }
-        self.bytes_read += n_bytes as u64;
-        let window = rlx_gguf::dequant_typed(
-            self.dtype,
-            &self.buf,
-            n_blk * self.blk_elems,
-            PLE_TABLE_TENSOR,
-        )
-        .map_err(|e| anyhow::anyhow!("qwen4exp: dequantizing n-gram row {idx}: {e}"))?;
-        let out = window[start..start + self.head_dim].to_vec();
-        if self.cache_cap > 0 {
-            if self.order.len() == self.cache_cap
-                && let Some(old) = self.order.pop_front()
-            {
-                self.cache.remove(&old);
+impl PleRowSource for RamPleRows {
+    fn row(&mut self, index: u32) -> Result<Vec<f32>> {
+        let data = &self.data;
+        self.reader.read_row(index, |rel_off, dst| {
+            let start = rel_off as usize;
+            let end = start + dst.len();
+            if end > data.len() {
+                bail!("qwen4exp: packed RAM PLE slice {start}..{end} out of bounds");
             }
-            self.order.push_back(first_blk);
-            self.cache.insert(first_blk, window);
-        }
-        Ok(out)
+            dst.copy_from_slice(&data[start..end]);
+            Ok(())
+        })
+    }
+
+    fn telemetry(&self) -> PleTelemetry {
+        self.reader.telemetry
     }
 }
 
@@ -744,5 +936,30 @@ mod tests {
             assert_eq!(emb[i * 2], *r as f32);
             assert_eq!(emb[i * 2 + 1], -(*r as f32));
         }
+    }
+
+    #[test]
+    fn ram_ple_rows_decodes_and_tracks_telemetry() {
+        let head_dim = 32usize;
+        let rows = 4u64;
+        let mut raw = Vec::new();
+        for r in 0..rows {
+            for c in 0..head_dim {
+                raw.extend_from_slice(&((r as f32) * 10.0 + c as f32).to_le_bytes());
+            }
+        }
+        let mut tbl = RamPleRows::from_packed(raw, rlx_gguf::GgmlType::F32, head_dim, rows)
+            .unwrap()
+            .with_cache_blocks(2);
+        let r1 = tbl.row(1).unwrap();
+        assert_eq!(r1[0], 10.0);
+        assert_eq!(r1[31], 41.0);
+        let r1_cached = tbl.row(1).unwrap();
+        assert_eq!(r1, r1_cached);
+        let tel = tbl.telemetry();
+        assert_eq!(tel.rows_requested, 2);
+        assert_eq!(tel.cache_hits, 1);
+        assert_eq!(tel.packed_bytes_read, 128);
+        assert_eq!(tel.bytes_transferred, 256);
     }
 }
