@@ -212,8 +212,13 @@ pub fn build_gguf_tokenizer(weights: &Path) -> Result<tokenizers::Tokenizer> {
         })
         .collect();
 
+    let pre = raw
+        .metadata
+        .get("tokenizer.ggml.pre")
+        .and_then(MetaValue::as_str);
     let bpe = BPE::builder()
         .vocab_and_merges(vocab, merges)
+        .ignore_merges(matches!(pre, Some("qwen35" | "qwen4")))
         .build()
         .map_err(|e| anyhow::anyhow!("build BPE from GGUF vocab: {e}"))?;
     let mut tok = Tokenizer::new(bpe);
@@ -221,10 +226,6 @@ pub fn build_gguf_tokenizer(weights: &Path) -> Result<tokenizers::Tokenizer> {
     // encodes without GPT-2's split; GPT-2's regex leaves runs like "\n\n"
     // as two tokens where Qwen has one (198 198 vs 271). Other vocabularies
     // keep the GPT-2 split they were built around.
-    let pre = raw
-        .metadata
-        .get("tokenizer.ggml.pre")
-        .and_then(MetaValue::as_str);
     let qwen = qwen_split_regex(pre);
     match qwen {
         Some(regex) => {
@@ -297,7 +298,7 @@ pub const QWEN35_SPLIT_REGEX: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\
 pub fn qwen_split_regex(pre: Option<&str>) -> Option<&'static str> {
     match pre? {
         "qwen2" => Some(QWEN2_SPLIT_REGEX),
-        "qwen35" => Some(QWEN35_SPLIT_REGEX),
+        "qwen35" | "qwen4" => Some(QWEN35_SPLIT_REGEX),
         _ => None,
     }
 }

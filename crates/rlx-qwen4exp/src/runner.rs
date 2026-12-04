@@ -79,8 +79,12 @@ use crate::config::{PleHash, Qwen4ExpConfig};
 use crate::decode::{
     DecodeNames, DecodeSession, ScanState, build_qwen4exp_step_flow, build_qwen4exp_step_flow_with,
 };
-use crate::flow::{OutputKind, ROPE_COS_INPUT, ROPE_SIN_INPUT};
-use crate::ple::{GgufPleRows, PLE_TABLE_TENSOR, PleRowSource, ngram_embeddings, ple_embed_input};
+use crate::flow::{EMBED_KEY, OutputKind, ROPE_COS_INPUT, ROPE_SIN_INPUT};
+use crate::merged::SplitMergedSource;
+use crate::ple::{
+    GgufPleRows, PLE_TABLE_TENSOR, PleRowSource, PleTelemetry, RamPleRows, ngram_embeddings,
+    ple_embed_input,
+};
 use crate::rope::{mrope_tables, text_section_pos};
 
 /// Where the scan state can live on `device`.
@@ -118,12 +122,18 @@ pub struct RunnerOptions {
     pub scan: Option<ScanState>,
     /// Where the n-gram table lives, when it is not in the file being opened.
     ///
-    /// [`Qwen4ExpRunner::open`] attaches a [`GgufPleRows`] over the model file
-    /// itself when it carries `per_layer_token_embd.weight`. The published
-    /// checkpoint is split across shards, so point this at whichever one holds
-    /// the table. An explicit path that cannot be opened is an error, not a
-    /// silent fallback.
+    /// [`Qwen4ExpRunner::open`] attaches a [`GgufPleRows`] (or [`RamPleRows`]
+    /// when [`Self::ple_ram_resident`] is set) over the model file itself or a
+    /// sibling `-0000N-of-000MM.gguf` shard when it carries
+    /// `per_layer_token_embd.weight`. An explicit path that cannot be opened is
+    /// an error, not a silent fallback.
     pub ple_table: Option<std::path::PathBuf>,
+    /// Keep the quantized `per_layer_token_embd.weight` table resident in host
+    /// RAM ([`RamPleRows`]) instead of seeking on disk ([`GgufPleRows`]).
+    pub ple_ram_resident: bool,
+    /// Keep `token_embd.weight` in host RAM and pass `inputs_embeds` into the
+    /// step graph, saving ~1.9–2.5 GiB of device VRAM.
+    pub host_embed: bool,
 }
 
 impl RunnerOptions {
@@ -137,12 +147,28 @@ impl RunnerOptions {
             packed: true,
             scan: None,
             ple_table: None,
+            ple_ram_resident: false,
+            host_embed: false,
         }
     }
 
     /// Read the n-gram table from `path` rather than from the model file.
     pub fn ple_table(mut self, path: impl Into<std::path::PathBuf>) -> Self {
         self.ple_table = Some(path.into());
+        self
+    }
+
+    /// Load `per_layer_token_embd.weight` into packed host RAM instead of
+    /// seeking on disk per step.
+    pub fn ple_ram_resident(mut self, yes: bool) -> Self {
+        self.ple_ram_resident = yes;
+        self
+    }
+
+    /// Keep `token_embd.weight` on the host and feed `inputs_embeds` into the
+    /// graph instead of keeping the embedding table in device memory.
+    pub fn host_embed(mut self, yes: bool) -> Self {
+        self.host_embed = yes;
         self
     }
 
@@ -179,7 +205,7 @@ struct Graph {
     chunk: usize,
 }
 
-/// A compiled Qwen3.8-Flash-Next ready to be driven token by token.
+/// A compiled Qwen4 (`qwen4exp`) model ready to be driven token by token.
 pub struct Qwen4ExpRunner {
     cfg: Qwen4ExpConfig,
     device: Device,
@@ -191,6 +217,10 @@ pub struct Qwen4ExpRunner {
     ple: Option<Box<dyn PleRowSource + Send>>,
     /// `ple_layer_index` for each PLE module, in layer order.
     ple_modules: Vec<usize>,
+    /// Cumulative f32 bytes transferred into `ple_embeddings.*` graph inputs.
+    ple_bytes_transferred: u64,
+    /// Optional host-resident token embedding table `[vocab_size, hidden_size]`.
+    embed_host: Option<Vec<f32>>,
     consumed: usize,
     scan: ScanState,
     /// Kept so [`Qwen4ExpRunner::reset`] can rebuild the session without
@@ -223,8 +253,33 @@ impl Qwen4ExpRunner {
         let mut me = {
             let mut loader = rlx_core::weight_loader::load_from_path(path_str(path)?)
                 .with_context(|| format!("qwen4exp: opening {path:?}"))?;
-            let built = Self::build(&cfg, loader.as_mut(), opts.packed, cap, 1, scan)?;
-            Self::assemble(cfg, &opts, cap, built, 1)?
+            let embed_host = if opts.host_embed {
+                let (emb, shape) = loader
+                    .take(EMBED_KEY)
+                    .with_context(|| format!("qwen4exp: loading host {EMBED_KEY}"))?;
+                if shape != [cfg.vocab_size, cfg.hidden_size] {
+                    bail!(
+                        "qwen4exp: {EMBED_KEY} has shape {shape:?}, expected [{}, {}]",
+                        cfg.vocab_size,
+                        cfg.hidden_size
+                    );
+                }
+                Some(emb)
+            } else {
+                None
+            };
+            let built = Self::build(
+                &cfg,
+                loader.as_mut(),
+                opts.packed,
+                cap,
+                1,
+                scan,
+                opts.host_embed,
+            )?;
+            let mut r = Self::assemble(cfg, &opts, cap, built, 1)?;
+            r.embed_host = embed_host;
+            r
         };
 
         if opts.prefill_chunk > 1 {
@@ -233,8 +288,15 @@ impl Qwen4ExpRunner {
             let mut loader = rlx_core::weight_loader::load_from_path(path_str(path)?)
                 .with_context(|| format!("qwen4exp: re-opening {path:?} for prefill"))?;
             let chunk = opts.prefill_chunk;
-            let (model, layout) =
-                Self::build(&me.cfg, loader.as_mut(), opts.packed, cap, chunk, scan)?;
+            let (model, layout) = Self::build(
+                &me.cfg,
+                loader.as_mut(),
+                opts.packed,
+                cap,
+                chunk,
+                scan,
+                opts.host_embed,
+            )?;
             me.prefill = Some(Graph {
                 compiled: compile_built(model, opts.device)?,
                 chunk,
@@ -242,21 +304,31 @@ impl Qwen4ExpRunner {
             me.prefill_layout = Some(layout);
         }
 
-        // The table is 28 GB and nine of its rows are wanted per step, so it is
-        // never a graph parameter — attach a reader over it instead.
+        // The table is 11.5–28 GB and only n_heads rows are wanted per step,
+        // so it is never a graph parameter — attach a lazy or RAM-resident
+        // reader over it instead.
         if !me.ple_modules.is_empty() {
             let hd = me.cfg.ple_head_dim;
+            let open_ple = |p: &Path| -> Result<Box<dyn PleRowSource + Send>> {
+                if opts.ple_ram_resident {
+                    Ok(Box::new(RamPleRows::open(p, hd)?))
+                } else {
+                    Ok(Box::new(GgufPleRows::open(p, hd)?))
+                }
+            };
             match opts.ple_table.as_deref() {
                 Some(explicit) => {
-                    me.ple = Some(Box::new(GgufPleRows::open(explicit, hd).with_context(
-                        || format!("qwen4exp: opening the n-gram table at {explicit:?}"),
-                    )?));
+                    me.ple = Some(open_ple(explicit).with_context(|| {
+                        format!("qwen4exp: opening the n-gram table at {explicit:?}")
+                    })?);
                 }
-                // Not in this shard is the normal case for a split checkpoint,
-                // so stay quiet here and let the first step name the fix.
                 None => {
-                    if let Ok(rows) = GgufPleRows::open(path, hd) {
-                        me.ple = Some(Box::new(rows));
+                    if let Ok(rows) = open_ple(path) {
+                        me.ple = Some(rows);
+                    } else if let Some(sibling) = discover_split_ple_shard(path, hd) {
+                        me.ple = Some(open_ple(&sibling).with_context(|| {
+                            format!("qwen4exp: opening sibling n-gram shard {sibling:?}")
+                        })?);
                     }
                 }
             }
@@ -282,7 +354,8 @@ impl Qwen4ExpRunner {
         }
         let cap = Self::resolve_cap(&cfg, &opts)?;
         let scan = opts.scan.unwrap_or(ScanState::Portable);
-        let built = build_qwen4exp_step_flow(&cfg, weights, cap, 1, OutputKind::Logits, scan)?;
+        let mut split = SplitMergedSource::new(&cfg, weights);
+        let built = build_qwen4exp_step_flow(&cfg, &mut split, cap, 1, OutputKind::Logits, scan)?;
         Self::assemble(cfg, &opts, cap, built, 1)
     }
 
@@ -305,10 +378,12 @@ impl Qwen4ExpRunner {
         }
         let cap = Self::resolve_cap(&cfg, &opts)?;
         let scan = opts.scan.unwrap_or(ScanState::Portable);
+        let mut split_dec = SplitMergedSource::new(&cfg, decode_weights);
         let decode =
-            build_qwen4exp_step_flow(&cfg, decode_weights, cap, 1, OutputKind::Logits, scan)?;
+            build_qwen4exp_step_flow(&cfg, &mut split_dec, cap, 1, OutputKind::Logits, scan)?;
+        let mut split_pre = SplitMergedSource::new(&cfg, prefill_weights);
         let (pmodel, plarge) =
-            build_qwen4exp_step_flow(&cfg, prefill_weights, cap, chunk, OutputKind::Logits, scan)?;
+            build_qwen4exp_step_flow(&cfg, &mut split_pre, cap, chunk, OutputKind::Logits, scan)?;
         let mut me = Self::assemble(cfg, &opts, cap, decode, 1)?;
         me.prefill = Some(Graph {
             compiled: compile_built(pmodel, opts.device)?,
@@ -348,6 +423,20 @@ impl Qwen4ExpRunner {
         self.session.state_bytes()
     }
 
+    /// Cumulative PLE lookup & transfer telemetry.
+    pub fn ple_telemetry(&self) -> PleTelemetry {
+        let mut tel = self.ple.as_ref().map(|p| p.telemetry()).unwrap_or_default();
+        if tel.bytes_transferred == 0 {
+            tel.bytes_transferred = self.ple_bytes_transferred;
+        }
+        tel
+    }
+
+    /// Total f32 PLE embedding bytes transferred into step graph inputs so far.
+    pub fn ple_bytes_transferred(&self) -> u64 {
+        self.ple_bytes_transferred
+    }
+
     /// Clear the cache and the n-gram history.
     ///
     /// Fails under [`ScanState::InPlace`]: the scan param is zeroed at compile
@@ -362,6 +451,7 @@ impl Qwen4ExpRunner {
         }
         self.session = DecodeSession::new(&self.cfg, self.layout.clone(), self.cap);
         self.consumed = 0;
+        self.ple_bytes_transferred = 0;
         Ok(())
     }
 
@@ -470,9 +560,11 @@ impl Qwen4ExpRunner {
         cap: usize,
         chunk: usize,
         scan: ScanState,
+        host_embed: bool,
     ) -> Result<(rlx_flow::BuiltModel, crate::decode::DecodeLayout)> {
         if packed {
-            let mut src = rlx_core::flow_bridge::PackedWeightLoaderSource(loader);
+            let mut inner = rlx_core::flow_bridge::PackedWeightLoaderSource(loader);
+            let mut src = SplitMergedSource::new(cfg, &mut inner);
             build_qwen4exp_step_flow_with(
                 cfg,
                 &mut src,
@@ -480,11 +572,12 @@ impl Qwen4ExpRunner {
                 chunk,
                 OutputKind::Logits,
                 scan,
-                false,
+                host_embed,
             )
         } else {
             let mut map = rlx_core::weight_map::WeightMap::from_weight_loader_dequant_all(loader)?;
-            let mut src = rlx_core::flow_util::WeightMapSource(&mut map);
+            let mut inner = rlx_core::flow_util::WeightMapSource(&mut map);
+            let mut src = SplitMergedSource::new(cfg, &mut inner);
             build_qwen4exp_step_flow_with(
                 cfg,
                 &mut src,
@@ -492,7 +585,7 @@ impl Qwen4ExpRunner {
                 chunk,
                 OutputKind::Logits,
                 scan,
-                false,
+                host_embed,
             )
         }
     }
@@ -526,6 +619,8 @@ impl Qwen4ExpRunner {
             prefill: None,
             ple: None,
             ple_modules,
+            ple_bytes_transferred: 0,
+            embed_host: None,
             consumed: 0,
             scan,
             layout,
@@ -587,9 +682,21 @@ impl Qwen4ExpRunner {
                 let emb = ngram_embeddings(&hash, &toks, &history, self.cfg.ple_head_dim, |r| {
                     rows.row(r)
                 })?;
+                self.ple_bytes_transferred += (emb.len() * std::mem::size_of::<f32>()) as u64;
                 ple_bufs.push((ple_embed_input(idx), emb));
             }
         }
+
+        let host_embeds = self.embed_host.as_ref().map(|table| {
+            let h = self.cfg.hidden_size;
+            let mut out = Vec::with_capacity(chunk * h);
+            for &tok in &toks {
+                let row = (tok as usize).min(self.cfg.vocab_size.saturating_sub(1));
+                let off = row * h;
+                out.extend_from_slice(&table[off..off + h]);
+            }
+            out
+        });
 
         self.session.set_real_len(real)?;
         let graph = if chunk == 1 {
@@ -603,6 +710,9 @@ impl Qwen4ExpRunner {
             (ROPE_COS_INPUT, cos.as_slice()),
             (ROPE_SIN_INPUT, sin.as_slice()),
         ];
+        if let Some(embeds) = host_embeds.as_ref() {
+            inputs.push(("inputs_embeds", embeds.as_slice()));
+        }
         for (name, buf) in &ple_bufs {
             inputs.push((name.as_str(), buf.as_slice()));
         }
@@ -661,4 +771,30 @@ impl LmRunner for Qwen4ExpRunner {
 fn path_str(p: &Path) -> Result<&str> {
     p.to_str()
         .ok_or_else(|| anyhow::anyhow!("qwen4exp: {p:?} is not valid UTF-8"))
+}
+
+/// Probe sibling split GGUF shards (`-00001-of-000NN.gguf` -> `-00002-of-000NN.gguf`, …)
+/// for [`PLE_TABLE_TENSOR`] when shard 1 does not carry it directly.
+fn discover_split_ple_shard(first_shard: &Path, head_dim: usize) -> Option<std::path::PathBuf> {
+    let name = first_shard.file_name()?.to_str()?;
+    let stem = name.strip_suffix(".gguf")?;
+    let of_pos = stem.rfind("-of-")?;
+    let total_str = &stem[of_pos + 4..];
+    let total: usize = total_str.parse().ok()?;
+    let prefix_and_idx = &stem[..of_pos];
+    let dash_pos = prefix_and_idx.rfind('-')?;
+    let prefix = &prefix_and_idx[..dash_pos + 1];
+    let idx_width = prefix_and_idx.len() - (dash_pos + 1);
+    let dir = first_shard.parent()?;
+    for shard in 2..=total {
+        let candidate = dir.join(format!("{prefix}{shard:0idx_width$}-of-{total_str}.gguf"));
+        if candidate.is_file()
+            && let Ok(hdr) = rlx_gguf::GgufFile::header_from_path(&candidate)
+            && let Some(t) = hdr.get(PLE_TABLE_TENSOR)
+            && t.shape.first().copied() == Some(head_dim)
+        {
+            return Some(candidate);
+        }
+    }
+    None
 }

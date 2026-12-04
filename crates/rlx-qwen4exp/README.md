@@ -370,6 +370,16 @@ Not done:
   [`vit`](src/vit/) refuses a mmproj declaring one rather than dropping the
   features; video would need the two patch kernels fed *different* frames
   instead of the same one.
-* **No tokenizer or chat template.** The GGUF carries a `qwen35`-pre BPE
-  vocabulary and a chat template with this model's `reasoning_effort` system
-  injection; neither is wired here.
+* **No tokenizer or chat template (update: now wired under feature `tokenizer`, default on).** `Qwen4Tokenizer` and `render_qwen4_chat` wrap `rlx-core`'s GGUF/HF BPE loader (`qwen4` / `qwen35` pre-tokenizer with `ignore_merges`) and `ReasoningEffort` (`xhigh` / `high` / `low` / `off`).
+
+## Qwen4-35B-A3B (`40L`, `qwen4_moe` / `qwen4exp`) Notes
+
+`Qwen4ExpConfig::qwen4_35b_a3b()` adds the 40-layer `Qwen4-35B-A3B` model family alongside `Qwen3.8-Flash-Next`:
+
+* **Trunk geometry:** 40 layers (30 GatedDeltaNet + 10 QSA at layers `3, 7, ..., 39`), `hidden_size = 2048`, `16` Q / `2` KV heads (`head_dim = 256`, `rope_dim_count = 64`), `256` routed + `1` shared expert (`Top-8`, `ff = 512`), `4`-stream hyper-connections (`hc_lowrank = 256`), `1M` context.
+* **20B PLE / Engram table:** Layer `1` (0-based; `ple_layer_ids = [2]` in HF), `16` heads × `128` dim (`ngram_vocab_size_base = 10_000_000`, `make_ngram_vocab_size_divisible_by = 512`, `padded_rows = 160_003_584`, `11.5 GB` in `IQ4_NL`). Supported via lazy disk [`GgufPleRows`] or RAM-resident packed [`RamPleRows`] (`RunnerOptions::ple_ram_resident`), with explicit `ple_bytes_transferred` telemetry on `Qwen4ExpRunner`.
+* **Merged GGUF tensors:** Official `llama.cpp` / Unsloth GGUF conversions merge `attn_qkv_gate`, `ssm_beta_alpha`, `hc_attn_down_inject`, and `hc_ffn_down_inject` along `out_dim` (`ne1`). `SplitMergedSource` splits them transparently at the `WeightSource` seam without re-quantizing.
+* **NVFP4 (`modelopt` mixed-precision safetensors):** Uses `NVFP4` (`group_size = 16`) on routed `mlp.experts` and `FP8` on `layers.1.ple.ple_embedding.ngram_embedding` while keeping `linear_attn`, `self_attn`, `hc`, `shared_expert`, and `mtp` unquantized; loading safetensors `NVFP4` directly requires translating HF safetensors keys + `weight_scale` / `weight_scale_2` (GGUF `UD-IQ4_XS` rides `PackedWeightLoaderSource` + CUDA `dequant_gguf` directly).
+* **DFlash2 & MTP speculative decoding:**
+  * **MTP (`blk.40`):** Shipped either in-file (`UD-IQ4_XS` `block_count = 41`) or standalone (`mtp-Qwen4-35B-A3B-Q8_0.gguf`). `SplitMergedSource` + `mtp::build_qwen4exp_mtp_flow` consumes the trunk's `OutputKind::HcResidual` (`[1, seq, 8192]`) directly.
+  * **DFlash2 (`DFlash2DraftModel`):** 5-layer `qwen3` sliding-window drafter (`block_size = 8`, `hidden_size = 2048`, `16` Q / `2` KV heads × `128`, `mask_token_id = 248077`, `conv_kernel_size = 2`, `conv_group_size = 16`, `selector_rank = 256`, `selector_top_k = 16`) tapping trunk layers `[19, 23, 27, 31, 35]` (all five are QSA full-attention layers in the 40-layer trunk). Compatible with `rlx-dflash`'s DFlash2 architecture once trunk layer-tap extraction is wired and `DFlash2DraftModel` safetensors are converted/loaded.

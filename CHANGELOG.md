@@ -4,6 +4,14 @@
 
 ### Added
 
+- `rlx-qwen4exp`: 40-layer `Qwen4-35B-A3B` (`qwen4_moe`) GGUF and config
+  support (`Qwen4ExpConfig::qwen4_35b_a3b`), `SplitMergedSource` for merged
+  GGUF tensors (`attn_qkv_gate`, `ssm_beta_alpha`, `hc_*_down_inject`),
+  RAM-resident packed PLE table (`RamPleRows` with lookup telemetry), BPE
+  tokenizer and chat template (`Qwen4Tokenizer`, `render_qwen4_chat`), and
+  `examples/qwen4_bench.rs` (`model_registry` / `tokenizer` updated in
+  `rlx-models-core`).
+
 - `rlx-qwen35`: prefix reuse. Greedy, batch-1 `generate` keeps the state
   right after each prompt; a prompt that extends it by at most 512 tokens
   (`RLX_QWEN35_PREFIX_REUSE_MAX_NEW`) processes only the new ones, in chunks

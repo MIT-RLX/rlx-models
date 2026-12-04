@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Qwen3.8-Flash-Next (qwen4exp) — hyper-connection residuals, GatedDeltaNet + QSA attention, PLE n-gram embeddings and a 512-expert MoE — for RLX"
+description = "Qwen3.8-Flash-Next & Qwen4-35B-A3B (qwen4exp) — hyper-connection residuals, GatedDeltaNet + QSA attention, PLE n-gram embeddings and MoE — for RLX"
 keywords.workspace = true
 categories.workspace = true
 repository.workspace = true
@@ -38,7 +38,9 @@ rlx-qwen35 = { workspace = true }
 workspace = true
 
 [features]
-default = []
+default = ["tokenizer"]
+# Host-side BPE tokenizer + Qwen4 chat template (delegates to `rlx-core/tokenizer`).
+tokenizer = ["rlx-core/tokenizer"]
 # The vision tower (`vit`) and the multimodal seam (`vision`): mmproj load,
 # image encode, embedding splice, 3-D M-RoPE. Off by default so a text-only
 # build does not pay for the convolution and image-preprocessing code.
@@ -54,7 +56,7 @@ coreml = ["rlx-runtime/coreml", "rlx-core/coreml"]
 # `runner::scan_state_for`, which only promotes CPU/Metal/wgpu.
 tpu = ["rlx-runtime/tpu", "rlx-core/tpu"]
 all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan", "coreml"]
-full = ["vision", "all-backends"]
+full = ["tokenizer", "vision", "all-backends"]
 macos-gpu = ["metal", "mlx", "gpu", "coreml"]
 nvidia-gpu = ["cuda"]
 amd-gpu = ["rocm"]

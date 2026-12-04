@@ -150,6 +150,7 @@ pub mod flow;
 pub mod gdn;
 pub mod hc;
 pub mod indexer;
+pub mod merged;
 pub mod moe;
 pub mod mtp;
 pub mod paged_moe;
@@ -157,6 +158,7 @@ pub mod ple;
 pub mod rope;
 pub mod runner;
 pub mod synth;
+pub mod tokenizer;
 #[cfg(feature = "vision")]
 pub mod vision;
 #[cfg(feature = "vision")]
@@ -164,8 +166,8 @@ pub mod vit;
 
 pub use attention::{AttnCache, AttnCacheOut, AttnDims};
 pub use config::{
-    ACCEPTED_ARCHES, HF_MODEL_TYPE, HF_TEXT_MODEL_TYPE, LayerKind, PleConstants, PleHash,
-    Qwen4ExpConfig,
+    ACCEPTED_ARCHES, HF_MODEL_TYPE, HF_MODEL_TYPE_MOE, HF_TEXT_MODEL_TYPE, HF_TEXT_MODEL_TYPE_MOE,
+    LayerKind, PleConstants, PleHash, Qwen4ExpConfig,
 };
 pub use decode::{
     ATTN_MASK_INPUT, DecodeLayout, DecodeNames, DecodeSession, ScanState,
@@ -180,17 +182,28 @@ pub use flow::{
 pub use gdn::{GdnDims, GdnState, GdnStateOut};
 pub use hc::HcDims;
 pub use indexer::QsaDims;
+pub use merged::SplitMergedSource;
 pub use moe::MoeDims;
 pub use mtp::{
     HC_RESIDUAL_INPUT, MtpDims, MtpOut, build_qwen4exp_head_flow, build_qwen4exp_mtp_flow,
     build_qwen4exp_mtp_flow_with, emit_mtp_block, mtp_dims,
 };
 pub use ple::{
-    DensePleTable, PLE_EMBED_INPUT, PleDims, PleRowSource, ngram_embeddings, ngram_rows,
-    ngram_rows_with_history, ple_embed_input, prepare_ple_embeddings,
+    DensePleTable, GgufPleRows, PLE_EMBED_INPUT, PleDims, PleRowSource, PleTelemetry, RamPleRows,
+    ngram_embeddings, ngram_rows, ngram_rows_with_history, ple_embed_input, prepare_ple_embeddings,
+};
+#[cfg(feature = "tokenizer")]
+pub use tokenizer::Qwen4Tokenizer;
+pub use tokenizer::{
+    ChatTurn, QWEN4_BOS_TOKEN_ID, QWEN4_IM_END_TOKEN_ID, QWEN4_IM_START_TOKEN_ID, ReasoningEffort,
+    render_qwen4_chat,
 };
 
-/// HuggingFace repo this crate targets.
+/// HuggingFace repo this crate targets (`Qwen3.8-Flash-Next`).
 pub const HF_MODEL_ID: &str = "Qwen/Qwen3.8-Flash-Next";
-/// Pre-quantized GGUF conversions.
+/// Pre-quantized GGUF conversions (`Qwen3.8-Flash-Next`).
 pub const GGUF_MODEL_ID: &str = "unsloth/Qwen3.8-Flash-Next-GGUF";
+/// HuggingFace repo for the 40-layer Qwen4-35B-A3B checkpoint.
+pub const HF_MODEL_ID_35B: &str = "Qwen/Qwen4-35B-A3B";
+/// Pre-quantized GGUF conversions for Qwen4-35B-A3B.
+pub const GGUF_MODEL_ID_35B: &str = "unsloth/Qwen4-35B-A3B-GGUF";

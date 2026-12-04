@@ -354,3 +354,17 @@ fn close(a: &[f32], b: &[f32], what: &str) {
         max_abs / scale
     );
 }
+
+#[test]
+fn runner_tracks_ple_bytes_transferred() {
+    let cfg = cfg();
+    let mut opts = RunnerOptions::new(dev());
+    opts.cap = 16;
+    let mut run = runner(&cfg, opts);
+    assert_eq!(run.ple_bytes_transferred(), 0);
+    let _ = run.prefill_logits(&TOKENS[..2]).expect("prefill");
+    let _ = run.decode_logits(7).expect("decode");
+    let expected = (3 * cfg.ple_embed_dim() * std::mem::size_of::<f32>()) as u64;
+    assert_eq!(run.ple_bytes_transferred(), expected);
+    assert_eq!(run.ple_telemetry().bytes_transferred, expected);
+}
