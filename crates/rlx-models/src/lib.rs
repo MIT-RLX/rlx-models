@@ -72,6 +72,10 @@ pub mod vision_flow {
 pub mod dinov2 {
     pub use rlx_dinov2::*;
 }
+#[cfg(feature = "orthoslam")]
+pub mod orthoslam {
+    pub use rlx_orthoslam::*;
+}
 #[cfg(feature = "dinov3")]
 pub mod dinov3 {
     pub use rlx_dinov3::*;
@@ -79,6 +83,10 @@ pub mod dinov3 {
 #[cfg(feature = "depth-pro2")]
 pub mod depth_pro2 {
     pub use rlx_depth_pro2::*;
+}
+#[cfg(feature = "loopmap")]
+pub mod loopmap {
+    pub use rlx_loopmap::*;
 }
 #[cfg(feature = "trellis2")]
 pub mod trellis2 {
@@ -303,6 +311,10 @@ pub mod vad {
 #[cfg(feature = "ten-vad")]
 pub mod ten_vad {
     pub use rlx_ten_vad::*;
+}
+#[cfg(feature = "dpdfnet")]
+pub mod dpdfnet {
+    pub use rlx_dpdfnet::*;
 }
 #[cfg(feature = "nmfp")]
 pub mod nmfp {

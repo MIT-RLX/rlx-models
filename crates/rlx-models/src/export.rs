@@ -141,6 +141,8 @@ pub fn register_builtin_exporters() {
         rlx_bioclip2::export::register();
         #[cfg(feature = "ten-vad")]
         rlx_ten_vad::export::register();
+        #[cfg(feature = "dpdfnet")]
+        rlx_dpdfnet::export::register();
         #[cfg(feature = "moonshine-streaming")]
         rlx_moonshine_streaming::export::register();
         #[cfg(feature = "kokoro")]

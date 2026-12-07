@@ -29,6 +29,7 @@ rlx-vision = { workspace = true, optional = true }
 rlx-dinov2 = { workspace = true, optional = true }
 rlx-dinov3 = { workspace = true, optional = true }
 rlx-depth-pro2 = { workspace = true, optional = true }
+rlx-loopmap = { workspace = true, optional = true }
 rlx-trellis2 = { workspace = true, optional = true }
 rlx-uni2 = { workspace = true, optional = true }
 rlx-hoct = { workspace = true, optional = true }
@@ -83,6 +84,7 @@ rlx-wespeaker = { workspace = true, optional = true }
 rlx-whisper = { workspace = true, optional = true, features = ["tokenizer", "timestamps"] }
 rlx-vad = { workspace = true, optional = true }
 rlx-ten-vad = { workspace = true, optional = true }
+rlx-dpdfnet = { workspace = true, optional = true }
 rlx-nmfp = { workspace = true, optional = true }
 rlx-wake = { workspace = true, optional = true }
 rlx-wakeword-core = { workspace = true, optional = true }
@@ -151,6 +153,7 @@ rlx-fireredaudio = { workspace = true, optional = true }
 rlx-minicpm5 = { workspace = true, optional = true, features = ["tokenizer"] }
 rlx-nanbeige = { workspace = true, optional = true, features = ["tokenizer"] }
 rlx-neuralhash = { workspace = true, optional = true }
+rlx-orthoslam = { workspace = true, optional = true }
 rlx-upscale = { workspace = true, optional = true }
 rlx-birefnet = { workspace = true, optional = true }
 rlx-subject-lift = { workspace = true, optional = true }
@@ -235,6 +238,8 @@ vision = ["dep:rlx-vision"]
 dinov2 = ["dep:rlx-dinov2"]
 dinov3 = ["dep:rlx-dinov3"]
 depth-pro2 = ["dep:rlx-depth-pro2"]
+# LoopMap structure-from-motion (looped VGGT-Omega) + its post-training.
+loopmap = ["dep:rlx-loopmap"]
 trellis2 = ["dep:rlx-trellis2"]
 uni2 = ["dep:rlx-uni2"]
 hoct = ["dep:rlx-hoct"]
@@ -290,6 +295,7 @@ fireredaudio = ["dep:rlx-fireredaudio"]
 minicpm5 = ["dep:rlx-minicpm5"]
 nanbeige = ["dep:rlx-nanbeige"]
 neuralhash = ["dep:rlx-neuralhash"]
+orthoslam = ["dep:rlx-orthoslam"]
 upscale = ["dep:rlx-upscale"]
 birefnet = ["dep:rlx-birefnet"]
 subject-lift = ["dep:rlx-subject-lift"]
@@ -375,6 +381,7 @@ export = [
     "rlx-mimi?/export",
     "rlx-bioclip2?/export",
     "rlx-ten-vad?/export",
+    "rlx-dpdfnet?/export",
     "rlx-moonshine-streaming?/export",
     "rlx-kokoro?/export",
     "rlx-piper?/export",
@@ -435,6 +442,7 @@ export = [
 ]
 vad = ["dep:rlx-vad"]
 ten-vad = ["dep:rlx-ten-vad"]
+dpdfnet = ["dep:rlx-dpdfnet"]
 # NMFP neural music fingerprinting (TF checkpoints read natively).
 nmfp = ["dep:rlx-nmfp"]
 wake = ["dep:rlx-wake"]
@@ -527,6 +535,7 @@ runner = [
     "dinov2",
     "dinov3",
     "depth-pro2",
+    "loopmap",
     "uni2",
     "vjepa2",
     "flux2",
@@ -592,6 +601,7 @@ asr = [
     "nemotron-asr",
     "vad",
     "ten-vad",
+    "dpdfnet",
     "diarize",
     "aec",
     "wakeword",
@@ -675,6 +685,7 @@ metal = [
     "rlx-dinov2?/metal",
     "rlx-dinov3?/metal",
     "rlx-depth-pro2?/metal",
+    "rlx-loopmap?/metal",
     "rlx-trellis2?/metal",
     "rlx-uni2?/metal",
     "rlx-hoct?/metal",
@@ -744,6 +755,7 @@ metal = [
     "rlx-vibevoice-asr?/metal",
     "rlx-vad?/metal",
     "rlx-ten-vad?/metal",
+    "rlx-dpdfnet?/metal",
     "rlx-nmfp?/metal",
     "rlx-nemotron-asr?/metal",
     "rlx-funasr?/metal",
@@ -776,6 +788,7 @@ mlx = [
     "rlx-dinov2?/mlx",
     "rlx-dinov3?/mlx",
     "rlx-depth-pro2?/mlx",
+    "rlx-loopmap?/mlx",
     "rlx-trellis2?/mlx",
     "rlx-uni2?/mlx",
     "rlx-hoct?/mlx",
@@ -845,6 +858,7 @@ mlx = [
     "rlx-vibevoice-asr?/mlx",
     "rlx-vad?/mlx",
     "rlx-ten-vad?/mlx",
+    "rlx-dpdfnet?/mlx",
     "rlx-nmfp?/mlx",
     "rlx-nemotron-asr?/mlx",
     "rlx-funasr?/mlx",
@@ -913,6 +927,7 @@ gpu = [
     "rlx-dinov2?/gpu",
     "rlx-dinov3?/gpu",
     "rlx-depth-pro2?/gpu",
+    "rlx-loopmap?/gpu",
     "rlx-trellis2?/gpu",
     "rlx-uni2?/gpu",
     "rlx-hoct?/gpu",
@@ -978,6 +993,7 @@ gpu = [
     "rlx-vibevoice-asr?/gpu",
     "rlx-vad?/gpu",
     "rlx-ten-vad?/gpu",
+    "rlx-dpdfnet?/gpu",
     "rlx-nmfp?/gpu",
     "rlx-nemotron-asr?/gpu",
     "rlx-funasr?/gpu",
@@ -1016,6 +1032,7 @@ vulkan = [
     "rlx-dinov2?/vulkan",
     "rlx-dinov3?/vulkan",
     "rlx-depth-pro2?/vulkan",
+    "rlx-loopmap?/vulkan",
     "rlx-trellis2?/vulkan",
     "rlx-uni2?/vulkan",
     "rlx-hoct?/vulkan",
@@ -1069,6 +1086,7 @@ vulkan = [
     "rlx-vibevoice-asr?/vulkan",
     "rlx-vad?/vulkan",
     "rlx-ten-vad?/vulkan",
+    "rlx-dpdfnet?/vulkan",
     "rlx-nmfp?/vulkan",
     "rlx-nemotron-asr?/vulkan",
     "rlx-funasr?/vulkan",
@@ -1101,6 +1119,7 @@ cuda = [
     "rlx-dinov2?/cuda",
     "rlx-dinov3?/cuda",
     "rlx-depth-pro2?/cuda",
+    "rlx-loopmap?/cuda",
     "rlx-trellis2?/cuda",
     "rlx-uni2?/cuda",
     "rlx-hoct?/cuda",
@@ -1166,6 +1185,7 @@ cuda = [
     "rlx-vibevoice-asr?/cuda",
     "rlx-vad?/cuda",
     "rlx-ten-vad?/cuda",
+    "rlx-dpdfnet?/cuda",
     "rlx-nmfp?/cuda",
     "rlx-nemotron-asr?/cuda",
     "rlx-funasr?/cuda",
@@ -1199,6 +1219,7 @@ rocm = [
     "rlx-dinov2?/rocm",
     "rlx-dinov3?/rocm",
     "rlx-depth-pro2?/rocm",
+    "rlx-loopmap?/rocm",
     "rlx-trellis2?/rocm",
     "rlx-uni2?/rocm",
     "rlx-hoct?/rocm",
@@ -1257,6 +1278,7 @@ rocm = [
     "rlx-vibevoice-asr?/rocm",
     "rlx-vad?/rocm",
     "rlx-ten-vad?/rocm",
+    "rlx-dpdfnet?/rocm",
     "rlx-nmfp?/rocm",
     "rlx-nemotron-asr?/rocm",
     "rlx-funasr?/rocm",

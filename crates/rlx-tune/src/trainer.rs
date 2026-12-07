@@ -444,6 +444,12 @@ pub enum LrSchedule {
     Linear,
     /// Cosine decay to `min_lr_ratio * adam.lr` over the post-warmup steps.
     Cosine,
+    /// Warmup–stable–decay: hold `adam.lr` after warmup, then decay linearly
+    /// to `min_lr_ratio * adam.lr` over the last `decay_steps` steps.
+    WarmupStableDecay {
+        /// Steps of the final linear decay.
+        decay_steps: usize,
+    },
 }
 
 /// Configuration for [`train_dp`], the feature-rich data-parallel trainer.
@@ -646,6 +652,13 @@ impl DpConfig {
         self.min_lr_ratio = min_ratio;
         self
     }
+    /// Warmup–stable–decay: constant LR after warmup, then linear decay to
+    /// `min_ratio × lr` over the final `decay_steps` steps.
+    pub fn warmup_stable_decay(mut self, decay_steps: usize, min_ratio: f32) -> Self {
+        self.lr_schedule = LrSchedule::WarmupStableDecay { decay_steps };
+        self.min_lr_ratio = min_ratio;
+        self
+    }
     /// Invoke the step callback every `n` steps (and always the last).
     pub fn log_every(mut self, n: usize) -> Self {
         self.log_every = n;
@@ -685,6 +698,10 @@ impl DpConfig {
             LrSchedule::Constant => {}
             LrSchedule::Linear => s.push_str(&format!(" linear→{:.0}%", self.min_lr_ratio * 100.0)),
             LrSchedule::Cosine => s.push_str(&format!(" cosine→{:.0}%", self.min_lr_ratio * 100.0)),
+            LrSchedule::WarmupStableDecay { decay_steps } => s.push_str(&format!(
+                " stable, last {decay_steps} linear→{:.0}%",
+                self.min_lr_ratio * 100.0
+            )),
         }
         s
     }
@@ -1655,12 +1672,20 @@ fn effective_lr(
         return base;
     }
     let min_lr = base * min_ratio;
+    if let LrSchedule::WarmupStableDecay { decay_steps } = sched {
+        let start = total.saturating_sub(decay_steps).max(warmup);
+        if step < start {
+            return base;
+        }
+        let t = ((step - start) as f32 / (total - start).max(1) as f32).clamp(0.0, 1.0);
+        return min_lr + (base - min_lr) * (1.0 - t);
+    }
     let decay_total = total.saturating_sub(warmup).max(1);
     let t = ((step.saturating_sub(warmup)) as f32 / decay_total as f32).clamp(0.0, 1.0);
     let factor = match sched {
         LrSchedule::Linear => 1.0 - t,
         LrSchedule::Cosine => 0.5 * (1.0 + (std::f32::consts::PI * t).cos()),
-        LrSchedule::Constant => 1.0,
+        LrSchedule::Constant | LrSchedule::WarmupStableDecay { .. } => 1.0,
     };
     min_lr + (base - min_lr) * factor
 }
@@ -1829,6 +1854,12 @@ mod tests {
         assert!((start - base).abs() < 1e-3, "cosine start {start}");
         assert!((end - base * 0.1).abs() < 1e-3, "cosine end {end}");
         // Linear decay is monotonically non-increasing post-warmup.
+        // Warmup-stable-decay: flat until the last 20 steps, then linear to 0.
+        let wsd = LrSchedule::WarmupStableDecay { decay_steps: 20 };
+        assert!((effective_lr(base, 50, 100, 4, wsd, 0.0) - base).abs() < 1e-6);
+        assert!((effective_lr(base, 79, 100, 4, wsd, 0.0) - base).abs() < 1e-6);
+        assert!((effective_lr(base, 90, 100, 4, wsd, 0.0) - base * 0.5).abs() < 1e-6);
+        assert!(effective_lr(base, 100, 100, 4, wsd, 0.0).abs() < 1e-6);
         let a = effective_lr(base, 10, 100, 0, LrSchedule::Linear, 0.0);
         let b = effective_lr(base, 60, 100, 0, LrSchedule::Linear, 0.0);
         assert!(a > b, "linear decay should decrease: {a} !> {b}");

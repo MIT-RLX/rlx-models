@@ -2,7 +2,7 @@
 
 Concrete model graph builders + weight loaders for RLX — the "what actually runs" layer.
 
-**[226 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
+**[232 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
 
 Standalone repo: [github.com/MIT-RLX/rlx-models](https://github.com/MIT-RLX/rlx-models). Clone next to [`rlx`](https://github.com/MIT-RLX/rlx):
 
@@ -51,7 +51,7 @@ Agent-oriented quick reference: [AGENTS.md](AGENTS.md).
 
 ## Model catalog
 
-This workspace ships **226 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
+This workspace ships **232 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
 
 - **43 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Laguna, Bonsai, TinyLlama, … plus two **diffusion LMs** (DiffusionGemma, LLaDA2) and speculative-decoding drafters (EAGLE3, DFlash).
 - **14 vision-language / omni** — Fara1.5, Qwen2.5-VL, Qwen3-VL, MiniCPM-V, Llama-3.2-Vision, Llama 4, Florence-2, LocateAnything, Kimi-K3, Nemotron-Omni, Inkling, …
@@ -80,7 +80,7 @@ rlx-models/
 
 ### Crates
 
-The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 226 families, with backends) see **[MODELS.md](MODELS.md)**.
+The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 232 families, with backends) see **[MODELS.md](MODELS.md)**.
 
 | Crate | Model / role |
 |---|---|
@@ -93,6 +93,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-dinov2` | DINOv2 |
 | [`rlx-dinov3`](crates/rlx-dinov3/README.md) | DINOv3 ViT (2-D axial RoPE, registers, LayerScale, optional gated MLP) |
 | [`rlx-depth-pro2`](crates/rlx-depth-pro2/README.md) | Apple Depth Pro 2 metric monocular depth — photos, clips, video (S/B/L/H + focal estimator) |
+| [`rlx-loopmap`](crates/rlx-loopmap/README.md) | Meta LoopMap structure-from-motion — looped VGGT-Ω with adaptive stopping, incremental / merged reconstruction, random-depth detached training |
 | [`rlx-trellis2`](crates/rlx-trellis2/README.md) | TRELLIS.2-4B image→3D (flow DiTs + sparse VAEs + dual-grid mesh) |
 | [`rlx-minimax-h3`](crates/rlx-minimax-h3/README.md) | MiniMax-H3 (Hailuo 3.0) omni-modal video+audio generation (joint 33B flow DiT) |
 | [`rlx-uni2`](crates/rlx-uni2/README.md) | UNI2-h pathology ViT-H/14 (packed SwiGLU + registers) |
@@ -215,6 +216,7 @@ Pass model CLI flags after `--`. MiniCPM5 details: [crates/rlx-minicpm5/README.m
 | `rlx-dinov2` | `rlx-dinov2` | `cargo run -p rlx-dinov2 --bin rlx-dinov2 --release -- …` |
 | `rlx-dinov3` | `rlx-dinov3` | `cargo run -p rlx-dinov3 --bin rlx-dinov3 --release -- --weights dinov3-vitb16.safetensors --variant vitb16 --image cat.jpg` ([docs](crates/rlx-dinov3/README.md)) |
 | `rlx-depth-pro2` | `rlx-depth-pro2` | `just fetch-depth-pro2 S && just depth-pro2 -- --weights weights/depth/depthpro2-s --fov weights/depth/depthpro2-focal --image photo.jpg --out depth.png` ([docs](crates/rlx-depth-pro2/README.md)) |
+| `rlx-loopmap` | `rlx-loopmap` | `just fetch-loopmap && just loopmap -- --weights weights/3d/loopmap --image a.jpg --image b.jpg --out recon/` ([docs](crates/rlx-loopmap/README.md)) |
 | `rlx-uni2` | `rlx-uni2` | `cargo run -p rlx-uni2 --bin rlx-uni2 --release -- --weights uni2h.safetensors --image tile.png` ([docs](crates/rlx-uni2/README.md)) |
 | `rlx-hoct` | `rlx-hoct` | `just fetch-hoct && just hoct -- track -m .cache/hoct/general_v0.safetensors --labels labels.raw -o /tmp/out` ([docs](crates/rlx-hoct/README.md)) |
 | `rlx-bioclip2` | `rlx-bioclip2` | `cargo run -p rlx-bioclip2 --bin rlx-bioclip2 --release -- --model-dir weights/bioclip-2 --image photo.jpg --labels "cat,dog"` |
@@ -342,6 +344,7 @@ just fetch-minicpm5-gguf Q4_K_M
 - **`dinov2`** — DINOv2 ViT (B/14, L/14, g/14).
 - **`dinov3`** — [DINOv3](https://huggingface.co/facebook/dinov3-vitb16-pretrain-lvd1689m) ViT (2-D axial RoPE, separate q/k/v/o, LayerScale, register tokens, optional gated GeGLU MLP). CLI: `rlx-dinov3`. Bit-exact vs HF on CPU/Metal/MLX/wgpu. Gated weights. See [crates/rlx-dinov3/README.md](crates/rlx-dinov3/README.md).
 - **`depth-pro2`** — [Apple Depth Pro 2](https://huggingface.co/apple/DepthPro2) metric monocular depth: a timm DINOv3 trunk whose later blocks attend across a clip's frames, a DPT decoder, and the shared focal-length estimator. Photos, clips and video (buffered overlapping clips, or unbuffered frame by frame against a device-resident key–value cache). At parity with Apple's PyTorch code on all four sizes (S/B/L/H) on CPU/Metal/MLX/wgpu. CLI: `rlx-depth-pro2`. Research-only weights. See [crates/rlx-depth-pro2/README.md](crates/rlx-depth-pro2/README.md).
+- **`loopmap`** — [Meta LoopMap](https://github.com/facebookresearch/loopmap) structure-from-motion: VGGT-Ω looped as a latent optimizer (images encoded once, the frame / global aggregator re-run on a fused latent state until it settles), poses + depth + points, incremental and merged reconstruction, and random-depth detached post-training with the paper's loss. Per-pass parity with the released PyTorch code on CPU/Metal/MLX/wgpu on a random model built from the released modules; the gated checkpoint has not been run here. CLI: `rlx-loopmap` (`run`, `train`, `make-samples`, `study`). FAIR noncommercial weights. See [crates/rlx-loopmap/README.md](crates/rlx-loopmap/README.md).
 - **`minimax-h3`** — [MiniMax-H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) (Hailuo 3.0) omni-modal video+audio generation: one 33B flow-matching DiT attends over a single packed sequence of text, conditioning media, audio and video rows (no cross-attention). All four tasks (`t2va`/`i2va`/`fl2va`/`ref2va`); CLI: `rlx-minimax-h3 inspect|plan`. See [crates/rlx-minimax-h3/README.md](crates/rlx-minimax-h3/README.md).
 - **`trellis2`** — [TRELLIS.2-4B](https://huggingface.co/microsoft/TRELLIS.2-4B) image→3D (structure/shape/texture flow DiTs + sparse VAEs + dual-grid mesh). Host DiT/VAE path + `Trellis2Runner`; CLI: `rlx-trellis2` / `just trellis2`. See [crates/rlx-trellis2/README.md](crates/rlx-trellis2/README.md).
 - **`uni2`** — [MahmoodLab/UNI2-h](https://huggingface.co/MahmoodLab/UNI2-h) pathology ViT-H/14 (packed SwiGLU MLP, 8 register tokens, `no_embed_class`). CLI: `rlx-uni2`. Gated CC-BY-NC-ND weights. See [crates/rlx-uni2/README.md](crates/rlx-uni2/README.md).

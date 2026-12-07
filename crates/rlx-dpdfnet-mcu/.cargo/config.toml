@@ -1,0 +1,18 @@
+[build]
+target = "riscv32imc-unknown-none-elf"
+
+[target.'cfg(target_arch = "riscv32")']
+rustflags = ["-C", "link-arg=-Tlink-rv32.x"]
+
+# QEMU's generic RISC-V board: the rv32imc ISA of an ESP32-C3/C6 (imafc: ESP32-P4).
+[target."riscv32imc-unknown-none-elf"]
+runner = "qemu-system-riscv32 -machine virt -m 64M -bios none -nographic -kernel"
+
+[target."riscv32imafc-unknown-none-elf"]
+runner = "qemu-system-riscv32 -machine virt -m 64M -bios none -nographic -kernel"
+
+# Arm's MPS3 board with the SSE-300 subsystem: a Cortex-M55 (Armv8.1-M, DSP + Helium).
+# Output and exit through semihosting.
+[target."thumbv8m.main-none-eabihf"]
+rustflags = ["-C", "link-arg=-Tlink-m55.x", "-C", "target-cpu=cortex-m55"]
+runner = "qemu-system-arm -machine mps3-an547 -nographic -semihosting-config enable=on,target=native -kernel"

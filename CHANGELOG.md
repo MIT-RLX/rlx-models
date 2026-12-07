@@ -11,6 +11,17 @@
   tokenizer and chat template (`Qwen4Tokenizer`, `render_qwen4_chat`), and
   `examples/qwen4_bench.rs` (`model_registry` / `tokenizer` updated in
   `rlx-models-core`).
+- DPDFNet on microcontrollers and FPGAs. `rlx-dpdfnet-core` runs the
+  baseline and `dpdfnet2_8khz` in integers (`no_std`, no allocator, no
+  floating point): int8/int16 weights per row, int16 activations, integer
+  STFT, decibels and square roots; 52.9 / 52.7 dB SNR against f32 on the
+  parity fixture. `rlx-dpdfnet-mcu` runs it under QEMU on rv32imc, rv32imafc
+  and Cortex-M55, every output sample identical to the host; the baseline
+  takes 13.4 M instructions per 10 ms frame on Cortex-M55 (35.5 M on rv32imc).
+  `rlx-dpdfnet-fpga` has Verilog for the row engine (`net::row`) and the
+  tanh/sigmoid unit, identical to the core over vectors from real activations
+  in iverilog, with yosys ECP5 resource counts (8-lane row engine: 1.6 k LUT4,
+  16 multipliers; 0.43 M cycles per baseline frame).
 
 - `rlx-qwen35`: prefix reuse. Greedy, batch-1 `generate` keeps the state
   right after each prompt; a prompt that extends it by at most 512 tokens

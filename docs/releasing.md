@@ -19,6 +19,16 @@ upstream has published versions that rlx-models never did.
    include what this workspace now builds against in `../rlx` (e.g.
    `rlx_runtime::with_strict_f32`, used by `rlx-fish`). Re-check rather than
    assume: a new upstream crate reintroduces this class instantly.
+   **Re-checked 2026-12-07:** `rlx-mcu` is on the index at 0.2.20; `rlx-runtime`,
+   `rlx-ir`, `rlx-cpu`, `rlx-opscope` and `rlx-torch-ckpt` still stop at 0.2.19.
+   `rlx-dpdfnet` additionally needs these `../rlx` changes in that release:
+   - `Op::DynQuantMatMul` and `rlx_ir::ops::linalg::dyn_quant_matmul_with`, with
+     the rlx-cpu NEON/SME2 kernels and the `LowerDynQuantMatMul` fusion pass;
+   - the CUDA/ROCm int8/uint8 parameter casts;
+   - the MLX host-scan int8 fix;
+   - the ROCm device lock.
+
+   Without them the INT8 path does not compile or runs wrong on those backends.
    A single unpublished upstream crate makes the *whole workspace*
    unresolvable — `cargo metadata` fails outright once the local path patch is
    removed, so a fresh clone or CI box cannot even load the workspace. A
@@ -98,6 +108,13 @@ all (`rlx-wakeword-core` ↔ `rlx-wake`, 0.2.20 cycle). Make that dev-dep
 manifest (verified — the packaged `[dev-dependencies]` comes out empty), so it
 orders nothing and the tests still build in the workspace.
 `check-publishable.py` treats path-only dev-deps as stripped.
+
+**Firmware and RTL directories are not crates to publish.** `rlx-*-mcu`
+firmware sits outside the workspace with `publish = false`. It may `include_bytes!`
+weights from `weights/`, which is gitignored, so run the model's export first on a
+fresh clone. `rlx-dpdfnet-fpga` and the other RTL directories have no `Cargo.toml`.
+Only the `no_std` cores (`rlx-*-core`) publish, from tier 0; check them with
+`cargo package -p <core>` and its build verification.
 
 **Crate size.** crates.io caps a `.crate` at 10 MiB, and float weights barely
 compress.

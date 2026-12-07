@@ -1,0 +1,52 @@
+[package]
+name = "rlx-loopmap"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "LoopMap structure-from-motion (looped VGGT-Omega: DINOv3 encoder, frame/global aggregator, camera + DPT heads) with adaptive stopping and random-depth detached training for RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+rlx-cli = { workspace = true }
+rlx-core = { workspace = true }
+# Checkpoint-named graph builder (linear / conv / attention) and host tensors.
+rlx-depth-pro2 = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-flow = { workspace = true }
+rlx-autodiff = { workspace = true }
+rlx-tune = { path = "../rlx-tune", version = "0.2.20" }
+anyhow = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+safetensors = { workspace = true }
+image = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[bin]]
+name = "rlx-loopmap"
+path = "src/bin/rlx_loopmap.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-depth-pro2/metal", "rlx-tune/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-depth-pro2/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-depth-pro2/cuda", "rlx-tune/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-depth-pro2/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-depth-pro2/gpu", "rlx-tune/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-depth-pro2/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+portable-gpu = ["gpu"]

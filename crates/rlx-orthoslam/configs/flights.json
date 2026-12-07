@@ -1,0 +1,902 @@
+[
+  {
+    "dataset": "UAVScenes",
+    "scene": "AMtown01",
+    "start": 0,
+    "end": 12944,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.23,
+          "ate_m": 2.03,
+          "r_at_5_percent": 99.9,
+          "auc_at_10_percent": 80.8
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.71,
+          "ate_m": 1.11,
+          "r_at_5_percent": 99.9,
+          "auc_at_10_percent": 90.0
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "AMtown02",
+    "start": 0,
+    "end": 6899,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.25,
+          "ate_m": 1.8,
+          "r_at_5_percent": 99.5,
+          "auc_at_10_percent": 83.0
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.72,
+          "ate_m": 1.09,
+          "r_at_5_percent": 99.5,
+          "auc_at_10_percent": 90.1
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "AMtown03",
+    "start": 0,
+    "end": 5599,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.12,
+          "ate_m": 1.78,
+          "r_at_5_percent": 99.5,
+          "auc_at_10_percent": 83.4
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.73,
+          "ate_m": 1.06,
+          "r_at_5_percent": 99.6,
+          "auc_at_10_percent": 90.3
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "AMvalley01",
+    "start": 0,
+    "end": 11297,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.79,
+          "ate_m": 1.09,
+          "r_at_5_percent": 99.9,
+          "auc_at_10_percent": 90.3
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.58,
+          "ate_m": 0.98,
+          "r_at_5_percent": 99.6,
+          "auc_at_10_percent": 91.2
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "AMvalley02",
+    "start": 0,
+    "end": 6329,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.91,
+          "ate_m": 1.96,
+          "r_at_5_percent": 97.5,
+          "auc_at_10_percent": 87.7
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.6,
+          "ate_m": 1.1,
+          "r_at_5_percent": 99.5,
+          "auc_at_10_percent": 90.4
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "AMvalley03",
+    "start": 0,
+    "end": 4805,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.95,
+          "ate_m": 1.65,
+          "r_at_5_percent": 98.8,
+          "auc_at_10_percent": 86.6
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.61,
+          "ate_m": 1.24,
+          "r_at_5_percent": 99.0,
+          "auc_at_10_percent": 89.7
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKairport01",
+    "start": 0,
+    "end": 7199,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.73,
+          "ate_m": 3.81,
+          "r_at_5_percent": 96.4,
+          "auc_at_10_percent": 71.3
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.48,
+          "ate_m": 1.37,
+          "r_at_5_percent": 99.2,
+          "auc_at_10_percent": 88.8
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKairport02",
+    "start": 0,
+    "end": 3929,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.78,
+          "ate_m": 1.98,
+          "r_at_5_percent": 94.8,
+          "auc_at_10_percent": 87.0
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.5,
+          "ate_m": 1.01,
+          "r_at_5_percent": 99.4,
+          "auc_at_10_percent": 90.6
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKairport03",
+    "start": 0,
+    "end": 3023,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.69,
+          "ate_m": 2.59,
+          "r_at_5_percent": 94.8,
+          "auc_at_10_percent": 83.9
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.58,
+          "ate_m": 1.09,
+          "r_at_5_percent": 99.0,
+          "auc_at_10_percent": 90.1
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKairport_GNSS01",
+    "start": 0,
+    "end": 6778,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 2.03,
+          "ate_m": 3.03,
+          "r_at_5_percent": 96.0,
+          "auc_at_10_percent": 71.3
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.43,
+          "ate_m": 1.33,
+          "r_at_5_percent": 99.7,
+          "auc_at_10_percent": 87.1
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKairport_GNSS02",
+    "start": 0,
+    "end": 3733,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 2.03,
+          "ate_m": 3.0,
+          "r_at_5_percent": 96.5,
+          "auc_at_10_percent": 72.1
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.42,
+          "ate_m": 1.37,
+          "r_at_5_percent": 99.6,
+          "auc_at_10_percent": 86.8
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKairport_GNSS03",
+    "start": 0,
+    "end": 3147,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 2.07,
+          "ate_m": 3.73,
+          "r_at_5_percent": 88.0,
+          "auc_at_10_percent": 68.4
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.5,
+          "ate_m": 1.4,
+          "r_at_5_percent": 98.3,
+          "auc_at_10_percent": 87.0
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKisland01",
+    "start": 0,
+    "end": 6584,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.6,
+          "ate_m": 1.82,
+          "r_at_5_percent": 98.9,
+          "auc_at_10_percent": 85.4
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.35,
+          "ate_m": 1.01,
+          "r_at_5_percent": 99.7,
+          "auc_at_10_percent": 90.7
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKisland02",
+    "start": 0,
+    "end": 3875,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.92,
+          "ate_m": 1.96,
+          "r_at_5_percent": 97.9,
+          "auc_at_10_percent": 84.6
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.4,
+          "ate_m": 1.0,
+          "r_at_5_percent": 99.3,
+          "auc_at_10_percent": 91.0
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKisland03",
+    "start": 0,
+    "end": 2991,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.08,
+          "ate_m": 2.2,
+          "r_at_5_percent": 97.1,
+          "auc_at_10_percent": 81.9
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.43,
+          "ate_m": 1.33,
+          "r_at_5_percent": 98.6,
+          "auc_at_10_percent": 88.7
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKisland_GNSS01",
+    "start": 0,
+    "end": 6776,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.78,
+          "ate_m": 2.31,
+          "r_at_5_percent": 99.0,
+          "auc_at_10_percent": 79.0
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.38,
+          "ate_m": 1.41,
+          "r_at_5_percent": 99.6,
+          "auc_at_10_percent": 86.6
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKisland_GNSS02",
+    "start": 0,
+    "end": 3796,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.83,
+          "ate_m": 1.92,
+          "r_at_5_percent": 99.4,
+          "auc_at_10_percent": 83.2
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.46,
+          "ate_m": 1.4,
+          "r_at_5_percent": 99.5,
+          "auc_at_10_percent": 86.6
+        }
+      }
+    }
+  },
+  {
+    "dataset": "UAVScenes",
+    "scene": "HKisland_GNSS03",
+    "start": 0,
+    "end": 2669,
+    "altitude_sigma": 0.3,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.75,
+          "ate_m": 2.42,
+          "r_at_5_percent": 96.7,
+          "auc_at_10_percent": 79.2
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.54,
+          "ate_m": 1.65,
+          "r_at_5_percent": 98.6,
+          "auc_at_10_percent": 85.4
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "Lohmuehlenbruecke",
+    "start": 0,
+    "end": 1859,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 2.22,
+          "ate_m": 5.97,
+          "r_at_5_percent": 79.0,
+          "auc_at_10_percent": 65.0
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.83,
+          "ate_m": 1.76,
+          "r_at_5_percent": 97.0,
+          "auc_at_10_percent": 87.7
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "berliner_dom4",
+    "start": 0,
+    "end": 2536,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.72,
+          "ate_m": 1.84,
+          "r_at_5_percent": 96.6,
+          "auc_at_10_percent": 87.2
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.64,
+          "ate_m": 1.05,
+          "r_at_5_percent": 99.7,
+          "auc_at_10_percent": 90.5
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "elsenstr",
+    "start": 0,
+    "end": 648,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.55,
+          "ate_m": 1.33,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 88.0
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.4,
+          "ate_m": 0.48,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 95.6
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "estrel",
+    "start": 0,
+    "end": 1052,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.95,
+          "ate_m": 1.65,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 84.5
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.37,
+          "ate_m": 0.8,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 94.1
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "industrial9",
+    "start": 0,
+    "end": 1157,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.17,
+          "ate_m": 1.45,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 86.1
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.46,
+          "ate_m": 1.13,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 89.6
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "kiefholzstrasse",
+    "start": 0,
+    "end": 696,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.04,
+          "ate_m": 1.54,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 86.4
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.31,
+          "ate_m": 0.4,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 96.2
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "mitte21",
+    "start": 0,
+    "end": 3694,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.27,
+          "ate_m": 1.74,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 84.0
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.35,
+          "ate_m": 0.55,
+          "r_at_5_percent": 99.9,
+          "auc_at_10_percent": 95.4
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "schloss_charlottenburg10",
+    "start": 0,
+    "end": 744,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 2.31,
+          "ate_m": 2.57,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 74.7
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.32,
+          "ate_m": 0.46,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 96.2
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "suburban9",
+    "start": 0,
+    "end": 487,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 2.04,
+          "ate_m": 2.27,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 78.1
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.3,
+          "ate_m": 0.86,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 94.0
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MovingDrone",
+    "scene": "wienerstr",
+    "start": 0,
+    "end": 1002,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.81,
+          "ate_m": 1.03,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 90.6
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.36,
+          "ate_m": 0.71,
+          "r_at_5_percent": 99.9,
+          "auc_at_10_percent": 95.2
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_1_30m",
+    "start": 50,
+    "end": 8654,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.18,
+          "ate_m": 5.7,
+          "r_at_5_percent": 89.4,
+          "auc_at_10_percent": 74.6
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 1.24,
+          "ate_m": 7.99,
+          "r_at_5_percent": 77.0,
+          "auc_at_10_percent": 68.1
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_1_50m",
+    "start": 50,
+    "end": 7618,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.76,
+          "ate_m": 1.32,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 88.0
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.54,
+          "ate_m": 0.88,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 92.1
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_2_30m",
+    "start": 50,
+    "end": 6801,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.86,
+          "ate_m": 3.18,
+          "r_at_5_percent": 92.1,
+          "auc_at_10_percent": 73.9
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.61,
+          "ate_m": 2.13,
+          "r_at_5_percent": 94.9,
+          "auc_at_10_percent": 85.2
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_2_50m",
+    "start": 50,
+    "end": 5132,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.02,
+          "ate_m": 1.94,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 81.1
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.38,
+          "ate_m": 0.92,
+          "r_at_5_percent": 99.5,
+          "auc_at_10_percent": 93.8
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_3_30m",
+    "start": 50,
+    "end": 7578,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.25,
+          "ate_m": 7.36,
+          "r_at_5_percent": 97.2,
+          "auc_at_10_percent": 73.4
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 1.13,
+          "ate_m": 9.16,
+          "r_at_5_percent": 96.5,
+          "auc_at_10_percent": 78.5
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_3_50m",
+    "start": 50,
+    "end": 5894,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.23,
+          "ate_m": 2.27,
+          "r_at_5_percent": 99.9,
+          "auc_at_10_percent": 77.9
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.43,
+          "ate_m": 2.41,
+          "r_at_5_percent": 93.8,
+          "auc_at_10_percent": 86.1
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_4_30m",
+    "start": 50,
+    "end": 6829,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 0.8,
+          "ate_m": 2.29,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 77.8
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.74,
+          "ate_m": 2.17,
+          "r_at_5_percent": 99.5,
+          "auc_at_10_percent": 83.5
+        }
+      }
+    }
+  },
+  {
+    "dataset": "MultiFly",
+    "scene": "scene_4_50m",
+    "start": 50,
+    "end": 4961,
+    "altitude_sigma": 0.5,
+    "expected": {
+      "localization": {
+        "causal": {
+          "xy_m": 1.16,
+          "ate_m": 2.16,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 79.1
+        }
+      },
+      "dsm": {
+        "causal": {
+          "xy_m": 0.35,
+          "ate_m": 0.65,
+          "r_at_5_percent": 100.0,
+          "auc_at_10_percent": 95.0
+        }
+      }
+    }
+  }
+]

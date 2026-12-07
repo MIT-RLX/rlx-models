@@ -2,7 +2,7 @@
 
 Every model family in this workspace, one crate per architecture. This catalog is generated from each crate's `Cargo.toml` (`description` + backend feature set).
 
-**226 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
+**232 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
 
 ## Backends
 
@@ -21,12 +21,12 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 |---|--:|
 | [Language models (text LLMs & reasoning)](#language-models-text-llms--reasoning) | 45 |
 | [Vision-language & multimodal (VLM / omni)](#vision-language--multimodal-vlm--omni) | 15 |
-| [Vision encoders, detection & segmentation](#vision-encoders-detection--segmentation) | 14 |
+| [Vision encoders, detection & segmentation](#vision-encoders-detection--segmentation) | 15 |
 | [Biomedical & scientific](#biomedical--scientific) | 5 |
 | [Time series & forecasting](#time-series--forecasting) | 3 |
 | [Text & vision embeddings](#text--vision-embeddings) | 6 |
 | [Text processing (NLP)](#text-processing-nlp) | 1 |
-| [Image, video & 3D generation](#image-video--3d-generation) | 10 |
+| [Image, video & 3D generation](#image-video--3d-generation) | 11 |
 | [OCR & document understanding](#ocr--document-understanding) | 11 |
 | [Speech recognition (ASR)](#speech-recognition-asr) | 16 |
 | [Text-to-speech & speech LMs](#text-to-speech--speech-lms) | 47 |
@@ -34,9 +34,9 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 | [Music & audio generation](#music--audio-generation) | 3 |
 | [Audio source separation](#audio-source-separation) | 2 |
 | [Neural audio codecs](#neural-audio-codecs) | 12 |
-| [Speech front-end, wake-word & DSP](#speech-front-end-wake-word--dsp) | 32 |
+| [Speech front-end, wake-word & DSP](#speech-front-end-wake-word--dsp) | 36 |
 | [Robotics (vision-language-action)](#robotics-vision-language-action) | 1 |
-| **Total** | **226** |
+| **Total** | **232** |
 
 ## Language models (text LLMs & reasoning)
 
@@ -121,6 +121,7 @@ ViT encoders, video encoders, open-vocabulary detection, and Segment Anything.
 | `rlx-birefnet` | BiRefNet (MIT) dichotomous image segmentation / background removal for RLX — Swin backbone, deformable-conv decoder | **All 7** |
 | `rlx-dinov2` | DINOv2 ViT encoder for RLX | **All 7** |
 | `rlx-depth-pro2` | Apple Depth Pro 2 metric monocular depth (DINOv3 multi-view encoder + DPT decoder + focal-length estimator) for RLX | **All 7** |
+| `rlx-loopmap` | LoopMap structure-from-motion (looped VGGT-Ω) with adaptive stopping and random-depth detached training for RLX | CPU, Metal, MLX, wgpu (parity, random model) |
 | `rlx-dinov3` | DINOv3 ViT (2D-axial RoPE, register tokens, LayerScale, optional gated MLP) encoder for RLX | **All 7** |
 | `rlx-grounding-dino` | Grounding DINO (IDEA-Research/grounding-dino-base) for RLX | **All 7** |
 | `rlx-neuralhash` | NeuralHash perceptual image hashing (360x360 CNN + 96x128 seed projection) for RLX | **All 7** |
@@ -344,6 +345,10 @@ VAD, echo cancellation, diarization, forced alignment, wake-word, learned FFT.
 | Crate | Description | Backends |
 |---|---|---|
 | `rlx-aec` | Acoustic echo cancellation (FDAF-NLMS + RLX residual suppression) at 16 kHz | **All 7** |
+| `rlx-dpdfnet` | DPDFNet speech enhancement (Ceva, all 8 exports at 8/16/48 kHz), fast-dpdfnet multi-stream `[B, T]`, f32 + INT8 (`Op::DynQuantMatMul`), Ceva's ONNX read natively, `.rlxp` packages | **All 7** wired; CPU, Metal, MLX, wgpu, CUDA, ROCm verified (f32 within 1e-5 of ONNX Runtime) |
+| `rlx-dpdfnet-core` | DPDFNet (baseline, dpdfnet2_8khz) in integers, `no_std`, no allocator, no floating point; ~53 dB from f32 | *(bare metal)* |
+| `rlx-dpdfnet-mcu` | rlx-dpdfnet-core as bare-metal firmware (QEMU rv32imc / rv32imafc / Cortex-M55), bit-identical to host; 13.4 M instructions per 10 ms frame on Cortex-M55 | *(bare metal)* |
+| `rlx-dpdfnet-fpga` | Verilog row engine + tanh/sigmoid unit for rlx-dpdfnet-core, bit-identical in iverilog, yosys ECP5 synthesis | *(FPGA)* |
 | `rlx-diarize` | Native RLX speaker diarization (embedding + clustering) | CPU, Metal, MLX, CUDA, wgpu (+CoreML) |
 | `rlx-f0` | Autocorrelation F0 / pitch estimate (no neural weights; iOS voice gender) | CPU |
 | `rlx-fft` | Learned FFT via butterfly networks — train for reference precision, run compiled on RLX backends | **All 7** (+CoreML) |
@@ -375,6 +380,9 @@ VAD, echo cancellation, diarization, forced alignment, wake-word, learned FFT.
 | `rlx-wakeword-core` | no_std-ready mel + WakeCnn for RLX wakeword (f32 + optional ternary fused kernels) | CPU |
 | `rlx-wakeword-wasm` | WASM wakeword for Node, browser, and Web Workers (wasm-bindgen) | CPU |
 | `rlx-wespeaker` | WeSpeaker ResNet34-LM speaker embeddings (fbank + native graph) | **All 7** (+CoreML) |
+
+DPDFNet's integer core, firmware and RTL — accuracy, instruction counts, cycles and
+resources — are in [`docs/dpdfnet-embedded.md`](docs/dpdfnet-embedded.md).
 
 Measured performance and accuracy for every TEN-VAD deployment target — MCU,
 FPGA, and what each costs in precision — is in

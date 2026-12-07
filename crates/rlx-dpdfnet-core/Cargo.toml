@@ -1,0 +1,21 @@
+[package]
+name = "rlx-dpdfnet-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "no_std integer DPDFNet (speech enhancement): DSP + network for MCU and FPGA targets"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+# No dependencies and no floating point: every target computes the same bits.
+
+[lints]
+workspace = true
+
+[features]
+# Host-only work counters (`tally::take`), for sizing hardware; pulls in `std`.
+tally = []

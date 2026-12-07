@@ -65,7 +65,7 @@
 # Prerequisite: publish upstream `rlx*` crates (crates.io 0.2.20) from the RLX repo
 # before `rlx-models` path deps resolve on the registry.
 #
-# 202 publishable workspace crates in 11 tiers (tier 10 = facade `rlx-models`,
+# 203 publishable workspace crates in 11 tiers (tier 10 = facade `rlx-models`,
 # alone and last). Tiers are dependency *levels*: a crate sits at
 # `1 + max(tier of its in-workspace path deps)`, so every dep of a crate is
 # strictly earlier and `validate_publish_order` below holds by construction.
@@ -160,12 +160,12 @@ SKIPPED=(
 # and `[dev-dependencies]` (including optional) against crates.io. Within
 # a tier, list deps before dependents (e.g. rlx-cpu before rlx-splat).
 TIERS=(
-    "rlx-yunet kitten_tts_mini_rlx rlx-spacy rlx-asr rlx-assets rlx-audio-blocks rlx-confucius rlx-demucs rlx-denoise rlx-diamond rlx-dramabox rlx-gemini-nano rlx-guardrails rlx-irodori rlx-llama-base rlx-model-hub rlx-omnivoice rlx-onnx-decompose rlx-outetts rlx-protocol rlx-quant-calib rlx-qwen3-aligner rlx-roformer-sep rlx-rvc rlx-ssm rlx-conformer-ctc-core rlx-moonshine-core rlx-citrinet-core rlx-kroko-core rlx-ten-vad-core rlx-vlm-base rlx-voice-link rlx-wav2vec2-asr"
+    "rlx-yunet rlx-dpdfnet-core kitten_tts_mini_rlx rlx-spacy rlx-asr rlx-assets rlx-audio-blocks rlx-confucius rlx-demucs rlx-denoise rlx-diamond rlx-dramabox rlx-gemini-nano rlx-guardrails rlx-irodori rlx-llama-base rlx-model-hub rlx-omnivoice rlx-onnx-decompose rlx-outetts rlx-protocol rlx-quant-calib rlx-qwen3-aligner rlx-roformer-sep rlx-rvc rlx-ssm rlx-conformer-ctc-core rlx-moonshine-core rlx-citrinet-core rlx-kroko-core rlx-ten-vad-core rlx-vlm-base rlx-voice-link rlx-wav2vec2-asr"
     "rlx-ace-step rlx-glm-tts rlx-heartmula rlx-higgs rlx-index-tts rlx-inflect-v2 rlx-mamba rlx-models-core rlx-seed-vc rlx-stable-audio rlx-tune rlx-vevo rlx-voxcpm"
     "rlx-bert rlx-citrinet rlx-kroko rlx-birefnet rlx-cli rlx-indra rlx-encodec rlx-facodec rlx-inflect-nano rlx-llada2 rlx-nanocodec rlx-nomic rlx-sam-ir rlx-sanotts rlx-snac rlx-speechtokenizer rlx-vibevoice rlx-vision rlx-wavtokenizer rlx-xcodec"
-    "rlx-bioclip2 rlx-fish rlx-flint rlx-conformer-ctc rlx-dac rlx-deberta rlx-deepseek rlx-diffusiongemma rlx-dinov2 rlx-dinov3 rlx-dsv41 rlx-embed rlx-fft rlx-florence2 rlx-funasr rlx-glm5next rlx-grounding-dino rlx-hoct rlx-inkling rlx-llama4 rlx-minimax rlx-motif rlx-nemotron-asr rlx-neuralhash rlx-ocr rlx-ocr2 rlx-ppocrv6 rlx-pylaia rlx-kraken rlx-trocr rlx-dan rlx-sam rlx-siglip2 rlx-ten-vad rlx-nmfp rlx-timesfm3 rlx-timestral rlx-tiny-tts rlx-uni2 rlx-unlimited-ocr rlx-upscale rlx-deepdream rlx-vad rlx-vjepa2 rlx-wav2vec2-bert"
+    "rlx-bioclip2 rlx-fish rlx-flint rlx-conformer-ctc rlx-dac rlx-deberta rlx-deepseek rlx-diffusiongemma rlx-dinov2 rlx-dinov3 rlx-dsv41 rlx-embed rlx-fft rlx-florence2 rlx-funasr rlx-glm5next rlx-grounding-dino rlx-hoct rlx-inkling rlx-llama4 rlx-minimax rlx-motif rlx-nemotron-asr rlx-neuralhash rlx-orthoslam rlx-ocr rlx-ocr2 rlx-ppocrv6 rlx-pylaia rlx-kraken rlx-trocr rlx-dan rlx-sam rlx-siglip2 rlx-ten-vad rlx-dpdfnet rlx-nmfp rlx-timesfm3 rlx-timestral rlx-tiny-tts rlx-uni2 rlx-unlimited-ocr rlx-upscale rlx-deepdream rlx-vad rlx-vjepa2 rlx-wav2vec2-bert"
     "rlx-clinicalbert rlx-depth-pro2 rlx-glm4moe rlx-jamba rlx-jina-ocr rlx-kimi-k3 rlx-ling rlx-minimax-h3 rlx-mistral-large4 rlx-parakeet rlx-qwen3 rlx-sam2 rlx-sam3 rlx-subject-lift rlx-translate rlx-trellis2 rlx-tsac rlx-tts rlx-vit-elastic rlx-vlash rlx-wakeword-core rlx-wespeaker"
-    "rlx-dflash rlx-diarize rlx-eval rlx-flux2 rlx-locateanything rlx-minicpm-sala rlx-omnicoder rlx-qwen25-vl rlx-qwen35 rlx-serve rlx-vibevoice-asr rlx-wake"
+    "rlx-dflash rlx-diarize rlx-eval rlx-flux2 rlx-locateanything rlx-loopmap rlx-minicpm-sala rlx-omnicoder rlx-qwen25-vl rlx-qwen35 rlx-serve rlx-vibevoice-asr rlx-wake"
     "rlx-fara rlx-flux1 rlx-gemma rlx-kev rlx-laguna rlx-lfm rlx-lfm3-audio rlx-llama32 rlx-minicpm-v rlx-neutrino rlx-pplx-decider rlx-qwen3-vl rlx-qwen4exp rlx-s1 rlx-whisper rlx-nanowakeword rlx-porcupine rlx-voxrt"
     "rlx-aec rlx-bonsai rlx-carbon rlx-chatterbox rlx-cohere rlx-d1 rlx-eagle3 rlx-embeddinggemma rlx-f0 rlx-f5tts rlx-fireredaudio rlx-flux3 rlx-genmoji rlx-gepard rlx-glm rlx-gpt-oss rlx-granite rlx-hviske rlx-hy-mt rlx-jina-v5 rlx-kittentts rlx-kittentts2 rlx-lfm-vl rlx-liquid-codec rlx-melotts rlx-metavoice rlx-mimi rlx-minicpm5 rlx-miotts rlx-miratts rlx-mistral rlx-mllama rlx-moonshine rlx-moss-nano rlx-nanbeige rlx-nemotron rlx-nemotron-omni rlx-neutts rlx-nllb rlx-openai rlx-openvoice rlx-orpheus rlx-parlertts rlx-phi rlx-pocket-tts rlx-qwen3-asr rlx-soprano rlx-supertonic rlx-tada rlx-tinyllama rlx-translategemma rlx-voxtral rlx-voxtral-tts rlx-openwakeword"
     "rlx-kokoro rlx-kyutai-tts rlx-luxtts rlx-maya1 rlx-mistral-vl rlx-moonshine-streaming rlx-moshi rlx-piper rlx-qwen3-tts rlx-sesame rlx-voice-gender rlx-voxtral-tts-train rlx-zonos rlx-wakeword"

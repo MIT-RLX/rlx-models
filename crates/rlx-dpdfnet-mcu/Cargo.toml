@@ -1,0 +1,32 @@
+[package]
+name = "rlx-dpdfnet-mcu"
+version = "0.2.20"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Bare-metal firmware running integer DPDFNet (rlx-dpdfnet-core) under QEMU: RISC-V and Cortex-M55"
+
+# Outside the workspace, like rlx-ten-vad-mcu: it builds for bare-metal targets with its own
+# linker scripts and profile.
+
+[features]
+# The 8 kHz `dpdfnet2_8khz` model instead of the 16 kHz baseline.
+narrowband = []
+
+[dependencies]
+rlx-dpdfnet-core = { path = "../rlx-dpdfnet-core" }
+
+[[bin]]
+name = "dpdfnet-mcu"
+path = "src/main.rs"
+test = false
+bench = false
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false
+
+[workspace]

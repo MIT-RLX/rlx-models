@@ -1,0 +1,50 @@
+{
+  "timing": {
+    "MovingDrone": [
+      "Lohmuehlenbruecke",
+      "berliner_dom4",
+      "elsenstr",
+      "estrel",
+      "industrial9",
+      "kiefholzstrasse",
+      "mitte21",
+      "schloss_charlottenburg10",
+      "suburban9",
+      "wienerstr"
+    ],
+    "MultiFly": [
+      "scene_1_30m",
+      "scene_1_50m",
+      "scene_2_30m",
+      "scene_2_50m",
+      "scene_3_30m",
+      "scene_3_50m",
+      "scene_4_30m",
+      "scene_4_50m"
+    ],
+    "UAVScenes": [
+      "AMtown03",
+      "AMvalley02",
+      "AMvalley03",
+      "HKairport02",
+      "HKairport03",
+      "HKairport_GNSS02",
+      "HKairport_GNSS03",
+      "HKisland01",
+      "HKisland02",
+      "HKisland03",
+      "HKisland_GNSS02",
+      "HKisland_GNSS03"
+    ]
+  },
+  "sensitivity": {
+    "UAVScenes": [
+      "AMtown03",
+      "AMvalley03"
+    ],
+    "MovingDrone": [
+      "schloss_charlottenburg10",
+      "suburban9"
+    ]
+  }
+}

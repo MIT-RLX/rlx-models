@@ -55,6 +55,9 @@ members = [
     "crates/rlx-bioclip2",
     "crates/rlx-siglip2",
     "crates/rlx-neuralhash",
+    "crates/rlx-orthoslam",
+    "crates/rlx-dpdfnet",
+    "crates/rlx-loopmap",
     "crates/rlx-embed",
     "crates/rlx-sam",
     "crates/rlx-sam2",
@@ -215,6 +218,7 @@ members = [
     "crates/rlx-vad",
     "crates/rlx-ten-vad",
     "crates/rlx-ten-vad-core",
+    "crates/rlx-dpdfnet-core",
     "crates/rlx-conformer-ctc-core",
     "crates/rlx-moonshine-core",
     "crates/rlx-citrinet-core",
@@ -418,6 +422,9 @@ rlx-deberta = { path = "crates/rlx-deberta", version = "0.2.20" }
 rlx-moonshine-streaming = { path = "crates/rlx-moonshine-streaming", version = "0.2.20" }
 rlx-siglip2 = { path = "crates/rlx-siglip2", version = "0.2.20" }
 rlx-neuralhash = { path = "crates/rlx-neuralhash", version = "0.2.20" }
+rlx-orthoslam = { path = "crates/rlx-orthoslam", version = "0.2.20" }
+rlx-dpdfnet = { path = "crates/rlx-dpdfnet", version = "0.2.20" }
+rlx-loopmap = { path = "crates/rlx-loopmap", version = "0.2.20" }
 rlx-vlash = { path = "crates/rlx-vlash", version = "0.2.20" }
 rlx-eagle3 = { path = "crates/rlx-eagle3", version = "0.2.20" }
 rlx-llada2 = { path = "crates/rlx-llada2", version = "0.2.20" }
@@ -515,6 +522,7 @@ rlx-fft = { path = "crates/rlx-fft", version = "0.2.20" }
 rlx-vad = { path = "crates/rlx-vad", version = "0.2.20" }
 rlx-ten-vad = { path = "crates/rlx-ten-vad", version = "0.2.20" }
 rlx-ten-vad-core = { path = "crates/rlx-ten-vad-core", version = "0.2.20" }
+rlx-dpdfnet-core = { path = "crates/rlx-dpdfnet-core", version = "0.2.20" }
 rlx-kroko-core = { path = "crates/rlx-kroko-core", version = "0.2.20", default-features = false }
 rlx-citrinet-core = { path = "crates/rlx-citrinet-core", version = "0.2.20", default-features = false }
 rlx-moonshine-core = { path = "crates/rlx-moonshine-core", version = "0.2.20", default-features = false }

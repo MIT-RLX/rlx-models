@@ -1687,6 +1687,67 @@ ten-vad *ARGS:
 bench-ten-vad *ARGS:
     cargo run -p rlx-ten-vad --example ten_vad_bench --release -- {{ARGS}}
 
+# DPDFNet speech enhancement: Ceva's ONNX exports, read natively (all eight, 8.7–15 MB each;
+# or name some: `just fetch-dpdfnet baseline dpdfnet2_48khz_hr`)
+fetch-dpdfnet +MODELS="baseline dpdfnet2 dpdfnet4 dpdfnet8 dpdfnet2_8khz dpdfnet8_8khz dpdfnet2_48khz_hr dpdfnet8_48khz_hr":
+    mkdir -p weights/audio/dpdfnet
+    for m in {{MODELS}}; do \
+        [ -f weights/audio/dpdfnet/$m.onnx ] || curl -fL -o weights/audio/dpdfnet/$m.onnx \
+            https://huggingface.co/Ceva-IP/DPDFNet/resolve/main/onnx/$m.onnx; \
+    done
+
+# `just dpdfnet enhance noisy.wav clean.wav [--device metal]`, `just dpdfnet bench`
+dpdfnet *ARGS:
+    just run-bin rlx-dpdfnet rlx-dpdfnet {{ARGS}}
+
+test-dpdfnet *ARGS:
+    cargo test -p rlx-dpdfnet --release {{ARGS}}
+
+# Parity vs Ceva's exports in onnxruntime, every fetched model (fixtures from
+# `scripts/dpdfnet_reference.py`: `just dpdfnet-fixtures PYTHON SPEECH16K.wav [FAST_DPDFNET]`);
+# GPU: `just features=metal test-dpdfnet-parity metal`
+test-dpdfnet-parity DEVICE="cpu":
+    DPDFNET_DEVICE={{DEVICE}} cargo test -p rlx-dpdfnet --release {{feature_args}} --test reference_parity -- --nocapture
+
+# Reference fixtures for every fetched model from 16 kHz noisy speech (resampled to 8 / 48 kHz
+# for those models; PYTHON needs numpy, onnxruntime, scipy; FAST_DPDFNET, a fast-dpdfnet
+# checkout plus `onnx`, adds the INT8 references)
+dpdfnet-fixtures PYTHON SPEECH FAST_DPDFNET="":
+    {{PYTHON}} scripts/dpdfnet_fixtures.py {{SPEECH}} weights/audio/dpdfnet {{ if FAST_DPDFNET != "" { "--fast-dpdfnet " + FAST_DPDFNET } else { "" } }}
+
+bench-dpdfnet *ARGS:
+    just run-bin rlx-dpdfnet rlx-dpdfnet bench {{ARGS}}
+
+# Integer DPDFNet for MCU / FPGA: model files (`weights/audio/dpdfnet/<model>.rdpf`) and firmware vectors
+dpdfnet-embedded-export *MODELS:
+    cargo run -p rlx-dpdfnet --release --example embedded_export -- {{MODELS}}
+
+# Integer DPDFNet RTL: vectors from the core, iverilog simulation (must match bit for bit), verilator lint, yosys ECP5 synthesis
+dpdfnet-fpga *MODELS:
+    cargo run -p rlx-dpdfnet --release --example fpga_vectors -- {{MODELS}}
+    crates/rlx-dpdfnet-fpga/run.sh {{MODELS}}
+
+# Integer DPDFNet firmware under QEMU, bit-exact against the host (TARGET: rv32 or m55; ARGS e.g. --features narrowband)
+dpdfnet-mcu TARGET="rv32" *ARGS:
+    cd crates/rlx-dpdfnet-mcu && cargo run --release {{ if TARGET == "m55" { "--target thumbv8m.main-none-eabihf" } else { "" } }} {{ARGS}}
+
+# `just dpdfnet-demo [--weights weights/audio/dpdfnet/dpdfnet8.onnx] [--wav noisy.wav]`; one
+# thread, as the README's speed table. Prints the model, writes input/output WAVs (f32, INT8),
+# DPDFNet demo: input → output WAVs, noise/speech level change, 10 ms streaming cost, bench
+dpdfnet-demo *ARGS:
+    RAYON_NUM_THREADS=1 cargo run -p rlx-dpdfnet --release {{feature_args}} --example demo -- {{ARGS}}
+
+# DPDFNet as `.rlxp` packages rlx runs alone: every fetched export, f32 and INT8
+# (`<model>-f32.rlxp`, `<model>-int8.rlxp`; audio in and out at the model's rate)
+export-dpdfnet-rlxp OUT="weights/audio/dpdfnet":
+    cargo build -p rlx-dpdfnet --release --features export
+    for f in weights/audio/dpdfnet/*.onnx; do \
+        m=$(basename $f .onnx); \
+        for p in f32 int8; do \
+            ./target/release/rlx-dpdfnet export {{OUT}}/$m-$p.rlxp --weights $f --precision $p; \
+        done; \
+    done
+
 bench-ten-vad-all-devices *ARGS:
     cargo run -p rlx-ten-vad --example ten_vad_bench --release --features all-backends -- --devices all {{ARGS}}
 
@@ -3922,6 +3983,50 @@ test-depth-pro2-parity REPO IMAGE SIZE="s" DEVICE="cpu":
         --repo "{{REPO}}" --model "$dir" --fov "$fov" --image "{{IMAGE}}" --out "$ref"
     DEPTH_PRO2_DIR="$dir" DEPTH_PRO2_FOV_DIR="$fov" DEPTH_PRO2_REF="$ref" DEPTH_PRO2_DEVICE={{DEVICE}} \
         cargo test -p rlx-depth-pro2 --release {{feature_args}} --test real_weights -- --nocapture
+
+# LoopMap structure-from-motion (looped VGGT-Omega, ~4.6 GB f32). Gated: accept the
+# FAIR Noncommercial Research License on the Hub and `hf auth login` first.
+fetch-loopmap:
+    hf download facebook/loopmap --local-dir weights/3d/loopmap
+
+# `just loopmap -- --weights weights/3d/loopmap --image a.jpg --image b.jpg --out recon/`
+# (also `train …`, `make-samples …`, `study …`; `-- --help`)
+loopmap *ARGS:
+    cargo run -p rlx-loopmap --release {{feature_args}} -- {{ARGS}}
+
+# No weights: loss vs host f64, gradients vs central differences, RDD steps
+# fitting a synthetic scene, export round trip, ring-study group.
+test-loopmap:
+    cargo test -p rlx-loopmap --release {{feature_args}}
+
+# Per-pass parity vs Meta's released PyTorch code (x0, latent state, δ, poses,
+# depth, adaptive stop). Without WEIGHTS: a small random model built with the
+# released modules. Needs `.venv-loopmap` (torch + the loopmap package, see the
+# crate README) or PYTHON=….
+test-loopmap-parity DEVICE="cpu" WEIGHTS="" *IMAGES:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    py="${PYTHON:-$PWD/.venv-loopmap/bin/python}"
+    if [ -z "{{WEIGHTS}}" ]; then
+        ref=/tmp/loopmap-tiny
+        [ -f "$ref/fixture.safetensors" ] || "$py" -I scripts/loopmap_reference.py tiny "$ref"
+    else
+        ref=/tmp/loopmap-real
+        args=(); for i in {{IMAGES}}; do args+=(--image "$i"); done
+        "$py" -I scripts/loopmap_reference.py real "$ref" --model "{{WEIGHTS}}" "${args[@]}"
+        cp "{{WEIGHTS}}/model.safetensors" "{{WEIGHTS}}/config.json" "$ref/"
+    fi
+    LOOPMAP_FIXTURE_DIR="$ref" LOOPMAP_DEVICE={{DEVICE}} \
+        cargo test -p rlx-loopmap --release {{feature_args}} --test parity -- --nocapture
+
+# Random-depth detached training on procedural scenes from a small random model
+# (the mechanics end to end; post-train the real checkpoint with `--weights`).
+loopmap-train-synthetic *ARGS:
+    cargo run -p rlx-loopmap --release {{feature_args}} -- train --random-init --synthetic 16 --views 4 --size 64x64 {{ARGS}}
+
+# The controlled ring study (Sec. 5.1): single-pass, then looped (RDD) training.
+loopmap-study *ARGS:
+    cargo run -p rlx-loopmap --release {{feature_args}} -- study {{ARGS}}
 
 # NMFP neural music fingerprinting (Araz et al., ISMIR 2025; GPL-3.0 TF checkpoints
 # on Zenodo, ~200 MB each). MODEL = triplet (the paper's best) | multiposcon.
