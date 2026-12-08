@@ -23,6 +23,7 @@ rlx = { path = "../rlx/crates/rlx" }
 rlx-ir = { path = "../rlx/crates/core/rlx-ir" }
 rlx-flow = { path = "../rlx/crates/core/rlx-flow" }
 rlx-runtime = { path = "../rlx/crates/core/rlx-runtime" }
+rlx-distributed = { path = "../rlx/crates/core/rlx-distributed" }
 rlx-compile = { path = "../rlx/crates/core/rlx-compile" }
 rlx-opt = { path = "../rlx/crates/core/rlx-opt" }
 rlx-optim = { path = "../rlx/crates/core/rlx-optim" }

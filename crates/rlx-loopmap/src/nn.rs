@@ -57,6 +57,15 @@ pub struct Rope {
     pub sin: HirNodeId,
 }
 
+/// How a block's attention is masked.
+#[derive(Debug, Clone, Copy)]
+enum Mask {
+    /// Key mask `[B, L]`.
+    Keys(HirNodeId),
+    /// Additive bias `[B, 1, L, L]`.
+    Bias(HirNodeId),
+}
+
 /// What a transformer block needs beyond its weights.
 #[derive(Debug, Clone, Copy)]
 pub struct BlockSpec {
@@ -211,6 +220,29 @@ impl<'w> Net<'w> {
         rope: Option<Rope>,
         mask: Option<HirNodeId>,
     ) -> Result<HirNodeId> {
+        self.block_with(x, key, spec, rope, mask.map(Mask::Keys))
+    }
+
+    /// [`Self::block`] with an additive attention bias `[B, 1, L, L]`
+    /// (broadcast over heads; a large negative entry blocks that pair).
+    pub fn block_biased(
+        &mut self,
+        x: HirNodeId,
+        key: &str,
+        spec: BlockSpec,
+        bias: HirNodeId,
+    ) -> Result<HirNodeId> {
+        self.block_with(x, key, spec, None, Some(Mask::Bias(bias)))
+    }
+
+    fn block_with(
+        &mut self,
+        x: HirNodeId,
+        key: &str,
+        spec: BlockSpec,
+        rope: Option<Rope>,
+        mask: Option<Mask>,
+    ) -> Result<HirNodeId> {
         let c = *self.b.dims(x).last().expect("block input has channels");
         let hd = c / spec.heads;
         let y = self.ln(x, &format!("{key}.norm1"))?;
@@ -224,7 +256,15 @@ impl<'w> Net<'w> {
             q = g.rope(q, r.cos, r.sin, hd);
             k = g.rope(k, r.cos, r.sin, hd);
         }
-        let a = self.b.attend(q, k, v, mask, spec.heads, hd);
+        let a = match mask {
+            Some(Mask::Bias(bias)) => {
+                let mut g = self.b.g();
+                let shape = g.shape(q).clone();
+                g.attention_bias(q, k, v, bias, spec.heads, hd, shape)
+            }
+            Some(Mask::Keys(m)) => self.b.attend(q, k, v, Some(m), spec.heads, hd),
+            None => self.b.attend(q, k, v, None, spec.heads, hd),
+        };
         let o = self.b.linear(a, &format!("{key}.attn.proj"), true)?;
         let o = self.layer_scale(o, &format!("{key}.ls1.gamma"), c)?;
         let x = self.b.g().add(x, o);

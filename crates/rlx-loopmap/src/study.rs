@@ -34,17 +34,11 @@
 //! unrolled (the paper's choice at this size) or with random-depth detached
 //! steps.
 
-use anyhow::{Result, ensure};
-use rlx_depth_pro2::Weights;
-use rlx_ir::HirGraphExt;
-use rlx_ir::hir::HirNodeId;
-use rlx_runtime::{CompiledGraph, Device};
-use rlx_tune::{Checkpoint, DpConfig, ParamSlot, Trainer};
-use std::collections::{BTreeMap, HashMap};
+use anyhow::Result;
+use rlx_runtime::Device;
 
-use crate::nn::{BlockSpec, Built, Net};
+use crate::looped::{Batch, LoopTrainOptions, LoopedSet, SetConfig};
 use crate::synthetic::Rng;
-use crate::train::{compile_forward, is_trainable, param_nodes};
 
 /// Elements of the icosahedral rotation group.
 pub const GROUP: usize = 60;
@@ -170,31 +164,25 @@ impl StudyConfig {
     pub fn input(&self) -> usize {
         self.desc + 9 + 2
     }
-}
 
-/// A batch of rings, padded to `views` per ring.
-#[derive(Debug, Clone)]
-pub struct Rings {
-    /// Rings.
-    pub batch: usize,
-    /// Views per ring (padded).
-    pub views: usize,
-    /// Input features `[B, V, T, input]`.
-    pub tokens: Vec<f32>,
-    /// Key mask `[B, V·T]` (padding views 0).
-    pub mask: Vec<f32>,
-    /// One-hot targets `[B·V, 60]`.
-    pub labels: Vec<f32>,
-    /// Views supervised `[B·V]` (real, non-reference).
-    pub supervised: Vec<f32>,
-    /// Hop distance from the reference `[B·V]`, `None` for padding.
-    pub hops: Vec<Option<usize>>,
-    /// Target class `[B·V]`.
-    pub target: Vec<usize>,
+    /// The generic looped set transformer of this study (`study.*` names).
+    pub fn set_config(&self) -> SetConfig {
+        SetConfig {
+            width: self.width,
+            heads: self.heads,
+            layers: self.layers,
+            tokens: self.tokens(),
+            input: self.input(),
+            classes: GROUP,
+            prefix: "study".into(),
+            window: None,
+        }
+    }
 }
 
 /// Sample `batch` rings, each with a view count from `counts` and an overlap
-/// `w` from `overlaps`, padded to `views`.
+/// `w` from `overlaps`, padded to `views`. A view's bucket is its hop
+/// distance from the reference.
 pub fn sample_rings(
     rng: &mut Rng,
     group: &Icosahedral,
@@ -203,19 +191,9 @@ pub fn sample_rings(
     views: usize,
     counts: (usize, usize),
     overlaps: &[usize],
-) -> Rings {
-    let t = cfg.tokens();
-    let inp = cfg.input();
-    let mut r = Rings {
-        batch,
-        views,
-        tokens: vec![0.0; batch * views * t * inp],
-        mask: vec![0.0; batch * views * t],
-        labels: vec![0.0; batch * views * GROUP],
-        supervised: vec![0.0; batch * views],
-        hops: vec![None; batch * views],
-        target: vec![0; batch * views],
-    };
+) -> Batch {
+    let sc = cfg.set_config();
+    let mut r = Batch::zeros(&sc, batch, views);
     for b in 0..batch {
         let n = rng.int(counts.0, counts.1.min(views));
         let w = overlaps[rng.int(0, overlaps.len() - 1)]
@@ -237,9 +215,8 @@ pub fn sample_rings(
         }
         for v in 0..n {
             let slot = b * views + v;
-            let base = slot * t * inp;
             // Camera token: a flag for reference / other.
-            r.tokens[base + cfg.desc + 9 + usize::from(v != 0)] = 1.0;
+            r.token_mut(&sc, slot, 0)[cfg.desc + 9 + usize::from(v != 0)] = 1.0;
             let mut patches = marks[v].clone();
             patches.truncate(cfg.patches);
             while patches.len() < cfg.patches {
@@ -251,216 +228,18 @@ pub fn sample_rings(
                 patches.swap(k, j);
             }
             for (p, (desc, g)) in patches.iter().enumerate() {
-                let o = base + (1 + p) * inp;
-                r.tokens[o..o + cfg.desc].copy_from_slice(desc);
+                let tok = r.token_mut(&sc, slot, 1 + p);
+                tok[..cfg.desc].copy_from_slice(desc);
                 for (e, m) in group.mats[*g].iter().flatten().enumerate() {
-                    r.tokens[o + cfg.desc + e] = *m as f32;
+                    tok[cfg.desc + e] = *m as f32;
                 }
             }
-            for k in 0..t {
-                r.mask[slot * t + k] = 1.0;
-            }
-            let cls = group.relative(rot[0], rot[v]);
-            r.target[slot] = cls;
-            r.labels[slot * GROUP + cls] = 1.0;
-            r.supervised[slot] = if v == 0 { 0.0 } else { 1.0 };
             let ring = v.min(n - v);
-            r.hops[slot] = Some(ring.div_ceil(w));
+            let cls = group.relative(rot[0], rot[v]);
+            r.label(&sc, slot, cls, v != 0, Some(ring.div_ceil(w)));
         }
     }
     r
-}
-
-/// Random initial weights (`study.*`); with `looped`, the zero-initialized
-/// fusion too.
-pub fn init_weights(cfg: &StudyConfig, seed: u64, looped: bool) -> Weights {
-    let mut rng = Rng::new(seed);
-    let mut t: HashMap<String, (Vec<f32>, Vec<usize>)> = HashMap::new();
-    let w = cfg.width;
-    let mut linear =
-        |t: &mut HashMap<String, (Vec<f32>, Vec<usize>)>, name: &str, out: usize, inp: usize| {
-            let data = (0..out * inp).map(|_| 0.02 * rng.normal()).collect();
-            t.insert(format!("{name}.weight"), (data, vec![out, inp]));
-            t.insert(format!("{name}.bias"), (vec![0.0; out], vec![out]));
-        };
-    let norm = |t: &mut HashMap<String, (Vec<f32>, Vec<usize>)>, name: &str| {
-        t.insert(format!("{name}.weight"), (vec![1.0; w], vec![w]));
-        t.insert(format!("{name}.bias"), (vec![0.0; w], vec![w]));
-    };
-    linear(&mut t, "study.embed", w, cfg.input());
-    for l in 0..cfg.layers {
-        for kind in ["frame", "global"] {
-            let key = format!("study.{kind}.{l}");
-            norm(&mut t, &format!("{key}.norm1"));
-            linear(&mut t, &format!("{key}.attn.qkv"), 3 * w, w);
-            linear(&mut t, &format!("{key}.attn.proj"), w, w);
-            norm(&mut t, &format!("{key}.norm2"));
-            linear(&mut t, &format!("{key}.mlp.fc1"), 4 * w, w);
-            linear(&mut t, &format!("{key}.mlp.fc2"), w, 4 * w);
-        }
-    }
-    norm(&mut t, "study.norm");
-    linear(&mut t, "study.head", GROUP, w);
-    if looped {
-        // A = W_X·X + W_Z·Z + b with W_X = I, W_Z = 0, b = 0.
-        let data = (0..w * 2 * w)
-            .map(|i| if i % (2 * w) == i / (2 * w) { 1.0 } else { 0.0 })
-            .collect();
-        t.insert("study.fusion.weight".into(), (data, vec![w, 2 * w]));
-        t.insert("study.fusion.bias".into(), (vec![0.0; w], vec![w]));
-    }
-    Weights::from_tensors(t)
-}
-
-/// Graph pieces of the study model.
-struct StudyNet<'a> {
-    cfg: &'a StudyConfig,
-    batch: usize,
-    views: usize,
-}
-
-impl StudyNet<'_> {
-    fn embed(&self, n: &mut Net<'_>, tokens: HirNodeId) -> Result<HirNodeId> {
-        n.b.linear(tokens, "study.embed", true)
-    }
-
-    /// The trunk over `x` `[B·V, T, W]`.
-    fn trunk(&self, n: &mut Net<'_>, mut x: HirNodeId, mask: HirNodeId) -> Result<HirNodeId> {
-        let (b, v, t, w) = (self.batch, self.views, self.cfg.tokens(), self.cfg.width);
-        let spec = BlockSpec {
-            heads: self.cfg.heads,
-            qk_norm: false,
-        };
-        for l in 0..self.cfg.layers {
-            x = n.block(x, &format!("study.frame.{l}"), spec, None)?;
-            let joined =
-                n.b.g()
-                    .reshape_(x, vec![b as i64, (v * t) as i64, w as i64]);
-            let y = n.block_masked(joined, &format!("study.global.{l}"), spec, None, Some(mask))?;
-            x =
-                n.b.g()
-                    .reshape_(y, vec![(b * v) as i64, t as i64, w as i64]);
-        }
-        Ok(x)
-    }
-
-    /// Logits `[B·V, 60]` from the camera tokens of `x`.
-    fn head(&self, n: &mut Net<'_>, x: HirNodeId) -> Result<HirNodeId> {
-        let (bv, w) = (self.batch * self.views, self.cfg.width);
-        let cam = n.b.g().narrow_(x, 1, 0, 1);
-        let cam = n.b.g().reshape_(cam, vec![bv as i64, w as i64]);
-        let cam = n.ln(cam, "study.norm")?;
-        n.b.linear(cam, "study.head", true)
-    }
-
-    /// `x₀ + g·(fusion([x₀ ‖ z]) − x₀)` with a scalar gate.
-    fn fuse(
-        &self,
-        n: &mut Net<'_>,
-        x0: HirNodeId,
-        z: HirNodeId,
-        gate: HirNodeId,
-    ) -> Result<HirNodeId> {
-        let d = n.b.dims(x0);
-        let cat = n.b.g().concat_(vec![x0, z], 2);
-        let f = n.b.linear(cat, "study.fusion", true)?;
-        let mut g = n.b.g();
-        let delta = g.sub(f, x0);
-        let gate = g.reshape_(gate, vec![1, 1, 1]);
-        let gate = g.expand_(gate, d.iter().map(|&v| v as i64).collect());
-        let delta = g.mul(delta, gate);
-        Ok(g.add(x0, delta))
-    }
-
-    /// Masked mean cross-entropy `[1]`.
-    fn loss(&self, n: &mut Net<'_>, logits: HirNodeId) -> HirNodeId {
-        let bv = self.batch * self.views;
-        let labels = n.b.input("labels", &[bv, GROUP]);
-        let sup = n.b.input("supervised", &[bv]);
-        let inv = n.b.input("supervised_inv", &[1]);
-        let eps = n.constant("study.eps", vec![1e-12], &[1]);
-        let mut g = n.b.g();
-        let p = g.sm(logits, 1);
-        let eps = g.reshape_(eps, vec![1, 1]);
-        let eps = g.expand_(eps, vec![bv as i64, GROUP as i64]);
-        let p = g.add(p, eps);
-        let s = g.shape(p).clone();
-        let lp = g.activation(rlx_ir::op::Activation::Log, p, s);
-        let picked = g.mul(lp, labels);
-        let ce = g.sum(picked, vec![1], false);
-        let ce = g.neg(ce);
-        let ce = g.mul(ce, sup);
-        let tot = g.sum(ce, vec![0], true);
-        let tot = g.reshape_(tot, vec![1]);
-        g.mul(tot, inv)
-    }
-}
-
-/// Which graph to build.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum StudyGraph {
-    /// One pass (no fusion), loss.
-    Single,
-    /// `k` passes unrolled (gradient through all), loss after the last.
-    Unrolled(usize),
-    /// One pass from a detached state (`z`, `gate`), loss.
-    Detached,
-    /// One pass from `(z, gate)`: new state and logits (evaluation).
-    Step,
-    /// One pass, no fusion: logits (evaluating a single-pass model).
-    Logits,
-}
-
-/// Build `kind` for `batch` rings of `views` views over weights `w`.
-pub fn build(
-    cfg: &StudyConfig,
-    w: &Weights,
-    kind: StudyGraph,
-    batch: usize,
-    views: usize,
-) -> Result<Built> {
-    let s = StudyNet { cfg, batch, views };
-    let (t, width) = (cfg.tokens(), cfg.width);
-    let bv = batch * views;
-    let mut n = Net::new("study", w);
-    let tokens = n.b.input("tokens", &[bv, t, cfg.input()]);
-    let mask = n.b.input("mask", &[batch, views * t]);
-    let x0 = s.embed(&mut n, tokens)?;
-    let outputs = match kind {
-        StudyGraph::Single | StudyGraph::Logits => {
-            let x = s.trunk(&mut n, x0, mask)?;
-            let logits = s.head(&mut n, x)?;
-            if kind == StudyGraph::Logits {
-                vec![x, logits]
-            } else {
-                vec![s.loss(&mut n, logits)]
-            }
-        }
-        StudyGraph::Unrolled(k) => {
-            ensure!(k >= 1, "at least one pass");
-            let mut z = s.trunk(&mut n, x0, mask)?;
-            let one = n.constant("study.one", vec![1.0], &[1]);
-            for _ in 1..k {
-                let a = s.fuse(&mut n, x0, z, one)?;
-                z = s.trunk(&mut n, a, mask)?;
-            }
-            let logits = s.head(&mut n, z)?;
-            vec![s.loss(&mut n, logits)]
-        }
-        StudyGraph::Detached | StudyGraph::Step => {
-            let z = n.b.input("z", &[bv, t, width]);
-            let gate = n.b.input("gate", &[1]);
-            let a = s.fuse(&mut n, x0, z, gate)?;
-            let z = s.trunk(&mut n, a, mask)?;
-            let logits = s.head(&mut n, z)?;
-            if kind == StudyGraph::Step {
-                vec![z, logits]
-            } else {
-                vec![s.loss(&mut n, logits)]
-            }
-        }
-    };
-    n.finish(outputs)
 }
 
 /// Training settings for the study (App. H: AdamW, cosine, 5e-4 single pass,
@@ -509,16 +288,12 @@ impl Default for StudyTrainOptions {
     }
 }
 
-/// A study model being trained or evaluated.
+/// The study's model: a [`LoopedSet`] on rings.
 pub struct Study {
     /// Sizes.
     pub cfg: StudyConfig,
-    /// Initial tensors (names of the graphs' parameters come from these).
-    pub init: Weights,
-    /// Current trainable parameters by builder name.
-    pub params: BTreeMap<String, Vec<f32>>,
-    /// Whether the model has the looped fusion.
-    pub looped: bool,
+    /// The looped set transformer.
+    pub model: LoopedSet,
     group: Icosahedral,
 }
 
@@ -527,41 +302,24 @@ impl Study {
     pub fn new(cfg: StudyConfig, seed: u64) -> Self {
         Self {
             cfg,
-            init: init_weights(&cfg, seed, false),
-            params: BTreeMap::new(),
-            looped: false,
+            model: LoopedSet::new(cfg.set_config(), seed),
             group: Icosahedral::new(),
         }
     }
 
-    /// Write the trained parameters (builder names) as safetensors.
+    /// Write the trained parameters.
     pub fn save(&self, path: &std::path::Path) -> Result<()> {
-        use safetensors::tensor::{Dtype, TensorView};
-        let bytes: Vec<(String, Vec<u8>)> = self
-            .params
-            .iter()
-            .map(|(n, v)| (n.clone(), v.iter().flat_map(|x| x.to_le_bytes()).collect()))
-            .collect();
-        let views: Vec<(String, TensorView<'_>)> = bytes
-            .iter()
-            .map(|(n, b)| {
-                Ok((
-                    n.clone(),
-                    TensorView::new(Dtype::F32, vec![b.len() / 4], b)?,
-                ))
-            })
-            .collect::<Result<_>>()?;
-        safetensors::serialize_to_file(views, None, path)?;
-        Ok(())
+        self.model.save(path)
     }
 
     /// Load parameters written by [`Self::save`](crate::study::Study::save).
     pub fn load_params(&mut self, path: &std::path::Path) -> Result<()> {
-        let w = Weights::open(path)?;
-        for name in w.names() {
-            self.params.insert(name.to_string(), w.get(name)?.0.clone());
-        }
-        Ok(())
+        self.model.load_params(path)
+    }
+
+    /// Whether the model has the looped fusion.
+    pub fn looped(&self) -> bool {
+        self.model.looped
     }
 
     /// LoopMap's recipe on this model: add the zero-initialized fusion,
@@ -569,51 +327,9 @@ impl Study {
     pub fn loop_passes(&self, seed: u64) -> Self {
         Self {
             cfg: self.cfg,
-            init: init_weights(&self.cfg, seed, true),
-            params: self.params.clone(),
-            looped: true,
+            model: self.model.loop_passes(seed),
             group: self.group.clone(),
         }
-    }
-
-    fn compile(
-        &self,
-        kind: StudyGraph,
-        batch: usize,
-        views: usize,
-        device: Device,
-    ) -> Result<CompiledGraph> {
-        let built = build(&self.cfg, &self.init, kind, batch, views)?;
-        let mut c = compile_forward(built, device);
-        for (name, v) in &self.params {
-            c.set_param(name, v);
-        }
-        Ok(c)
-    }
-
-    fn trainer(&self, kind: StudyGraph, o: &StudyTrainOptions) -> Result<Trainer<'static>> {
-        let built = build(&self.cfg, &self.init, kind, o.batch, o.max_views)?;
-        let mut wrt: Vec<ParamSlot> = param_nodes(&built.graph)
-            .into_iter()
-            .filter(|(n, _)| is_trainable(n))
-            .map(|(name, node)| ParamSlot { name, node })
-            .collect();
-        wrt.sort_by(|a, b| a.name.cmp(&b.name));
-        let mut params = built.params;
-        for (n, v) in &self.params {
-            if let Some(p) = params.get_mut(n) {
-                p.clone_from(v);
-            }
-        }
-        let mut cfg = DpConfig::new(o.lr)
-            .device(o.device)
-            .weight_decay(0.01)
-            .warmup(o.warmup)
-            .cosine(0.0);
-        if let Some(c) = o.clip {
-            cfg = cfg.clip(c);
-        }
-        Trainer::new(built.graph, &wrt, &params, o.steps.max(1), None, &cfg)
     }
 
     /// Train for `o.steps` steps on rings of `o.min_views..=o.max_views`
@@ -621,82 +337,36 @@ impl Study {
     pub fn train(
         &mut self,
         o: &StudyTrainOptions,
-        mut log: impl FnMut(usize, usize, f32),
+        log: impl FnMut(usize, usize, f32),
     ) -> Result<()> {
-        let mut rng = Rng::new(o.seed);
-        let mut banks: HashMap<StudyGraph, Trainer<'static>> = HashMap::new();
-        let mut active: Option<StudyGraph> = None;
-        let mut history: Option<CompiledGraph> = None;
-        let overlaps = [1, 2, 3, 4];
-        for step in 0..o.steps {
-            let rings = sample_rings(
-                &mut rng,
-                &self.group,
-                &self.cfg,
-                o.batch,
-                o.max_views,
-                (o.min_views, o.max_views),
-                &overlaps,
-            );
-            let k = if self.looped { rng.int(1, o.k_max) } else { 1 };
-            let kind = match (self.looped, o.detached) {
-                (false, _) => StudyGraph::Single,
-                (true, false) => StudyGraph::Unrolled(k),
-                (true, true) => StudyGraph::Detached,
-            };
-            if active != Some(kind) {
-                let carried: Option<Checkpoint> =
-                    active.and_then(|a| banks.get(&a)).map(|t| t.checkpoint());
-                if let std::collections::hash_map::Entry::Vacant(e) = banks.entry(kind) {
-                    e.insert(self.trainer(kind, o)?);
-                }
-                if let Some(ck) = carried {
-                    banks.get_mut(&kind).expect("inserted").restore(&ck);
-                }
-                active = Some(kind);
-            }
-            let sup: f32 = rings.supervised.iter().sum();
-            let mut inputs: Vec<(String, Vec<f32>)> = vec![
-                ("tokens".into(), rings.tokens.clone()),
-                ("mask".into(), rings.mask.clone()),
-                ("labels".into(), rings.labels.clone()),
-                ("supervised".into(), rings.supervised.clone()),
-                ("supervised_inv".into(), vec![1.0 / sup.max(1.0)]),
-            ];
-            if kind == StudyGraph::Detached {
-                // k − 1 forward passes with the current weights.
-                if history.is_none() {
-                    history =
-                        Some(self.compile(StudyGraph::Step, o.batch, o.max_views, o.device)?);
-                }
-                let h = history.as_mut().expect("compiled");
-                for (n, v) in &self.params {
-                    h.set_param(n, v);
-                }
-                let len = o.batch * o.max_views * self.cfg.tokens() * self.cfg.width;
-                let mut z = vec![0.0f32; len];
-                for pass in 0..k - 1 {
-                    let gate = [if pass == 0 { 0.0 } else { 1.0 }];
-                    let out = h.run(&[
-                        ("tokens", &rings.tokens),
-                        ("mask", &rings.mask),
-                        ("z", &z),
-                        ("gate", &gate),
-                    ]);
-                    z = out.into_iter().next().expect("state");
-                }
-                inputs.push(("z".into(), z));
-                inputs.push(("gate".into(), vec![if k == 1 { 0.0 } else { 1.0 }]));
-            }
-            let trainer = banks.get_mut(&kind).expect("active");
-            let m = trainer.step(&mut |_, _| inputs.clone())?;
-            ensure!(m.loss.is_finite(), "non-finite loss at step {step}");
-            for (n, v) in trainer.params() {
-                self.params.insert(n, v);
-            }
-            log(step, k, m.loss);
-        }
-        Ok(())
+        let lo = LoopTrainOptions {
+            steps: o.steps,
+            lr: o.lr,
+            warmup: o.warmup,
+            batch: o.batch,
+            views: o.max_views,
+            k_max: o.k_max,
+            detached: o.detached,
+            clip: o.clip,
+            seed: o.seed,
+            device: o.device,
+        };
+        let (group, cfg) = (&self.group, &self.cfg);
+        self.model.train(
+            &lo,
+            |rng| {
+                sample_rings(
+                    rng,
+                    group,
+                    cfg,
+                    o.batch,
+                    o.max_views,
+                    (o.min_views, o.max_views),
+                    &[1, 2, 3, 4],
+                )
+            },
+            log,
+        )
     }
 
     /// Per-hop accuracy after each of `passes` passes on `rings` evaluation
@@ -711,74 +381,16 @@ impl Study {
         device: Device,
     ) -> Result<Vec<Vec<f32>>> {
         let batch = 16.min(rings);
-        let kind = if self.looped {
-            StudyGraph::Step
-        } else {
-            StudyGraph::Logits
-        };
-        let mut graph = self.compile(kind, batch, views, device)?;
         let max_hop = (views / 2).div_ceil(w);
-        let mut hits = vec![vec![0usize; max_hop + 1]; passes];
-        let mut count = vec![0usize; max_hop + 1];
-        let mut rng = Rng::new(seed);
-        let mut done = 0;
-        while done < rings {
-            let r = sample_rings(
-                &mut rng,
-                &self.group,
-                &self.cfg,
-                batch,
-                views,
-                (views, views),
-                &[w],
-            );
-            let len = batch * views * self.cfg.tokens() * self.cfg.width;
-            let mut z = vec![0.0f32; len];
-            for slot in 0..batch * views {
-                if let Some(h) = r.hops[slot] {
-                    count[h] += 1;
-                }
-            }
-            for (pass, row) in hits.iter_mut().enumerate() {
-                let gate = [if pass == 0 { 0.0 } else { 1.0 }];
-                let out = if self.looped {
-                    graph.run(&[
-                        ("tokens", &r.tokens),
-                        ("mask", &r.mask),
-                        ("z", &z),
-                        ("gate", &gate),
-                    ])
-                } else {
-                    graph.run(&[("tokens", &r.tokens), ("mask", &r.mask)])
-                };
-                let mut out = out.into_iter();
-                z = out.next().expect("state");
-                let logits = out.next().expect("logits");
-                for slot in 0..batch * views {
-                    let Some(h) = r.hops[slot] else { continue };
-                    let l = &logits[slot * GROUP..(slot + 1) * GROUP];
-                    let arg = (0..GROUP)
-                        .max_by(|&a, &b| l[a].total_cmp(&l[b]))
-                        .expect("60 classes");
-                    if arg == r.target[slot] {
-                        row[h] += 1;
-                    }
-                }
-                if !self.looped {
-                    break;
-                }
-            }
-            done += batch;
-        }
-        Ok(hits
-            .iter()
-            .map(|row| {
-                row.iter()
-                    .zip(&count)
-                    .map(|(&h, &c)| if c == 0 { 0.0 } else { h as f32 / c as f32 })
-                    .collect()
-            })
-            .collect())
+        let (group, cfg) = (&self.group, &self.cfg);
+        self.model.evaluate(
+            |rng| sample_rings(rng, group, cfg, batch, views, (views, views), &[w]),
+            rings.div_ceil(batch),
+            max_hop + 1,
+            passes,
+            seed,
+            device,
+        )
     }
 
     /// The largest `r` with every hop `1..=r` posed correctly in at least
@@ -808,8 +420,8 @@ mod tests {
         let cfg = StudyConfig::default();
         let mut rng = Rng::new(1);
         let r = sample_rings(&mut rng, &g, &cfg, 2, 9, (9, 9), &[1]);
-        assert_eq!(r.hops[4], Some(4));
-        assert_eq!(r.hops[5], Some(4));
+        assert_eq!(r.bucket[4], Some(4));
+        assert_eq!(r.bucket[5], Some(4));
         assert!(r.supervised[0] == 0.0 && r.supervised[1] == 1.0);
     }
 }

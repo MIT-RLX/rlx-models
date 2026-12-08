@@ -42,6 +42,8 @@ pub mod config;
 pub mod dataset;
 /// The modules as graph fragments.
 pub mod graph;
+/// LoopMap's recipe on a generic looped set transformer.
+pub mod looped;
 /// Layers over the checkpoint-named builder.
 pub mod nn;
 /// Image loading and resizing.

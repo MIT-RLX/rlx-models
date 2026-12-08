@@ -344,6 +344,23 @@ Command: `rlx-loopmap study --layers 2 --width 128 --heads 4 --steps 20000
 --loop-steps 10000 --k-max 8 --detached --eval-passes 8`. The L = 4 row uses
 `--layers 4` without `--loop-steps`. About 2 h each on a shared Mac CPU.
 
+## The looped set transformer (`looped`)
+
+The study's model is generic: `rlx_loopmap::looped::LoopedSet`. It takes
+any task whose input is a set of views (groups of tokens) and whose output
+is a class per view.
+
+- **Configuration:** input width, tokens per view, classes and
+  parameter-name prefix.
+- **Recipe:** frame and global attention, LoopMap's zero-initialized
+  fusion, unrolled or random-depth detached training with clipping, and
+  per-pass accuracy per bucket.
+- **Data:** a sampler closure returning `Batch`es.
+
+The ring study is one user (`study::Study`, unchanged numbers). The EEG
+state-tracking experiments in [`../eeg-loopmap`](../../../eeg-loopmap) are
+another.
+
 ## Tests
 
 | | |
