@@ -321,6 +321,24 @@ clipping; the detached history avoids it by construction.
 The study now clips at 1.0 by default (`--clip`). `--save-single` /
 `--load-single` share one single-pass model between loop runs.
 
+With clipping at 1.0, from the same saved base, 4 k loop steps each:
+
+| pass | unrolled hop 1 / 2 | detached hop 1 / 2 |
+|---|---|---|
+| single pass | 100 / 60 | 100 / 60 |
+| 1 | 100 / 41 | 100 / 54 |
+| 3–5 | 100 / 76–77 | 100 / 49–53 |
+| 6–8 | 99 / 73–75 | 100 / 44–47 |
+
+Hop 3 stays at chance for both. Unrolled training learns to use the extra
+passes; detached training does not at this length, and it also reaches a
+higher loss (0.60 vs 0.45).
+
+The unclipped 10 k-step detached run above did reach hop 3 at 61 %. Its
+loss at step 4 k (0.44) was already below the clipped detached run's (0.60):
+clipping slows detached learning, and 4 k steps is too short to settle
+whether either variant breaks the radius-2 plateau.
+
 Command: `rlx-loopmap study --layers 2 --width 128 --heads 4 --steps 20000
 --lr 1e-3 --batch 32 --max-views 9 --eval-views 17 --eval-rings 256
 --loop-steps 10000 --k-max 8 --detached --eval-passes 8`. The L = 4 row uses
