@@ -153,6 +153,10 @@ pub mod moonshine {
 pub mod moonshine_streaming {
     pub use rlx_moonshine_streaming::*;
 }
+#[cfg(feature = "cohere-asr")]
+pub mod cohere_asr {
+    pub use rlx_cohere_asr::*;
+}
 #[cfg(feature = "embeddinggemma")]
 pub mod embeddinggemma {
     pub use rlx_embeddinggemma::*;
@@ -388,6 +392,10 @@ pub mod locateanything {
 #[cfg(feature = "jina-ocr")]
 pub mod jina_ocr {
     pub use rlx_jina_ocr::*;
+}
+#[cfg(feature = "unlimited-svg")]
+pub mod unlimited_svg {
+    pub use rlx_unlimited_svg::*;
 }
 
 #[cfg(feature = "unlimited-ocr")]

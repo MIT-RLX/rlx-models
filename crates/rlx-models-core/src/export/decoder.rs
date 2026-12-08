@@ -481,7 +481,9 @@ pub fn export_decoder_with(
             let mut bind = rlx_ir::DimBinding::new();
             bind.set(SEQ, 20);
             if format!("{}", rlx_ir::dynamic::specialize(&g, &bind)) != format!("{c}") {
-                bail!("the training graph generalized from 37 and 53 tokens is not the one built at 20");
+                bail!(
+                    "the training graph generalized from 37 and 53 tokens is not the one built at 20"
+                );
             }
             Ok((g, kept))
         })();

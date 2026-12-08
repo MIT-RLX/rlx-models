@@ -477,12 +477,38 @@ pub fn export_images(scene: &SceneData, frames: &[i64], dir: &Path, scale: f64) 
     Ok(k)
 }
 
-/// The `colmap` program.
+/// The SfM program behind [`Colmap`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Engine {
+    /// COLMAP's C++ `colmap` program.
+    Colmap,
+    /// The Rust port at `colmap-rs` (its `colmap` binary): features,
+    /// matching and the mapper; no fixed-pose triangulation or dense MVS yet.
+    ColmapRs,
+    /// The same port linked as a library (feature `colmap-rs`), in-process.
+    ColmapRsLibrary,
+}
+
+impl Engine {
+    pub fn parse(s: &str) -> Result<Self> {
+        match s {
+            "colmap" => Ok(Self::Colmap),
+            "colmap-rs" => Ok(Self::ColmapRs),
+            _ => bail!("--engine must be colmap or colmap-rs, not {s}"),
+        }
+    }
+}
+
+/// The `colmap` program (COLMAP or colmap-rs).
 #[derive(Debug, Clone)]
 pub struct Colmap {
     pub binary: PathBuf,
     pub cpu: bool,
     pub gpu_index: String,
+    pub engine: Engine,
+    /// Device of the in-process engine's descriptor matching (GPUs through
+    /// RLX; the CPU uses colmap-rs's own GEMM).
+    pub device: rlx_runtime::Device,
 }
 
 impl Default for Colmap {
@@ -491,12 +517,31 @@ impl Default for Colmap {
             binary: PathBuf::from("colmap"),
             cpu: false,
             gpu_index: "0".into(),
+            engine: Engine::Colmap,
+            device: rlx_runtime::Device::Cpu,
         }
     }
 }
 
 impl Colmap {
     pub fn run(&self, command: &str, args: &[String]) -> Result<()> {
+        // colmap-rs spells commands and plain options in kebab case
+        let (command, args): (String, Vec<String>) = match self.engine {
+            Engine::Colmap => (command.into(), args.to_vec()),
+            Engine::ColmapRsLibrary => {
+                bail!("colmap-rs in-process has no `{command}`; use --engine colmap")
+            }
+            Engine::ColmapRs => (
+                command.replace('_', "-"),
+                args.iter()
+                    .map(|a| match a.strip_prefix("--") {
+                        Some(o) if !o.contains('.') => format!("--{}", o.replace('_', "-")),
+                        _ => a.clone(),
+                    })
+                    .collect(),
+            ),
+        };
+        let command = command.as_str();
         let status = Command::new(&self.binary)
             .arg(command)
             .args(args)
@@ -513,7 +558,11 @@ impl Colmap {
 
     /// Option group of `command`'s GPU switch: COLMAP 3.12 renamed
     /// `SiftExtraction`/`SiftMatching` to `FeatureExtraction`/`FeatureMatching`.
-    fn gpu_flag(&self, command: &str, old: &str, new: &str) -> String {
+    fn gpu_flag(&self, command: &str, old: &str, new: &str) -> Vec<String> {
+        if self.engine == Engine::ColmapRs {
+            // CPU only
+            return Vec::new();
+        }
         let help = Command::new(&self.binary)
             .args([command, "--help"])
             .output()
@@ -524,7 +573,16 @@ impl Colmap {
         } else {
             old
         };
-        format!("--{group}.use_gpu")
+        vec![format!("--{group}.use_gpu"), self.gpu()]
+    }
+
+    fn unsupported(&self, what: &str) -> Result<()> {
+        // both colmap-rs engines lack these steps
+        ensure!(
+            self.engine == Engine::Colmap,
+            "colmap-rs has no {what} yet; use --engine colmap"
+        );
+        Ok(())
     }
 
     fn gpu(&self) -> String {
@@ -548,61 +606,70 @@ impl Colmap {
             output.display()
         );
         let k = export_images(scene, frames, &images, 0.5)?;
-        let s = |p: &Path| p.to_string_lossy().into_owned();
-        self.run(
-            "feature_extractor",
-            &[
-                "--database_path".into(),
-                s(&database),
-                "--image_path".into(),
-                s(&images),
-                "--ImageReader.camera_model".into(),
-                "PINHOLE".into(),
-                "--ImageReader.camera_params".into(),
-                format!("{},{},{},{}", k[(0, 0)], k[(1, 1)], k[(0, 2)], k[(1, 2)]),
-                "--ImageReader.single_camera".into(),
-                "1".into(),
-                "--SiftExtraction.max_num_features".into(),
-                "8192".into(),
-                self.gpu_flag("feature_extractor", "SiftExtraction", "FeatureExtraction"),
-                self.gpu(),
-            ],
-        )?;
-        if frames.len() <= 300 {
-            self.run(
-                "exhaustive_matcher",
-                &[
-                    "--database_path".into(),
-                    s(&database),
-                    self.gpu_flag("exhaustive_matcher", "SiftMatching", "FeatureMatching"),
-                    self.gpu(),
-                ],
-            )?;
-        } else {
-            let vocabulary = vocabulary.filter(|v| v.is_file()).ok_or_else(|| {
-                anyhow!("supply the COLMAP vocabulary tree for flights with more than 300 views")
-            })?;
-            self.run(
-                "sequential_matcher",
-                &[
-                    "--database_path".into(),
-                    s(&database),
-                    "--SequentialMatching.overlap".into(),
-                    "10".into(),
-                    "--SequentialMatching.quadratic_overlap".into(),
-                    "1".into(),
-                    "--SequentialMatching.loop_detection".into(),
-                    "1".into(),
-                    "--SequentialMatching.loop_detection_period".into(),
-                    "10".into(),
-                    "--SequentialMatching.vocab_tree_path".into(),
-                    s(vocabulary),
-                    self.gpu_flag("sequential_matcher", "SiftMatching", "FeatureMatching"),
-                    self.gpu(),
-                ],
-            )?;
-        }
+        self.features_and_matches(&database, &images, &k, frames.len(), vocabulary)?;
         Ok((database, images))
+    }
+
+    /// Features with fixed PINHOLE intrinsics `k` and matches of the
+    /// exported views: exhaustive up to 300 views, else sequential with
+    /// vocabulary-tree loop detection.
+    pub fn features_and_matches(
+        &self,
+        database: &Path,
+        images: &Path,
+        k: &Mat3,
+        views: usize,
+        vocabulary: Option<&Path>,
+    ) -> Result<()> {
+        if self.engine == Engine::ColmapRsLibrary {
+            ensure!(
+                views <= 300,
+                "colmap-rs has no vocabulary-tree loop detection yet (flights over 300 views); use --engine colmap"
+            );
+            return library::features_and_matches(database, images, k, self.device);
+        }
+        let s = |p: &Path| p.to_string_lossy().into_owned();
+        let mut args = vec![
+            "--database_path".into(),
+            s(database),
+            "--image_path".into(),
+            s(images),
+            "--ImageReader.camera_model".into(),
+            "PINHOLE".into(),
+            "--ImageReader.camera_params".into(),
+            format!("{},{},{},{}", k[(0, 0)], k[(1, 1)], k[(0, 2)], k[(1, 2)]),
+            "--ImageReader.single_camera".into(),
+            "1".into(),
+            "--SiftExtraction.max_num_features".into(),
+            "8192".into(),
+        ];
+        args.extend(self.gpu_flag("feature_extractor", "SiftExtraction", "FeatureExtraction"));
+        self.run("feature_extractor", &args)?;
+        if views <= 300 {
+            let mut args = vec!["--database_path".into(), s(database)];
+            args.extend(self.gpu_flag("exhaustive_matcher", "SiftMatching", "FeatureMatching"));
+            return self.run("exhaustive_matcher", &args);
+        }
+        self.unsupported("vocabulary-tree loop detection (flights over 300 views)")?;
+        let vocabulary = vocabulary.filter(|v| v.is_file()).ok_or_else(|| {
+            anyhow!("supply the COLMAP vocabulary tree for flights with more than 300 views")
+        })?;
+        let mut args: Vec<String> = vec![
+            "--database_path".into(),
+            s(database),
+            "--SequentialMatching.overlap".into(),
+            "10".into(),
+            "--SequentialMatching.quadratic_overlap".into(),
+            "1".into(),
+            "--SequentialMatching.loop_detection".into(),
+            "1".into(),
+            "--SequentialMatching.loop_detection_period".into(),
+            "10".into(),
+            "--SequentialMatching.vocab_tree_path".into(),
+            s(vocabulary),
+        ];
+        args.extend(self.gpu_flag("sequential_matcher", "SiftMatching", "FeatureMatching"));
+        self.run("sequential_matcher", &args)
     }
 
     /// Incremental mapping with fixed intrinsics; the model with the most
@@ -613,26 +680,37 @@ impl Colmap {
         images: &Path,
         output: &Path,
     ) -> Result<(Model, PathBuf)> {
+        if self.engine == Engine::ColmapRsLibrary {
+            // the largest model, written as text where the binary engines
+            // leave theirs (`--sfm` reads it back)
+            let model = library::mapper(database, images)?
+                .into_iter()
+                .next()
+                .ok_or_else(|| anyhow!("colmap-rs did not reconstruct a model"))?;
+            let folder = output.join("model");
+            model.write_text(&folder)?;
+            return Ok((model, folder));
+        }
         let sparse = output.join("sparse");
         std::fs::create_dir_all(&sparse)?;
         let s = |p: &Path| p.to_string_lossy().into_owned();
-        self.run(
-            "mapper",
-            &[
-                "--database_path".into(),
-                s(database),
-                "--image_path".into(),
-                s(images),
-                "--output_path".into(),
-                s(&sparse),
-                "--Mapper.ba_refine_focal_length".into(),
-                "0".into(),
-                "--Mapper.ba_refine_principal_point".into(),
-                "0".into(),
-                "--Mapper.ba_refine_extra_params".into(),
-                "0".into(),
-            ],
-        )?;
+        let mut args = vec![
+            "--database_path".into(),
+            s(database),
+            "--image_path".into(),
+            s(images),
+            "--output_path".into(),
+            s(&sparse),
+            "--Mapper.ba_refine_focal_length".into(),
+            "0".into(),
+            "--Mapper.ba_refine_extra_params".into(),
+            "0".into(),
+        ];
+        if self.engine == Engine::Colmap {
+            // colmap-rs keeps the principal point of calibrated cameras fixed
+            args.extend(["--Mapper.ba_refine_principal_point".into(), "0".into()]);
+        }
+        self.run("mapper", &args)?;
         let mut best: Option<(usize, PathBuf, Model)> = None;
         for e in std::fs::read_dir(&sparse)? {
             let dir = e?.path();
@@ -664,6 +742,7 @@ impl Colmap {
         size: (usize, usize),
         output: &Path,
     ) -> Result<(Model, PathBuf)> {
+        self.unsupported("point_triangulator")?;
         std::fs::create_dir_all(output)?;
         let db = output.join("database.db");
         std::fs::copy(database, &db)?;
@@ -762,6 +841,7 @@ impl Colmap {
         views: &[i64],
         output: &Path,
     ) -> Result<Cloud> {
+        self.unsupported("dense reconstruction (undistortion, PatchMatch, fusion)")?;
         let registered: HashMap<&str, &Image> = model
             .images
             .values()
@@ -987,6 +1067,146 @@ pub fn write_ply(path: &Path, cloud: &Cloud) -> Result<()> {
         f.write_all(c)?;
     }
     Ok(())
+}
+
+/// colmap-rs linked in-process (`--engine colmap-rs` with feature
+/// `colmap-rs`): COLMAP's steps with the benchmark's settings, the result
+/// read through its plain-array `SparseModel`.
+#[cfg(feature = "colmap-rs")]
+mod library {
+    use std::path::Path;
+
+    use anyhow::Result;
+    use colmap_rs::api::SparseModel;
+    use colmap_rs::controllers::feature::{
+        FeatureMatchingOptions, ImageReaderOptions, exhaustive_matching, extract_features,
+    };
+    use colmap_rs::controllers::incremental_pipeline::{
+        IncrementalPipelineOptions, extract_colors, reconstruct,
+    };
+    use colmap_rs::feature::sift::SiftExtractionOptions;
+    use colmap_rs::scene::{Database, DatabaseCache};
+
+    use super::{Camera, Image, Model, Point};
+    use crate::lie::{Mat3, Vec2, Vec3};
+
+    /// `feature_extractor` (fixed PINHOLE `k`, one camera, 8192 features)
+    /// and `exhaustive_matcher`.
+    pub fn features_and_matches(
+        database: &Path,
+        images: &Path,
+        k: &Mat3,
+        device: rlx_runtime::Device,
+    ) -> Result<()> {
+        let reader = ImageReaderOptions {
+            camera_model: "PINHOLE".into(),
+            single_camera: true,
+            camera_params: format!("{},{},{},{}", k[(0, 0)], k[(1, 1)], k[(0, 2)], k[(1, 2)]),
+            ..Default::default()
+        };
+        let sift = SiftExtractionOptions {
+            max_num_features: 8192,
+            ..Default::default()
+        };
+        extract_features(database, images, None, &reader, &sift)?;
+        let mut matching = FeatureMatchingOptions::default();
+        if device != rlx_runtime::Device::Cpu {
+            matching.backend =
+                std::sync::Arc::new(crate::baselines::rlx_matcher::RlxSimilarity::new(device));
+        }
+        exhaustive_matching(database, &matching)?;
+        Ok(())
+    }
+
+    /// `mapper` with the intrinsics held fixed; models largest first.
+    pub fn mapper(database: &Path, images: &Path) -> Result<Vec<Model>> {
+        let options = IncrementalPipelineOptions {
+            ba_refine_focal_length: false,
+            ba_refine_principal_point: false,
+            ba_refine_extra_params: false,
+            ..Default::default()
+        };
+        let db = Database::open(database)?;
+        let cache = DatabaseCache::load(&db, options.min_num_matches, options.ignore_watermarks)?;
+        let mut models = reconstruct(&cache, &options);
+        Ok(models
+            .iter_mut()
+            .map(|m| {
+                extract_colors(m, images);
+                m.update_point3d_errors();
+                convert(&SparseModel::from(&*m))
+            })
+            .collect())
+    }
+
+    fn convert(s: &SparseModel) -> Model {
+        let mut m = Model::default();
+        for c in &s.cameras {
+            m.cameras.insert(
+                c.camera_id,
+                Camera {
+                    model: c.model.clone(),
+                    width: c.width,
+                    height: c.height,
+                    params: c.params.clone(),
+                },
+            );
+        }
+        for im in &s.images {
+            m.images.insert(
+                im.image_id,
+                Image {
+                    name: im.name.clone(),
+                    camera_id: im.camera_id,
+                    r: Mat3::from_fn(|i, j| im.rotation[i][j]),
+                    t: Vec3::from(im.translation),
+                    points2d: im
+                        .points2d
+                        .iter()
+                        .map(|(xy, p)| (Vec2::from(*xy), *p))
+                        .collect(),
+                },
+            );
+        }
+        for p in &s.points {
+            m.points.insert(
+                p.point3d_id,
+                Point {
+                    xyz: Vec3::from(p.xyz),
+                    rgb: p.rgb,
+                    error: p.error,
+                    track: p.track.clone(),
+                },
+            );
+        }
+        m
+    }
+}
+
+/// Without the `colmap-rs` feature the library engine is unavailable.
+#[cfg(not(feature = "colmap-rs"))]
+mod library {
+    use std::path::Path;
+
+    use anyhow::{Result, bail};
+
+    use super::Model;
+    use crate::lie::Mat3;
+
+    const MISSING: &str = "built without the `colmap-rs` feature: rebuild with --features colmap-rs or pass --colmap (a colmap-rs binary)";
+
+    pub fn features_and_matches(
+        _: &Path,
+        _: &Path,
+        _: &Mat3,
+        _: rlx_runtime::Device,
+    ) -> Result<()> {
+        bail!(MISSING)
+    }
+
+    pub fn mapper(_: &Path, _: &Path) -> Result<Vec<Model>> {
+        bail!(MISSING)
+    }
 }
 
 #[cfg(test)]

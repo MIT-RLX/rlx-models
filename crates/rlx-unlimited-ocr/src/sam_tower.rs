@@ -376,8 +376,19 @@ fn extract_rel_pos(raw: &[f32], dh: usize, size: usize) -> Vec<f32> {
     out
 }
 
+/// Upper bound on one score block (`query rows x keys`, f32 elements): 64 MiB.
+///
+/// A 2048-pixel view puts 16 384 tokens on SAM's grid, so a full per-head
+/// score matrix would be 1 GiB; queries are taken a few grid rows at a time.
+const SCORE_BLOCK_ELEMS: usize = 16 << 20;
+
 /// Decomposed multi-head self-attention over a square `[size, size]` grid
 /// (`x` is `[size*size, hidden]`, already normalized).
+///
+/// `softmax(scale * q k^T + rel_h + rel_w) v`, with both rel-pos terms taken
+/// from the *unscaled* `q` (SAM's `add_decomposed_rel_pos`). Scores and the
+/// value product are GEMMs; the rel-pos terms are one small GEMM per query
+/// row (`rel_h`) and per query column (`rel_w`).
 fn block_attention(
     x: &[f32],
     h: usize,
@@ -386,6 +397,22 @@ fn block_attention(
     head_dim: usize,
     blk: &SamBlockWeights,
 ) -> Result<Vec<f32>> {
+    block_attention_with(x, h, w, num_heads, head_dim, blk, SCORE_BLOCK_ELEMS)
+}
+
+/// [`block_attention`] with an explicit score-block bound (tests shrink it to
+/// exercise several blocks and a partial last one on a small grid).
+fn block_attention_with(
+    x: &[f32],
+    h: usize,
+    w: usize,
+    num_heads: usize,
+    head_dim: usize,
+    blk: &SamBlockWeights,
+    score_block_elems: usize,
+) -> Result<Vec<f32>> {
+    use rayon::prelude::*;
+
     let s = h * w;
     let hidden = num_heads * head_dim;
     ensure!(
@@ -397,56 +424,89 @@ fn block_attention(
     let rel_w = extract_rel_pos(&blk.rel_pos_w, head_dim, w);
     let scale = 1.0 / (head_dim as f32).sqrt();
 
+    // Whole grid rows per block, so `rel_h` stays a per-row GEMM.
+    let rows_per_block = (score_block_elems / (w * s)).clamp(1, h);
+    let max_q = rows_per_block * w;
+
     let mut merged = vec![0f32; s * hidden];
-    let mut scores = vec![0f32; s * s];
-    let mut rel_h_vec = vec![0f32; h];
-    let mut rel_w_vec = vec![0f32; w];
+    let mut scores = vec![0f32; max_q * s];
+    let mut bias_h = vec![0f32; max_q * h];
+    let mut bias_w = vec![0f32; max_q * w];
+    let mut col_q = vec![0f32; rows_per_block * head_dim];
+    let mut col_out = vec![0f32; rows_per_block * w];
+    let mut out_block = vec![0f32; max_q * head_dim];
     for head in 0..num_heads {
-        let q_off = head * head_dim;
-        let k_off = hidden + head * head_dim;
-        let v_off = 2 * hidden + head * head_dim;
+        let [q_h, k_h, v_h] = [0, 1, 2].map(|part| {
+            let off = part * hidden + head * head_dim;
+            let mut t = vec![0f32; s * head_dim];
+            for (i, dst) in t.chunks_exact_mut(head_dim).enumerate() {
+                let row = i * 3 * hidden + off;
+                dst.copy_from_slice(&qkv[row..row + head_dim]);
+            }
+            t
+        });
 
-        for qi in 0..s {
-            let qvec = &qkv[qi * 3 * hidden + q_off..qi * 3 * hidden + q_off + head_dim];
-            for ki in 0..s {
-                let kvec = &qkv[ki * 3 * hidden + k_off..ki * 3 * hidden + k_off + head_dim];
-                let dot: f32 = qvec.iter().zip(kvec.iter()).map(|(a, b)| a * b).sum();
-                scores[qi * s + ki] = dot * scale;
+        for row0 in (0..h).step_by(rows_per_block) {
+            let nr = rows_per_block.min(h - row0);
+            let nq = nr * w;
+            let q_blk = &q_h[row0 * w * head_dim..(row0 + nr) * w * head_dim];
+            let scores = &mut scores[..nq * s];
+            nn::matmul_bt(q_blk, &k_h, scores, nq, head_dim, s, scale);
+
+            // rel_h[q, k_row] = q . R_h[q_row, k_row]: queries of one grid row
+            // share R_h[q_row].
+            for i in 0..nr {
+                let r = row0 + i;
+                nn::matmul_bt(
+                    &q_blk[i * w * head_dim..(i + 1) * w * head_dim],
+                    &rel_h[r * h * head_dim..(r + 1) * h * head_dim],
+                    &mut bias_h[i * w * h..(i + 1) * w * h],
+                    w,
+                    head_dim,
+                    h,
+                    1.0,
+                );
             }
-            let q_row = qi / w;
-            let q_col = qi % w;
-            for k_row in 0..h {
-                let rvec =
-                    &rel_h[(q_row * h + k_row) * head_dim..(q_row * h + k_row + 1) * head_dim];
-                rel_h_vec[k_row] = qvec.iter().zip(rvec.iter()).map(|(a, b)| a * b).sum();
-            }
-            for k_col in 0..w {
-                let rvec =
-                    &rel_w[(q_col * w + k_col) * head_dim..(q_col * w + k_col + 1) * head_dim];
-                rel_w_vec[k_col] = qvec.iter().zip(rvec.iter()).map(|(a, b)| a * b).sum();
-            }
-            let row = &mut scores[qi * s..(qi + 1) * s];
-            for k_row in 0..h {
-                for k_col in 0..w {
-                    row[k_row * w + k_col] += rel_h_vec[k_row] + rel_w_vec[k_col];
+            // rel_w[q, k_col] = q . R_w[q_col, k_col]: gather one grid column.
+            for c in 0..w {
+                for i in 0..nr {
+                    let src = (i * w + c) * head_dim;
+                    col_q[i * head_dim..(i + 1) * head_dim]
+                        .copy_from_slice(&q_blk[src..src + head_dim]);
+                }
+                nn::matmul_bt(
+                    &col_q[..nr * head_dim],
+                    &rel_w[c * w * head_dim..(c + 1) * w * head_dim],
+                    &mut col_out[..nr * w],
+                    nr,
+                    head_dim,
+                    w,
+                    1.0,
+                );
+                for i in 0..nr {
+                    let dst = (i * w + c) * w;
+                    bias_w[dst..dst + w].copy_from_slice(&col_out[i * w..(i + 1) * w]);
                 }
             }
-        }
 
-        nn::softmax_rows(&mut scores, s, s);
+            let (bias_h, bias_w) = (&bias_h[..nq * h], &bias_w[..nq * w]);
+            scores
+                .par_chunks_mut(s)
+                .zip(bias_h.par_chunks(h).zip(bias_w.par_chunks(w)))
+                .for_each(|(row, (bh, bw))| {
+                    for (k_row, &bh) in bh.iter().enumerate() {
+                        for (dst, &bw) in row[k_row * w..(k_row + 1) * w].iter_mut().zip(bw) {
+                            *dst += bh + bw;
+                        }
+                    }
+                    nn::softmax_rows(row, 1, s);
+                });
 
-        for qi in 0..s {
-            let dst = &mut merged
-                [qi * hidden + head * head_dim..qi * hidden + head * head_dim + head_dim];
-            for ki in 0..s {
-                let w_ik = scores[qi * s + ki];
-                if w_ik == 0.0 {
-                    continue;
-                }
-                let vvec = &qkv[ki * 3 * hidden + v_off..ki * 3 * hidden + v_off + head_dim];
-                for d in 0..head_dim {
-                    dst[d] += w_ik * vvec[d];
-                }
+            let out_blk = &mut out_block[..nq * head_dim];
+            nn::matmul(scores, &v_h, out_blk, nq, s, head_dim);
+            for (i, src) in out_blk.chunks_exact(head_dim).enumerate() {
+                let dst = (row0 * w + i) * hidden + head * head_dim;
+                merged[dst..dst + head_dim].copy_from_slice(src);
             }
         }
     }
@@ -524,6 +584,85 @@ fn crop_grid(x: &[f32], h: usize, w: usize, c: usize, dh: usize, dw: usize) -> V
 mod tests {
     use super::*;
 
+    /// The scalar formulation [`block_attention`] replaced, kept as its reference.
+    /// Decomposed multi-head self-attention over a square `[size, size]` grid
+    /// (`x` is `[size*size, hidden]`, already normalized).
+    fn block_attention_reference(
+        x: &[f32],
+        h: usize,
+        w: usize,
+        num_heads: usize,
+        head_dim: usize,
+        blk: &SamBlockWeights,
+    ) -> Result<Vec<f32>> {
+        let s = h * w;
+        let hidden = num_heads * head_dim;
+        ensure!(
+            h == w,
+            "SAM rel-pos attention requires a square grid, got {h}x{w}"
+        );
+        let qkv = nn::linear_wt(x, s, hidden, &blk.qkv_w, 3 * hidden, Some(&blk.qkv_b))?;
+        let rel_h = extract_rel_pos(&blk.rel_pos_h, head_dim, h);
+        let rel_w = extract_rel_pos(&blk.rel_pos_w, head_dim, w);
+        let scale = 1.0 / (head_dim as f32).sqrt();
+
+        let mut merged = vec![0f32; s * hidden];
+        let mut scores = vec![0f32; s * s];
+        let mut rel_h_vec = vec![0f32; h];
+        let mut rel_w_vec = vec![0f32; w];
+        for head in 0..num_heads {
+            let q_off = head * head_dim;
+            let k_off = hidden + head * head_dim;
+            let v_off = 2 * hidden + head * head_dim;
+
+            for qi in 0..s {
+                let qvec = &qkv[qi * 3 * hidden + q_off..qi * 3 * hidden + q_off + head_dim];
+                for ki in 0..s {
+                    let kvec = &qkv[ki * 3 * hidden + k_off..ki * 3 * hidden + k_off + head_dim];
+                    let dot: f32 = qvec.iter().zip(kvec.iter()).map(|(a, b)| a * b).sum();
+                    scores[qi * s + ki] = dot * scale;
+                }
+                let q_row = qi / w;
+                let q_col = qi % w;
+                for k_row in 0..h {
+                    let rvec =
+                        &rel_h[(q_row * h + k_row) * head_dim..(q_row * h + k_row + 1) * head_dim];
+                    rel_h_vec[k_row] = qvec.iter().zip(rvec.iter()).map(|(a, b)| a * b).sum();
+                }
+                for k_col in 0..w {
+                    let rvec =
+                        &rel_w[(q_col * w + k_col) * head_dim..(q_col * w + k_col + 1) * head_dim];
+                    rel_w_vec[k_col] = qvec.iter().zip(rvec.iter()).map(|(a, b)| a * b).sum();
+                }
+                let row = &mut scores[qi * s..(qi + 1) * s];
+                for k_row in 0..h {
+                    for k_col in 0..w {
+                        row[k_row * w + k_col] += rel_h_vec[k_row] + rel_w_vec[k_col];
+                    }
+                }
+            }
+
+            nn::softmax_rows(&mut scores, s, s);
+
+            for qi in 0..s {
+                let dst = &mut merged
+                    [qi * hidden + head * head_dim..qi * hidden + head * head_dim + head_dim];
+                for ki in 0..s {
+                    let w_ik = scores[qi * s + ki];
+                    if w_ik == 0.0 {
+                        continue;
+                    }
+                    let vvec = &qkv[ki * 3 * hidden + v_off..ki * 3 * hidden + v_off + head_dim];
+                    for d in 0..head_dim {
+                        dst[d] += w_ik * vvec[d];
+                    }
+                }
+            }
+        }
+
+        nn::linear_wt(&merged, s, hidden, &blk.proj_w, hidden, Some(&blk.proj_b))
+    }
+
     #[test]
     fn chw_hwc_roundtrip() {
         let x: Vec<f32> = (0..(2 * 3 * 4)).map(|v| v as f32).collect();
@@ -558,5 +697,61 @@ mod tests {
         let cfg = SamTowerConfig::default();
         let tower = SamTower::from_config(&cfg);
         assert_eq!(tower.head_dim(), 64);
+    }
+
+    /// Deterministic values in `[-scale, scale)`.
+    fn fill(n: usize, seed: u64, scale: f32) -> Vec<f32> {
+        let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+        (0..n)
+            .map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                ((state >> 40) as f32 / (1u64 << 24) as f32 * 2.0 - 1.0) * scale
+            })
+            .collect()
+    }
+
+    fn random_block(hidden: usize, head_dim: usize, rel_len: usize) -> SamBlockWeights {
+        SamBlockWeights {
+            norm1_g: Vec::new(),
+            norm1_b: Vec::new(),
+            qkv_w: fill(3 * hidden * hidden, 1, 0.4),
+            qkv_b: fill(3 * hidden, 2, 0.1),
+            proj_w: fill(hidden * hidden, 3, 0.4),
+            proj_b: fill(hidden, 4, 0.1),
+            rel_pos_h: fill(rel_len * head_dim, 5, 0.5),
+            rel_pos_w: fill(rel_len * head_dim, 6, 0.5),
+            norm2_g: Vec::new(),
+            norm2_b: Vec::new(),
+            mlp1_w: Vec::new(),
+            mlp1_b: Vec::new(),
+            mlp2_w: Vec::new(),
+            mlp2_b: Vec::new(),
+            is_global: true,
+        }
+    }
+
+    /// The blocked GEMM attention equals the scalar formulation, with the
+    /// rel-pos tables resized (7 -> 2*9-1) and the query rows split into
+    /// blocks of 2, 3 (partial last block) and all 9 grid rows.
+    #[test]
+    fn blocked_attention_matches_scalar_reference() {
+        let (heads, head_dim, grid) = (2, 8, 9);
+        let hidden = heads * head_dim;
+        let s = grid * grid;
+        let blk = random_block(hidden, head_dim, 7);
+        let x = fill(s * hidden, 7, 1.0);
+        let want = block_attention_reference(&x, grid, grid, heads, head_dim, &blk).unwrap();
+        for rows in [2, 3, grid] {
+            let got = block_attention_with(&x, grid, grid, heads, head_dim, &blk, rows * grid * s)
+                .unwrap();
+            let err = got
+                .iter()
+                .zip(&want)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0f32, f32::max);
+            assert!(err < 1e-4, "rows/block {rows}: max |diff| {err}");
+        }
     }
 }

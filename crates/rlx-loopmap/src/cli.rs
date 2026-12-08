@@ -20,18 +20,22 @@ use rlx_cli::{parse_standard_device, req};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
+use crate::dataset::{Dataset, DatasetOptions, SceneSpec};
 use crate::graph::Geometry;
 use crate::preprocess::load_images;
 use crate::runner::{LoopMap, Stopping};
 use crate::study::{Study, StudyConfig, StudyTrainOptions};
+use crate::synthetic::Rng;
 use crate::train::{RddTrainer, Sample, TrainOptions};
 
 const HELP: &str = "rlx-loopmap — LoopMap structure-from-motion (looped VGGT-Omega)
 
 usage:
   rlx-loopmap [run] --weights DIR --image A.jpg --image B.jpg … [options]
-  rlx-loopmap train (--weights DIR | --random-init) (--data DIR | --synthetic N) [options]
-  rlx-loopmap make-samples --out DIR --count N [--views V] [--size HxW]
+  rlx-loopmap train (--weights DIR | --random-init) (--scene SPEC… | --data DIR | --synthetic N) [options]
+  rlx-loopmap dataset-info --scene SPEC … [--scenes LIST]
+  rlx-loopmap make-scene --out DIR [--views N] [--size HxW] [--seed S]   (a procedural scene.json scene)
+  rlx-loopmap make-samples --out DIR --count N [--scene SPEC… | synthetic] [--views V] [--size HxW]
   rlx-loopmap study [options]
 
 run:
@@ -49,14 +53,24 @@ run:
 
 train (random-depth detached, Sec. 3.4):
   --weights DIR        start from a checkpoint; or --random-init (small random model)
-  --data DIR           sample files (*.safetensors: images, depth, intrinsics, cam_from_world)
-  --synthetic N        or N procedural scenes (--views V, --size HxW)
+  --scene SPEC         a real scene, KIND:PATH[?key=value&…]; repeat. KIND = scene | colmap |
+                       nerf | tum (see `rlx_loopmap::dataset`); a fresh sample every step
+  --scenes LIST        a file of SPECs, one per line
+  --views LIST         view counts to draw, e.g. 2,4,8 (4); each is one training graph
+  --size HxW           training image size, multiples of 16 (224x320 real, 64x64 synthetic)
+  --no-jitter          center crops instead of random ones
+  --data DIR           or pre-made sample files (*.safetensors: images, depth, intrinsics, cam_from_world)
+  --synthetic N        or N procedural scenes
   --steps N            (1000)   --lr F (1e-5)   --k-train K (4)
   --warmup N (100)     --decay N (steps / 5)    --weight-decay F (0.05)
   --muon               Muon on matrices (one geometry per run)
   --freeze-encoder     train everything but the image encoder
   --log-every N        (10)
-  --out DIR            trained checkpoint (model.safetensors + config.json)
+  --eval-scene SPEC    held-out scene(s); every --eval-every N steps (and at the start and
+                       end), the loss after 1..=--eval-passes K passes (4) on --eval-count
+                       fixed samples (16), center-cropped, same --views / --size
+  --out DIR            trained checkpoint (model.safetensors + config.json); with
+                       --eval-scene, the one with the lowest held-out loss
 
 study (controlled ring study, Sec. 5.1):
   --layers L (4)  --width W (256)  --heads H (8)  --steps N (100000)  --lr F (5e-4)
@@ -75,6 +89,8 @@ pub fn run(args: &[String]) -> Result<()> {
     match args.first().map(String::as_str) {
         Some("train") => train(&args[1..]),
         Some("make-samples") => make_samples(&args[1..]),
+        Some("dataset-info") => dataset_info(&args[1..]),
+        Some("make-scene") => make_scene(&args[1..]),
         Some("study") => study(&args[1..]),
         Some("run") => reconstruct(&args[1..]),
         _ => reconstruct(args),
@@ -258,7 +274,10 @@ fn write_ply(path: &Path, points: &[f32], images: &[f32], g: Geometry) -> Result
 }
 
 fn train(args: &[String]) -> Result<()> {
-    let f = flags(args, &["--random-init", "--muon", "--freeze-encoder"])?;
+    let f = flags(
+        args,
+        &["--random-init", "--muon", "--freeze-encoder", "--no-jitter"],
+    )?;
     let device = parse_standard_device("loopmap", get(&f, "--device").unwrap_or("cpu"))?;
     let lm = if let Some(w) = get(&f, "--weights") {
         LoopMap::open(w, device)?
@@ -273,29 +292,7 @@ fn train(args: &[String]) -> Result<()> {
     } else {
         bail!("train needs --weights DIR or --random-init");
     };
-    let views: usize = num(&f, "--views", 4)?;
-    let (h, w) = size(&f, (64, 64))?;
-    let samples: Vec<Sample> = if let Some(dir) = get(&f, "--data") {
-        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)?
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == "safetensors"))
-            .collect();
-        paths.sort();
-        ensure!(!paths.is_empty(), "no *.safetensors samples in {dir}");
-        paths.iter().map(Sample::load).collect::<Result<_>>()?
-    } else if let Some(n) = get(&f, "--synthetic") {
-        let n: usize = n.parse()?;
-        let g = Geometry {
-            frames: views,
-            height: h,
-            width: w,
-        };
-        (0..n)
-            .map(|i| crate::synthetic::scene(1000 + i as u64, g))
-            .collect()
-    } else {
-        bail!("train needs --data DIR or --synthetic N");
-    };
+    let data = data_source(&f)?;
     let steps: usize = num(&f, "--steps", 1000)?;
     let opts = TrainOptions {
         k_train: num(&f, "--k-train", 4)?,
@@ -312,10 +309,22 @@ fn train(args: &[String]) -> Result<()> {
     };
     let log_every: usize = num(&f, "--log-every", 10)?;
     let mut tr = RddTrainer::new(lm, opts)?;
+    let eval = eval_set(&f)?;
+    let eval_every: usize = num(&f, "--eval-every", 500)?;
+    let eval_passes: usize = num(&f, "--eval-passes", 4)?;
+    let out = get(&f, "--out").map(PathBuf::from);
+    // With a held-out set, `--out` keeps the checkpoint with the lowest
+    // held-out loss (mean over the passes evaluated).
+    let mut best = f64::INFINITY;
+    if !eval.is_empty() {
+        let rows = eval_losses(tr.loopmap(), &eval, eval_passes, &opts.loss)?;
+        report_eval(0, &rows);
+        best = mean_loss(&rows);
+    }
     let mut ema: Option<f64> = None;
     for step in 0..steps {
-        let s = &samples[step % samples.len()];
-        let r = tr.step(s)?;
+        let s = data.next(step)?;
+        let r = tr.step(&s)?;
         ema = Some(ema.map_or(r.loss as f64, |e| 0.95 * e + 0.05 * r.loss as f64));
         if step % log_every == 0 || step + 1 == steps {
             let t = r.terms;
@@ -334,30 +343,298 @@ fn train(args: &[String]) -> Result<()> {
                 r.ms
             );
         }
+        let last = step + 1 == steps;
+        if !eval.is_empty() && ((step + 1) % eval_every == 0 || last) {
+            let rows = eval_losses(tr.loopmap(), &eval, eval_passes, &opts.loss)?;
+            report_eval(step + 1, &rows);
+            let mean = mean_loss(&rows);
+            if mean < best {
+                best = mean;
+                if let Some(out) = &out {
+                    tr.export(out)?;
+                    eprintln!("held-out best {mean:.4}: wrote {}", out.display());
+                }
+            }
+        }
     }
-    if let Some(out) = get(&f, "--out") {
+    if let (Some(out), true) = (&out, eval.is_empty()) {
         tr.export(out)?;
-        eprintln!("wrote {out}");
+        eprintln!("wrote {}", out.display());
     }
     Ok(())
 }
 
+/// Fixed held-out samples from `--eval-scene` (center crops, seeded).
+fn eval_set(f: &[(String, String)]) -> Result<Vec<Sample>> {
+    let specs: Vec<SceneSpec> = f
+        .iter()
+        .filter(|(k, _)| k == "--eval-scene")
+        .map(|(_, v)| v.parse())
+        .collect::<Result<_>>()?;
+    if specs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let opts = DatasetOptions {
+        views: views_list(f)?,
+        size: size(f, (224, 320))?,
+        jitter: false,
+        ..DatasetOptions::default()
+    };
+    let d = Dataset::open(&specs, opts)?;
+    let mut rng = Rng::new(0xE7A1);
+    (0..num(f, "--eval-count", 16)?)
+        .map(|_| d.sample(&mut rng))
+        .collect()
+}
+
+/// Mean host loss (total, point, rotation) after each of `passes` passes.
+fn eval_losses(
+    lm: &mut LoopMap,
+    set: &[Sample],
+    passes: usize,
+    loss: &crate::train::LossOptions,
+) -> Result<Vec<[f64; 3]>> {
+    let mut acc = vec![[0.0; 3]; passes];
+    for (i, s) in set.iter().enumerate() {
+        let mut st = lm.encode(&s.images, s.geometry)?;
+        for row in acc.iter_mut() {
+            lm.step(&mut st)?;
+            let d = lm.decode(&st)?;
+            let t = crate::train::host_terms(s, &d.pose_enc, &d.depth, loss, i as u64)?;
+            row[0] += t.total;
+            row[1] += t.point;
+            row[2] += t.rotation;
+        }
+    }
+    let n = set.len() as f64;
+    Ok(acc
+        .into_iter()
+        .map(|r| [r[0] / n, r[1] / n, r[2] / n])
+        .collect())
+}
+
+/// Held-out loss averaged over the passes evaluated.
+fn mean_loss(rows: &[[f64; 3]]) -> f64 {
+    rows.iter().map(|r| r[0]).sum::<f64>() / rows.len() as f64
+}
+
+fn report_eval(step: usize, rows: &[[f64; 3]]) {
+    let parts: Vec<String> = rows
+        .iter()
+        .enumerate()
+        .map(|(k, r)| {
+            format!(
+                "k={} {:.4} (pt {:.4} rot {:.3}°)",
+                k + 1,
+                r[0],
+                r[1],
+                r[2].to_degrees()
+            )
+        })
+        .collect();
+    eprintln!("eval @ {step:5}: {}", parts.join("  "));
+}
+
 fn make_samples(args: &[String]) -> Result<()> {
-    let f = flags(args, &[])?;
+    let f = flags(args, &["--no-jitter"])?;
     let out = PathBuf::from(get(&f, "--out").context("--out is required")?);
     std::fs::create_dir_all(&out)?;
     let n: usize = num(&f, "--count", 8)?;
-    let (h, w) = size(&f, (64, 64))?;
+    let mut f = f;
+    if get(&f, "--data").is_none()
+        && scene_specs(&f)?.is_empty()
+        && get(&f, "--synthetic").is_none()
+    {
+        f.push(("--synthetic".into(), n.to_string()));
+    }
+    let data = data_source(&f)?;
+    for i in 0..n {
+        data.next(i)?
+            .save(out.join(format!("sample-{i:05}.safetensors")))?;
+    }
+    eprintln!("wrote {n} samples to {}", out.display());
+    Ok(())
+}
+
+/// `--scene` specs plus the lines of `--scenes` files.
+fn scene_specs(f: &[(String, String)]) -> Result<Vec<SceneSpec>> {
+    let mut specs: Vec<SceneSpec> = f
+        .iter()
+        .filter(|(k, _)| k == "--scene")
+        .map(|(_, v)| v.parse())
+        .collect::<Result<_>>()?;
+    for (_, list) in f.iter().filter(|(k, _)| k == "--scenes") {
+        specs.extend(Dataset::read_list(Path::new(list))?);
+    }
+    Ok(specs)
+}
+
+/// Where training samples come from.
+enum Data {
+    /// Real scenes, a fresh sample per step.
+    Scenes(Box<Dataset>, std::cell::RefCell<Rng>),
+    /// A fixed list (sample files or procedural scenes), in turn.
+    Fixed(Vec<Sample>),
+}
+
+impl Data {
+    fn next(&self, step: usize) -> Result<Sample> {
+        match self {
+            Data::Scenes(d, rng) => d.sample(&mut rng.borrow_mut()),
+            Data::Fixed(v) => Ok(v[step % v.len()].clone()),
+        }
+    }
+}
+
+fn views_list(f: &[(String, String)]) -> Result<Vec<usize>> {
+    get(f, "--views")
+        .unwrap_or("4")
+        .split(',')
+        .map(|v| {
+            v.trim()
+                .parse()
+                .map_err(|_| anyhow::anyhow!("--views: cannot parse {v:?}"))
+        })
+        .collect()
+}
+
+fn data_source(f: &[(String, String)]) -> Result<Data> {
+    let specs = scene_specs(f)?;
+    let views = views_list(f)?;
+    if !specs.is_empty() {
+        let opts = DatasetOptions {
+            views,
+            size: size(f, (224, 320))?,
+            jitter: get(f, "--no-jitter").is_none(),
+            ..DatasetOptions::default()
+        };
+        ensure!(
+            opts.size.0.is_multiple_of(16) && opts.size.1.is_multiple_of(16),
+            "--size must be multiples of the patch size 16"
+        );
+        let d = Dataset::open(&specs, opts)?;
+        for (name, n, edges, comp) in d.summary() {
+            eprintln!("{name}: {n} views, {edges} covisible pairs, largest connected {comp}");
+        }
+        let seed: u64 = num(f, "--seed", 0)?;
+        return Ok(Data::Scenes(
+            Box::new(d),
+            std::cell::RefCell::new(Rng::new(seed ^ 0xDA7A)),
+        ));
+    }
+    if let Some(dir) = get(f, "--data") {
+        let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)?
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|e| e == "safetensors"))
+            .collect();
+        paths.sort();
+        ensure!(!paths.is_empty(), "no *.safetensors samples in {dir}");
+        return Ok(Data::Fixed(
+            paths.iter().map(Sample::load).collect::<Result<_>>()?,
+        ));
+    }
+    if let Some(n) = get(f, "--synthetic") {
+        let n: usize = n.parse()?;
+        let (h, w) = size(f, (64, 64))?;
+        let seed: u64 = num(f, "--seed", 0)?;
+        let samples = (0..n)
+            .map(|i| {
+                let g = Geometry {
+                    frames: views[i % views.len()],
+                    height: h,
+                    width: w,
+                };
+                crate::synthetic::scene(seed + 1000 + i as u64, g)
+            })
+            .collect();
+        return Ok(Data::Fixed(samples));
+    }
+    bail!("give training data: --scene SPEC, --scenes LIST, --data DIR or --synthetic N")
+}
+
+/// A procedural scene written in the `scene.json` layout: the format real
+/// datasets are converted to, with exact depth and cameras.
+fn make_scene(args: &[String]) -> Result<()> {
+    let f = flags(args, &[])?;
+    let out = PathBuf::from(get(&f, "--out").context("--out is required")?);
+    let (h, w) = size(&f, (240, 320))?;
     let g = Geometry {
-        frames: num(&f, "--views", 4)?,
+        frames: num(&f, "--views", 24)?,
         height: h,
         width: w,
     };
-    for i in 0..n {
-        crate::synthetic::scene(num::<u64>(&f, "--seed", 0)? + i as u64, g)
-            .save(out.join(format!("scene-{i:05}.safetensors")))?;
+    let s = crate::synthetic::scene(num(&f, "--seed", 0)?, g);
+    let hw = h * w;
+    let frames: Vec<_> = (0..g.frames)
+        .map(|v| {
+            let rgb: Vec<u8> = (0..hw)
+                .flat_map(|p| (0..3).map(move |c| (p, c)))
+                .map(|(p, c)| (s.images[(v * 3 + c) * hw + p] * 255.0).round() as u8)
+                .collect();
+            let depth = s.depth[v * hw..(v + 1) * hw].to_vec();
+            (rgb, w, h, depth, s.intrinsics[v], s.cam_from_world[v])
+        })
+        .collect();
+    crate::dataset::write_scene_json(&out, &frames)?;
+    eprintln!("wrote {} views to {}/scene.json", g.frames, out.display());
+    Ok(())
+}
+
+fn dataset_info(args: &[String]) -> Result<()> {
+    let f = flags(args, &[])?;
+    let specs = scene_specs(&f)?;
+    ensure!(!specs.is_empty(), "give --scene SPEC or --scenes LIST");
+    let d = Dataset::open(&specs, DatasetOptions::default())?;
+    for (name, n, edges, comp) in d.summary() {
+        println!("{name}: {n} views, {edges} covisible pairs, largest connected {comp}");
     }
-    eprintln!("wrote {n} samples to {}", out.display());
+    let mut rng = Rng::new(0);
+    let s = d.sample(&mut rng)?;
+    let valid = s.depth.iter().filter(|v| **v > 0.0).count() as f32 / s.depth.len() as f32;
+    println!(
+        "a sample: {} views {}×{}, {:.0} % pixels with depth",
+        s.geometry.frames,
+        s.geometry.height,
+        s.geometry.width,
+        valid * 100.0
+    );
+    // Geometry check: neighbors' depth reprojected into each other.
+    for scene in &d.scenes {
+        let (mut sum, mut n) = (0.0, 0);
+        for _ in 0..16 {
+            let i = rng.int(0, scene.frames.len() - 1);
+            // The covisible neighbor farthest away: small baselines agree
+            // whatever the geometry.
+            let center = |k: usize| {
+                let c = crate::dataset::invert(&scene.frames[k].cam_from_world);
+                [c[0][3], c[1][3], c[2][3]]
+            };
+            let ci = center(i);
+            let dist = |k: usize| {
+                let c = center(k);
+                (0..3).map(|a| (c[a] - ci[a]).powi(2)).sum::<f64>()
+            };
+            let Some(&j) = scene.neighbors[i]
+                .iter()
+                .max_by(|&&a, &&b| dist(a).total_cmp(&dist(b)))
+            else {
+                continue;
+            };
+            let pair = scene.sample(&[i, j], 240, 320, false, &mut rng)?;
+            let (a, inside) = crate::dataset::reprojection_agreement(&pair, 0, 1, 0.05);
+            if inside > 100 {
+                sum += a;
+                n += 1;
+            }
+        }
+        if n > 0 {
+            println!(
+                "{}: widest covisible pairs agree on {:.1} % of reprojected depth (5 % tolerance, {n} pairs)",
+                scene.name,
+                100.0 * sum / n as f32
+            );
+        }
+    }
     Ok(())
 }
 

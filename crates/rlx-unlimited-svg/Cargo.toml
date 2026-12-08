@@ -1,0 +1,45 @@
+[package]
+name = "rlx-unlimited-svg"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "baidu/Unlimited-SVG (DeepSeek-OCR DeepEncoder + MoE LM, image -> SVG) for RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+
+[dependencies]
+rlx-cli = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-unlimited-ocr = { workspace = true, features = ["tokenizer"] }
+anyhow = { workspace = true }
+image = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokenizers = { workspace = true }
+
+[features]
+default = ["hf-cache"]
+# Resolve a Hub id (`baidu/Unlimited-SVG`) from the Hugging Face cache.
+hf-cache = ["rlx-unlimited-ocr/hf-cache"]
+metal = ["rlx-runtime/metal", "rlx-unlimited-ocr/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-unlimited-ocr/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-unlimited-ocr/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-unlimited-ocr/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-unlimited-ocr/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-unlimited-ocr/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+apple-silicon = ["metal", "mlx"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+
+[[bin]]
+name = "rlx-unlimited-svg"
+path = "src/bin/rlx_unlimited_svg.rs"
+
+[lints]
+workspace = true

@@ -31,6 +31,8 @@ pub mod autoregressive;
 pub mod backend_matrix;
 pub mod block_weights;
 pub mod codec_bench;
+/// COLMAP sparse models (cameras + registered images), binary or text.
+pub mod colmap;
 pub mod config;
 pub mod ctc;
 pub mod dataprocessing;

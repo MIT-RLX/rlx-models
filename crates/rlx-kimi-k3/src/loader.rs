@@ -744,6 +744,36 @@ impl CheckpointLoader {
     }
 }
 
+/// Fill `buf` from `file` at byte `offset` without moving a shared cursor
+/// (`pread` on Unix, `seek_read` on Windows), so rayon workers can share a file.
+fn read_at(file: &File, buf: &mut [u8], offset: u64) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::FileExt::read_exact_at(file, buf, offset)
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileExt;
+        let (mut done, len) = (0usize, buf.len());
+        while done < len {
+            match file.seek_read(&mut buf[done..], offset + done as u64) {
+                Ok(0) => return Err(std::io::ErrorKind::UnexpectedEof.into()),
+                Ok(n) => done += n,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut f = file.try_clone()?;
+        f.seek(SeekFrom::Start(offset))?;
+        f.read_exact(buf)
+    }
+}
+
 /// Read (touch) the given `(path, start, end)` byte ranges to pull them into the
 /// OS page cache — the file-backed cache is shared with [`CheckpointLoader`]'s
 /// mmap, so a subsequent load hits warm pages instead of faulting from disk. Run
@@ -761,7 +791,6 @@ pub fn load_expert_ranges(
     // once and `read_exact_at` the contiguous range (one sequential I/O with kernel
     // readahead), instead of 6× File::open + Mmap of the whole ~16 GB shard (cold 4 KB
     // page-faults through a huge mapping — the f32 path's real cost). Bit-identical bytes.
-    use std::os::unix::fs::FileExt;
     let mut files: HashMap<&std::path::Path, File> = HashMap::new();
     for (path, _, _) in r {
         if !files.contains_key(path.as_path()) {
@@ -774,7 +803,7 @@ pub fn load_expert_ranges(
     let rd = |i: usize| -> Result<Vec<u8>> {
         let (path, a, b) = &r[i];
         let mut buf = vec![0u8; b - a];
-        files[path.as_path()].read_exact_at(&mut buf, *a as u64)?;
+        read_at(&files[path.as_path()], &mut buf, *a as u64)?;
         Ok(buf)
     };
     let w1 = dequant_mxfp4_bytes(&rd(0)?, &rd(1)?, mi, l, 32); // [mi,L]
@@ -807,7 +836,6 @@ pub fn load_expert_ranges(
 /// Range order matches [`CheckpointLoader::expert_ranges`]:
 /// `[w1_packed, w1_scale, w3_packed, w3_scale, w2_packed, w2_scale]`.
 pub fn load_expert_ranges_packed(r: &[(PathBuf, usize, usize); 6]) -> Result<ExpertPacked> {
-    use std::os::unix::fs::FileExt;
     // The 6 tensors sit in 1–2 shards; open each DISTINCT shard once (was: 6×
     // File::open + Mmap of the whole ~16 GB shard) and `pread` each CONTIGUOUS range
     // (one sequential I/O with kernel readahead, vs cold 4 KB page-faults through a
@@ -824,7 +852,7 @@ pub fn load_expert_ranges_packed(r: &[(PathBuf, usize, usize); 6]) -> Result<Exp
     let rd = |i: usize| -> Result<Vec<u8>> {
         let (path, a, b) = &r[i];
         let mut buf = vec![0u8; b - a];
-        files[path.as_path()].read_exact_at(&mut buf, *a as u64)?;
+        read_at(&files[path.as_path()], &mut buf, *a as u64)?;
         Ok(buf)
     };
     Ok(ExpertPacked {

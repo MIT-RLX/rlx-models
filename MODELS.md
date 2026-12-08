@@ -2,7 +2,7 @@
 
 Every model family in this workspace, one crate per architecture. This catalog is generated from each crate's `Cargo.toml` (`description` + backend feature set).
 
-**232 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
+**233 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
 
 ## Backends
 
@@ -28,7 +28,7 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 | [Text processing (NLP)](#text-processing-nlp) | 1 |
 | [Image, video & 3D generation](#image-video--3d-generation) | 11 |
 | [OCR & document understanding](#ocr--document-understanding) | 11 |
-| [Speech recognition (ASR)](#speech-recognition-asr) | 16 |
+| [Speech recognition (ASR)](#speech-recognition-asr) | 17 |
 | [Text-to-speech & speech LMs](#text-to-speech--speech-lms) | 47 |
 | [Voice conversion](#voice-conversion) | 3 |
 | [Music & audio generation](#music--audio-generation) | 3 |
@@ -36,7 +36,7 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 | [Neural audio codecs](#neural-audio-codecs) | 12 |
 | [Speech front-end, wake-word & DSP](#speech-front-end-wake-word--dsp) | 36 |
 | [Robotics (vision-language-action)](#robotics-vision-language-action) | 1 |
-| **Total** | **232** |
+| **Total** | **233** |
 
 ## Language models (text LLMs & reasoning)
 
@@ -221,6 +221,7 @@ Whisper, transducers, CTC, Conformers, and speech LMs.
 |---|---|---|
 | `rlx-moonshine` | Useful Sensors Moonshine English ASR (enc–dec, raw 16 kHz PCM) — runnable | **All 7** (+CoreML) |
 | `rlx-moonshine-streaming` | Moonshine v2 streaming ASR (tiny / small / medium) on RLX — sliding-window encoder, Moonshine decoder | **All 7** (+CoreML) |
+| `rlx-cohere-asr` | Cohere Transcribe 2 (`cohere_asr_v2`, e.g. cohere-transcribe-2.0-nano) — Conformer encoder + Transformer decoder, 14 languages, word-timestamp heads | CPU, Metal, MLX (parity) |
 | `rlx-asr` | Native RLX streaming Conformer ASR (GGUF weights: encoder, AED, CTC, FSTs) | **All 7** (+CoreML) |
 | `rlx-citrinet` | NeMo Citrinet 1D-conv CTC ASR on RLX — config + CTC greedy decode | CPU |
 | `rlx-conformer-ctc` | NVIDIA NeMo Conformer-CTC ASR (e.g. stt_en_conformer_ctc_small) on RLX, loaded natively from .nemo | **All 7** (+CoreML) |

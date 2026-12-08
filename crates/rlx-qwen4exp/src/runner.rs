@@ -251,8 +251,8 @@ impl Qwen4ExpRunner {
         let scan = opts.scan.unwrap_or(ScanState::Portable);
 
         let mut me = {
-            let mut loader = rlx_core::weight_loader::load_from_path(path_str(path)?)
-                .with_context(|| format!("qwen4exp: opening {path:?}"))?;
+            let mut loader =
+                open_trunk(path).with_context(|| format!("qwen4exp: opening {path:?}"))?;
             let embed_host = if opts.host_embed {
                 let (emb, shape) = loader
                     .take(EMBED_KEY)
@@ -285,7 +285,7 @@ impl Qwen4ExpRunner {
         if opts.prefill_chunk > 1 {
             // A fresh loader: building a graph consumes the weights out of its
             // source, and these are two independent graphs.
-            let mut loader = rlx_core::weight_loader::load_from_path(path_str(path)?)
+            let mut loader = open_trunk(path)
                 .with_context(|| format!("qwen4exp: re-opening {path:?} for prefill"))?;
             let chunk = opts.prefill_chunk;
             let (model, layout) = Self::build(
@@ -771,6 +771,64 @@ impl LmRunner for Qwen4ExpRunner {
 fn path_str(p: &Path) -> Result<&str> {
     p.to_str()
         .ok_or_else(|| anyhow::anyhow!("qwen4exp: {p:?} is not valid UTF-8"))
+}
+
+/// The trunk's weights, without the n-gram table.
+///
+/// Qwen4-35B-A3B ships every quant as two files: the trunk (and MTP block) in
+/// `-00001-of-00002.gguf`, the 11.5–41 GB table alone in `-00002`. The table
+/// is never a graph parameter (it is read row by row by [`GgufPleRows`]), so
+/// when every other shard holds only the table, open this one as a single
+/// file. That keeps its source path, so packed weights stream in with `pread`
+/// rather than being borrowed from a mapping, whose touched pages macOS keeps
+/// resident until unmap. (Older `rlx-gguf` merged a split into one owned
+/// buffer: 72 GB at peak for UD-Q4_K_XL.) Anything else goes through the
+/// generic loader.
+fn open_trunk(path: &Path) -> Result<Box<dyn rlx_core::weight_loader::WeightLoader>> {
+    if let Some(file) = trunk_only_shard(path)? {
+        return Ok(Box::new(
+            rlx_core::weight_loader::GgufLoader::from_gguf_file(file),
+        ));
+    }
+    rlx_core::weight_loader::load_from_path(path_str(path)?)
+}
+
+fn trunk_only_shard(path: &Path) -> Result<Option<rlx_gguf::GgufFile>> {
+    if path.extension().and_then(|e| e.to_str()) != Some("gguf") {
+        return Ok(None);
+    }
+    let Ok(hdr) = rlx_gguf::GgufFile::header_from_path(path) else {
+        return Ok(None);
+    };
+    let split_count = hdr
+        .metadata
+        .get("split.count")
+        // llama.cpp writes the split keys as u16, which `as_u32` does not take.
+        .and_then(|v| match v {
+            rlx_gguf::MetaValue::U16(n) => Some(u32::from(*n)),
+            other => other.as_u32(),
+        })
+        .unwrap_or(1);
+    if split_count <= 1 || hdr.get(PLE_TABLE_TENSOR).is_some() {
+        return Ok(None);
+    }
+    let Some(parts) = rlx_core::gguf_support::gguf_split_siblings(path)? else {
+        return Ok(None);
+    };
+    if parts.len() as u32 != split_count {
+        return Ok(None);
+    }
+    let me = path.canonicalize()?;
+    for part in &parts {
+        if part.canonicalize()? == me {
+            continue;
+        }
+        let other = rlx_gguf::GgufFile::header_from_path(part)?;
+        if other.tensors.len() != 1 || other.get(PLE_TABLE_TENSOR).is_none() {
+            return Ok(None);
+        }
+    }
+    Ok(Some(rlx_gguf::GgufFile::from_path_mmap(path)?))
 }
 
 /// Probe sibling split GGUF shards (`-00001-of-000NN.gguf` -> `-00002-of-000NN.gguf`, …)

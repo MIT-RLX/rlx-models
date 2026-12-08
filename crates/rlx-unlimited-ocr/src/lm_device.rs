@@ -25,6 +25,7 @@ use crate::lm_graph::{
 };
 use anyhow::{Context, Result, ensure};
 use rlx_core::flow_util::compile_built;
+use rlx_flow::BuiltModel;
 use rlx_runtime::{CompiledGraph, Device};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -132,7 +133,12 @@ pub struct CompiledLm {
     /// Decode graphs whose backend refused the resident contract — those keep
     /// the host feed forever rather than retrying every step.
     resident_unsupported: std::collections::HashSet<usize>,
+    /// Weight-sharing scope of every graph compiled here.
+    scope: String,
 }
+
+/// Distinguishes the scopes of [`CompiledLm`]s alive in one process.
+static LM_SCOPE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 impl CompiledLm {
     pub fn new(device: Device, weights: Arc<PackedLmWeights>) -> Self {
@@ -146,7 +152,23 @@ impl CompiledLm {
             chunk: HashMap::new(),
             resident: HashMap::new(),
             resident_unsupported: std::collections::HashSet::new(),
+            scope: format!(
+                "rlx-unlimited-ocr-lm:{}",
+                LM_SCOPE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ),
         }
+    }
+
+    /// Compile `built` under this LM's weight-sharing scope.
+    ///
+    /// One prefill graph plus a decode graph per KV bucket — a 30 000-token
+    /// Unlimited-SVG document crosses 117 buckets — would otherwise each hold
+    /// their own copy of the weights.
+    fn compile(&self, built: BuiltModel) -> Result<CompiledGraph> {
+        let device = self.device;
+        lm_runtime_guard_for_pack(device, &self.weights, || {
+            rlx_runtime::with_param_sharing_scope(&self.scope, || compile_built(built, device))
+        })
     }
 
     pub fn device(&self) -> Device {
@@ -196,9 +218,7 @@ impl CompiledLm {
                 seq,
                 with_hidden,
             )?;
-            let device = self.device;
-            let compiled =
-                lm_runtime_guard_for_pack(device, &self.weights, || compile_built(built, device))?;
+            let compiled = self.compile(built)?;
             self.prefill.insert(key, compiled);
         }
         Ok(self.prefill.get(&key).expect("prefill just inserted"))
@@ -213,9 +233,7 @@ impl CompiledLm {
                 past_seq,
                 self.window().is_none(),
             )?;
-            let device = self.device;
-            let compiled =
-                lm_runtime_guard_for_pack(device, &self.weights, || compile_built(built, device))?;
+            let compiled = self.compile(built)?;
             self.decode.insert(past_seq, compiled);
         }
         Ok(self.decode.get(&past_seq).expect("decode just inserted"))
@@ -397,6 +415,14 @@ impl CompiledLm {
             None
         };
 
+        if window.is_none() {
+            // Full causal: the past only grows, so no step of this generation
+            // reads a smaller bucket's graph again — and each holds resident
+            // K/V the size of its bucket. Kept, they add up quadratically: a
+            // 30 000-token Unlimited-SVG document crosses 117 buckets, ~200 GB.
+            self.decode.retain(|&cap, _| cap >= past_seq);
+            self.resident.retain(|&cap, _| cap >= past_seq);
+        }
         let _ = self.ensure_decode(past_seq)?;
         let device = self.device;
 
@@ -686,9 +712,7 @@ impl CompiledLm {
                 true,
                 with_hidden,
             )?;
-            let device = self.device;
-            let compiled =
-                lm_runtime_guard_for_pack(device, &self.weights, || compile_built(built, device))?;
+            let compiled = self.compile(built)?;
             self.chunk.insert(key, compiled);
         }
 

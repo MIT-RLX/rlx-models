@@ -21,6 +21,7 @@
 //! Heavy matmuls delegate to [`rlx_core::host_kernels`] (BLAS-backed).
 
 use anyhow::{Result, ensure};
+use rayon::prelude::*;
 use rlx_core::host_kernels;
 
 /// `y = x @ w` (`w` already `[in_dim, out_dim]` — i.e. pre-transposed at load
@@ -310,32 +311,31 @@ pub fn mha_with_mask(
         ensure!(m.len() == sq * sk, "mha_with_mask: mask shape mismatch");
     }
 
+    let gather = |src: &[f32], rows: usize, off: usize| {
+        let mut t = vec![0f32; rows * head_dim];
+        for (i, dst) in t.chunks_exact_mut(head_dim).enumerate() {
+            dst.copy_from_slice(&src[i * hidden + off..i * hidden + off + head_dim]);
+        }
+        t
+    };
     let mut merged = vec![0f32; sq * hidden];
     let mut scores = vec![0f32; sq * sk];
+    let mut out_h = vec![0f32; sq * head_dim];
     for h in 0..heads {
         let off = h * head_dim;
-        for qi in 0..sq {
-            let qvec = &q[qi * hidden + off..qi * hidden + off + head_dim];
-            for ki in 0..sk {
-                let kvec = &k[ki * hidden + off..ki * hidden + off + head_dim];
-                let dot: f32 = qvec.iter().zip(kvec.iter()).map(|(a, b)| a * b).sum();
-                let masked = mask.map(|m| m[qi * sk + ki]).unwrap_or(0.0);
-                scores[qi * sk + ki] = dot * scale + masked;
-            }
-        }
-        softmax_rows(&mut scores, sq, sk);
-        for qi in 0..sq {
-            let dst = &mut merged[qi * hidden + off..qi * hidden + off + head_dim];
-            for ki in 0..sk {
-                let w = scores[qi * sk + ki];
-                if w == 0.0 {
-                    continue;
-                }
-                let vvec = &v[ki * hidden + off..ki * hidden + off + head_dim];
-                for d in 0..head_dim {
-                    dst[d] += w * vvec[d];
+        let (q_h, k_h, v_h) = (gather(q, sq, off), gather(k, sk, off), gather(v, sk, off));
+        host_kernels::matmul_bt(&q_h, &k_h, &mut scores, sq, head_dim, sk, scale);
+        scores.par_chunks_mut(sk).enumerate().for_each(|(qi, row)| {
+            if let Some(m) = mask {
+                for (s, &m) in row.iter_mut().zip(&m[qi * sk..(qi + 1) * sk]) {
+                    *s += m;
                 }
             }
+            softmax_rows(row, 1, sk);
+        });
+        host_kernels::matmul(&scores, &v_h, &mut out_h, sq, sk, head_dim);
+        for (qi, src) in out_h.chunks_exact(head_dim).enumerate() {
+            merged[qi * hidden + off..qi * hidden + off + head_dim].copy_from_slice(src);
         }
     }
     Ok(merged)
@@ -368,6 +368,62 @@ pub fn linear_resize_1d(src: &[f32], old_len: usize, new_len: usize, c: usize) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The scalar formulation [`mha_with_mask`] replaced, kept as its reference.
+    /// Multi-head attention over token-major `[s, heads*head_dim]` `q`/`k`/`v`
+    /// (`q` has `sq` rows, `k`/`v` have `sk` rows), with an optional dense
+    /// additive `[sq, sk]` mask (`0.0` visible, `-inf` masked). Returns the
+    /// merged `[sq, heads*head_dim]` output (no output projection).
+    #[allow(clippy::too_many_arguments)]
+    fn mha_with_mask_reference(
+        q: &[f32],
+        k: &[f32],
+        v: &[f32],
+        sq: usize,
+        sk: usize,
+        heads: usize,
+        head_dim: usize,
+        scale: f32,
+        mask: Option<&[f32]>,
+    ) -> Result<Vec<f32>> {
+        let hidden = heads * head_dim;
+        ensure!(q.len() == sq * hidden, "mha_with_mask: q shape mismatch");
+        ensure!(k.len() == sk * hidden, "mha_with_mask: k shape mismatch");
+        ensure!(v.len() == sk * hidden, "mha_with_mask: v shape mismatch");
+        if let Some(m) = mask {
+            ensure!(m.len() == sq * sk, "mha_with_mask: mask shape mismatch");
+        }
+
+        let mut merged = vec![0f32; sq * hidden];
+        let mut scores = vec![0f32; sq * sk];
+        for h in 0..heads {
+            let off = h * head_dim;
+            for qi in 0..sq {
+                let qvec = &q[qi * hidden + off..qi * hidden + off + head_dim];
+                for ki in 0..sk {
+                    let kvec = &k[ki * hidden + off..ki * hidden + off + head_dim];
+                    let dot: f32 = qvec.iter().zip(kvec.iter()).map(|(a, b)| a * b).sum();
+                    let masked = mask.map(|m| m[qi * sk + ki]).unwrap_or(0.0);
+                    scores[qi * sk + ki] = dot * scale + masked;
+                }
+            }
+            softmax_rows(&mut scores, sq, sk);
+            for qi in 0..sq {
+                let dst = &mut merged[qi * hidden + off..qi * hidden + off + head_dim];
+                for ki in 0..sk {
+                    let w = scores[qi * sk + ki];
+                    if w == 0.0 {
+                        continue;
+                    }
+                    let vvec = &v[ki * hidden + off..ki * hidden + off + head_dim];
+                    for d in 0..head_dim {
+                        dst[d] += w * vvec[d];
+                    }
+                }
+            }
+        }
+        Ok(merged)
+    }
 
     #[test]
     fn linear_matches_manual_matmul() {
@@ -413,5 +469,37 @@ mod tests {
         let src = [1.0f32, 2.0, 3.0, 4.0];
         let out = linear_resize_1d(&src, 4, 4, 1);
         assert_eq!(out, src);
+    }
+
+    #[test]
+    fn mha_matches_scalar_reference_with_and_without_mask() {
+        let (heads, head_dim, sq, sk) = (3, 8, 7, 11);
+        let hidden = heads * head_dim;
+        let wave = |n: usize, f: f32| (0..n).map(|i| ((i as f32) * f).sin()).collect::<Vec<_>>();
+        let (q, k, v) = (
+            wave(sq * hidden, 0.37),
+            wave(sk * hidden, 0.91),
+            wave(sk * hidden, 1.3),
+        );
+        let mask: Vec<f32> = (0..sq * sk)
+            .map(|i| {
+                if (i % sk) > (i / sk) + 3 {
+                    f32::NEG_INFINITY
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        for m in [None, Some(mask.as_slice())] {
+            let want =
+                mha_with_mask_reference(&q, &k, &v, sq, sk, heads, head_dim, 0.3, m).unwrap();
+            let got = mha_with_mask(&q, &k, &v, sq, sk, heads, head_dim, 0.3, m).unwrap();
+            let err = got
+                .iter()
+                .zip(&want)
+                .map(|(a, b)| (a - b).abs())
+                .fold(0f32, f32::max);
+            assert!(err < 1e-5, "max |diff| {err} (mask: {})", m.is_some());
+        }
     }
 }

@@ -22,6 +22,7 @@ serde_json = { workspace = true }
 anyhow = { workspace = true }
 half = { workspace = true }
 image = { workspace = true }
+rayon = "1.10"
 tokenizers = { workspace = true, optional = true }
 hf-hub = { workspace = true, optional = true }
 

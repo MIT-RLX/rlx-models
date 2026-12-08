@@ -133,6 +133,7 @@ members = [
     "crates/rlx-inkling",
     "crates/rlx-laguna",
     "crates/rlx-cohere",
+    "crates/rlx-cohere-asr",
     "crates/rlx-llama-base",
     "crates/rlx-minimax",
     "crates/rlx-minimax-h3",
@@ -261,6 +262,7 @@ members = [
     "crates/rlx-tiny",
     "crates/rlx-trellis2",
     "crates/rlx-unlimited-ocr",
+    "crates/rlx-unlimited-svg",
     "crates/rlx-vlash",
 ]
 
@@ -471,6 +473,7 @@ rlx-laguna = { path = "crates/rlx-laguna", version = "0.2.20" }
 rlx-serve = { path = "crates/rlx-serve", version = "0.2.20" }
 rlx-openai = { path = "crates/rlx-openai", version = "0.2.20" }
 rlx-cohere = { path = "crates/rlx-cohere", version = "0.2.20" }
+rlx-cohere-asr = { path = "crates/rlx-cohere-asr", version = "0.2.20" }
 rlx-llama-base = { path = "crates/rlx-llama-base", version = "0.2.20" }
 rlx-gpt-oss = { path = "crates/rlx-gpt-oss", version = "0.2.20" }
 rlx-glm = { path = "crates/rlx-glm", version = "0.2.20" }
@@ -501,6 +504,7 @@ rlx-ppocrv6 = { path = "crates/rlx-ppocrv6", version = "0.2.20" }
 rlx-indra = { path = "crates/rlx-indra", version = "0.2.20" }
 rlx-jina-ocr = { path = "crates/rlx-jina-ocr", version = "0.2.20" }
 rlx-unlimited-ocr = { path = "crates/rlx-unlimited-ocr", version = "0.2.20" }
+rlx-unlimited-svg = { path = "crates/rlx-unlimited-svg", version = "0.2.20" }
 rlx-neutts = { path = "crates/rlx-neutts", version = "0.2.20" }
 rlx-florence2 = { path = "crates/rlx-florence2", version = "0.2.20" }
 rlx-kev = { path = "crates/rlx-kev", version = "0.2.20" }

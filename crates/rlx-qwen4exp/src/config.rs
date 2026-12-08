@@ -1208,7 +1208,9 @@ impl Qwen4ExpConfig {
     /// mapped).
     pub fn from_gguf_path(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
-        let raw = GgufFile::from_path(path)
+        // Header only: the metadata is all that is read, and the tensor data
+        // is tens of gigabytes.
+        let raw = GgufFile::header_from_path(path)
             .with_context(|| format!("qwen4exp: reading GGUF metadata from {path:?}"))?;
         Self::from_gguf(&raw)
     }

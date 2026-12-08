@@ -320,10 +320,11 @@ fn build_builtin(name: &str, path: &Path, opts: &AutoOptions) -> Result<Box<dyn 
             #[cfg(feature = "qwen4exp")]
             {
                 use rlx_qwen4exp::runner::{Qwen4ExpRunner, RunnerOptions};
-                // `open` attaches the n-gram table when the file carries it;
-                // a split checkpoint needs `RunnerOptions::ple_table`, which
-                // this entry point cannot guess — the runner then refuses on
-                // the first step rather than reading zeros.
+                // `open` attaches the n-gram table from the file itself or,
+                // for a split checkpoint (Qwen4-35B-A3B keeps it alone in
+                // `-00002-of-00002.gguf`), from the sibling shard. A table it
+                // cannot find needs `RunnerOptions::ple_table`; the runner
+                // then refuses on the first step rather than reading zeros.
                 Box::new(Qwen4ExpRunner::open(weights, RunnerOptions::new(device))?)
                     as Box<dyn LmRunner>
             }

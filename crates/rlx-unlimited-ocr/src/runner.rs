@@ -239,6 +239,22 @@ impl UnlimitedOcrRunner {
         images: &[PreprocessedImage],
         opts: &SampleOpts,
     ) -> Result<Vec<u32>> {
+        self.generate_from_ids_streaming(prompt_ids, images, opts, |_| true)
+    }
+
+    /// [`Self::generate_from_ids`], calling `on_token` with each generated id
+    /// as soon as it is sampled (EOS included). Returning `false` stops
+    /// generation after that token.
+    ///
+    /// For long outputs — Unlimited-SVG documents run to tens of thousands of
+    /// tokens — so a caller can report progress or stop at a closing tag.
+    pub fn generate_from_ids_streaming(
+        &mut self,
+        prompt_ids: Vec<u32>,
+        images: &[PreprocessedImage],
+        opts: &SampleOpts,
+        mut on_token: impl FnMut(u32) -> bool,
+    ) -> Result<Vec<u32>> {
         self.load_weights()?;
 
         let vision = self.encoder.encode_and_project(images, &self.projector)?;
@@ -258,7 +274,8 @@ impl UnlimitedOcrRunner {
         for _ in 0..opts.max_new_tokens {
             let next = sample_token(&logits, opts, &token_ids);
             token_ids.push(next);
-            if next == self.config.eos_token_id || next == EOS_TOKEN_ID {
+            let keep_going = on_token(next);
+            if next == self.config.eos_token_id || next == EOS_TOKEN_ID || !keep_going {
                 break;
             }
             let step_embed = lm.embed_tokens(&[next])?;

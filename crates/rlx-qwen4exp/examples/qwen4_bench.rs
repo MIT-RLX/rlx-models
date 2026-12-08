@@ -226,7 +226,7 @@ fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let mut gguf: Option<String> = None;
     let mut ple_table: Option<String> = None;
-    let mut device = Device::Cuda;
+    let mut device = Device::Cpu;
     let mut prompt = "Explain why 2 + 2 = 4 in one sentence.".to_string();
     let mut n_new = 32usize;
     let mut cap = 0usize;
@@ -276,7 +276,7 @@ fn main() -> Result<()> {
         }
     }
 
-    let gguf = gguf.context("usage: qwen4_bench --gguf <shard1.gguf> [--device cuda|cpu] [--ple-table <shard2.gguf>] [--host-embed] [--ple-ram] [--single-sequence] [--pp-sweep] [--prefill-only-chunk N]")?;
+    let gguf = gguf.context("usage: qwen4_bench --gguf <shard1.gguf> [--device cpu|metal|cuda] [--ple-table <shard2.gguf>] [--host-embed] [--ple-ram] [--single-sequence] [--pp-sweep] [--prefill-only-chunk N]")?;
 
     if let Some(pchunk) = prefill_only_chunk {
         return run_prefill_only_chunk(

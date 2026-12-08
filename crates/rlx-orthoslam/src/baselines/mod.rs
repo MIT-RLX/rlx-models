@@ -31,6 +31,8 @@ pub mod mao;
 pub mod odometry;
 pub mod orbslam3;
 pub mod orthotrack;
+#[cfg(feature = "colmap-rs")]
+pub mod rlx_matcher;
 pub mod rng;
 pub mod sift;
 pub mod studies;

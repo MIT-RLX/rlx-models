@@ -583,3 +583,240 @@ fn registers_views_to_the_orthophoto_with_roma() {
         assert!(lerr.iter().all(|e| *e < 1.0));
     }
 }
+
+/// colmap-rs (`--engine colmap-rs`) on the rendered views with the true
+/// intrinsics: every view registered and the cameras, after a similarity to
+/// the true centres, close to the flown poses. The binary engine needs
+/// `COLMAP_RS_BIN` (the colmap-rs `colmap` binary).
+#[test]
+fn colmap_rs_reconstructs_the_rendered_flight() {
+    use rlx_orthoslam::baselines::colmap::{Colmap, Engine};
+    let Some(bin) = rlx_ir::env::read_os("COLMAP_RS_BIN") else {
+        eprintln!("skipped: set COLMAP_RS_BIN");
+        return;
+    };
+    reconstructs_the_rendered_flight(Colmap {
+        binary: bin.into(),
+        engine: Engine::ColmapRs,
+        ..Default::default()
+    });
+}
+
+/// The same with colmap-rs linked in-process (feature `colmap-rs`).
+#[cfg(feature = "colmap-rs")]
+#[test]
+fn colmap_rs_library_reconstructs_the_rendered_flight() {
+    use rlx_orthoslam::baselines::colmap::{Colmap, Engine};
+    reconstructs_the_rendered_flight(Colmap {
+        engine: Engine::ColmapRsLibrary,
+        ..Default::default()
+    });
+}
+
+#[allow(dead_code)]
+fn reconstructs_the_rendered_flight(cm: rlx_orthoslam::baselines::colmap::Colmap) {
+    let dir = tempfile::tempdir().unwrap();
+    let images = dir.path().join("images");
+    std::fs::create_dir_all(&images).unwrap();
+    let poses = flight();
+    for (i, (r, c)) in poses.iter().enumerate() {
+        rlx_orthoslam::baselines::save_rgb(&render(r, c), &images.join(format!("{i:06}.png")))
+            .unwrap();
+    }
+    let db = dir.path().join("database.db");
+    cm.features_and_matches(&db, &images, &k(), poses.len(), None)
+        .unwrap();
+    if let Some(keep) = rlx_ir::env::read_os("COLMAP_RS_KEEP") {
+        let _ = std::fs::copy(&db, std::path::Path::new(&keep).join("database.db"));
+        let kept = std::path::Path::new(&keep).join("images");
+        let _ = std::fs::create_dir_all(&kept);
+        for e in std::fs::read_dir(&images).unwrap() {
+            let p = e.unwrap().path();
+            let _ = std::fs::copy(&p, kept.join(p.file_name().unwrap()));
+        }
+    }
+    let (model, _) = cm.reconstruct(&db, &images, dir.path()).unwrap();
+    let local = cameras(&model, &stem_frame).unwrap();
+    eprintln!("colmap-rs registered frames {:?}", local.frames);
+    let truth: Vec<Vec3> = local.frames.iter().map(|f| poses[*f as usize].1).collect();
+    let (s, q, t) = rlx_orthoslam::baselines::align::similarity(&local.c, &truth);
+    let errs: Vec<f64> = local
+        .c
+        .iter()
+        .zip(&truth)
+        .map(|(c, w)| (s * q * c + t - w).norm())
+        .collect();
+    let rot: Vec<f64> = local
+        .r
+        .iter()
+        .zip(&local.frames)
+        .map(|(r, f)| {
+            SO3::from_matrix(&(q * r * poses[*f as usize].0.transpose()))
+                .log()
+                .norm()
+                .to_degrees()
+        })
+        .collect();
+    eprintln!(
+        "colmap-rs: {} points, camera errors {errs:.3?} m, rotation errors {rot:.3?} deg",
+        model.points.len()
+    );
+    // every view has verified matches to its neighbours
+    assert_eq!(local.frames, (0..poses.len() as i64).collect::<Vec<_>>());
+    assert!(errs.iter().all(|e| *e < 0.5));
+    assert!(rot.iter().all(|e| *e < 0.5));
+}
+
+/// Stage timings of colmap-rs in-process on a larger rendered survey (6x6
+/// views at 640x480). Run with `COLMAP_RS_PROFILE=1` and `--features colmap-rs`.
+#[cfg(feature = "colmap-rs")]
+#[test]
+fn colmap_rs_stage_timings() {
+    use colmap_rs::controllers::feature::{
+        FeatureMatchingOptions, ImageReaderOptions, exhaustive_matching, extract_features,
+    };
+    use colmap_rs::controllers::incremental_pipeline::{IncrementalPipelineOptions, reconstruct};
+    use colmap_rs::feature::sift::SiftExtractionOptions;
+    use colmap_rs::scene::{Database, DatabaseCache};
+    if rlx_ir::env::read_os("COLMAP_RS_PROFILE").is_none() {
+        eprintln!("skipped: set COLMAP_RS_PROFILE");
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let images = dir.path().join("images");
+    std::fs::create_dir_all(&images).unwrap();
+    let k = Mat3::new(600.0, 0.0, 319.5, 0.0, 600.0, 239.5, 0.0, 0.0, 1.0);
+    let kinv = k.try_inverse().unwrap();
+    let t = std::time::Instant::now();
+    let views: Vec<(Mat3, Vec3)> = (0..36)
+        .map(|i| {
+            let (a, b) = ((i % 6) as f64, (i / 6) as f64);
+            (
+                camera(0.1 * (a - b), [0.02 * a.sin(), -0.02]),
+                Vec3::new(990.0 + 22.0 * a, 1970.0 + 18.0 * b, 80.0),
+            )
+        })
+        .collect();
+    for (i, (r, c)) in views.iter().enumerate() {
+        let mut data = Vec::with_capacity(640 * 480 * 3);
+        for v in 0..480 {
+            for u in 0..640 {
+                let p = intersect(c, &(r * (kinv * Vec3::new(u as f64, v as f64, 1.0))));
+                data.extend(colour(p.x, p.y).map(|x| x.round() as u8));
+            }
+        }
+        rlx_orthoslam::baselines::save_rgb(
+            &Rgb {
+                w: 640,
+                h: 480,
+                data,
+            },
+            &images.join(format!("{i:06}.png")),
+        )
+        .unwrap();
+    }
+    eprintln!("render {:.1} s", t.elapsed().as_secs_f64());
+    let db = dir.path().join("database.db");
+    let t = std::time::Instant::now();
+    let reader = ImageReaderOptions {
+        camera_model: "PINHOLE".into(),
+        single_camera: true,
+        camera_params: "600,600,319.5,239.5".into(),
+        ..Default::default()
+    };
+    let rep = extract_features(
+        &db,
+        &images,
+        None,
+        &reader,
+        &SiftExtractionOptions {
+            max_num_features: 8192,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    eprintln!(
+        "extract {:.2} s ({} features)",
+        t.elapsed().as_secs_f64(),
+        rep.num_features
+    );
+    let t = std::time::Instant::now();
+    let pairs = exhaustive_matching(&db, &FeatureMatchingOptions::default()).unwrap();
+    eprintln!("match {:.2} s ({pairs} pairs)", t.elapsed().as_secs_f64());
+    let t = std::time::Instant::now();
+    let opts = IncrementalPipelineOptions {
+        ba_refine_focal_length: false,
+        ba_refine_principal_point: false,
+        ba_refine_extra_params: false,
+        ..Default::default()
+    };
+    let cache = DatabaseCache::load(
+        &Database::open(&db).unwrap(),
+        opts.min_num_matches,
+        opts.ignore_watermarks,
+    )
+    .unwrap();
+    eprintln!("load {:.2} s", t.elapsed().as_secs_f64());
+    let t = std::time::Instant::now();
+    let models = reconstruct(&cache, &opts);
+    eprintln!(
+        "map {:.2} s: {} images, {} points",
+        t.elapsed().as_secs_f64(),
+        models[0].num_reg_images(),
+        models[0].num_points3d()
+    );
+}
+
+/// colmap-rs descriptor matching at the benchmark's size (8192 x 8192 SIFT
+/// descriptors): colmap-rs's CPU GEMM against the RLX backend on
+/// `COLMAP_RS_DEVICE` (default `metal`), same nearest neighbours. Run with
+/// `COLMAP_RS_PROFILE=1` and `--features colmap-rs,metal`.
+#[cfg(feature = "colmap-rs")]
+#[test]
+fn colmap_rs_matcher_backends() {
+    use colmap_rs::feature::matcher::{CpuSimilarity, SimilarityBackend};
+    use rlx_orthoslam::baselines::rlx_matcher::RlxSimilarity;
+    if rlx_ir::env::read_os("COLMAP_RS_PROFILE").is_none() {
+        eprintln!("skipped: set COLMAP_RS_PROFILE");
+        return;
+    }
+    let name = rlx_ir::env::read_os("COLMAP_RS_DEVICE").unwrap_or_else(|| "metal".into());
+    let device = rlx_cli::parse_standard_device("orthoslam", name.to_str().unwrap()).unwrap();
+    let (n, dim) = (8192usize, 128usize);
+    let mut seed = 5u64;
+    let mut descriptors = || -> Vec<f32> {
+        let mut v: Vec<f32> = (0..n * dim)
+            .map(|_| {
+                seed = seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                ((seed >> 40) % 256) as f32
+            })
+            .collect();
+        for r in v.chunks_mut(dim) {
+            let s = r.iter().map(|x| x * x).sum::<f32>().sqrt();
+            r.iter_mut().for_each(|x| *x /= s);
+        }
+        v
+    };
+    let (a, b) = (descriptors(), descriptors());
+    let t = std::time::Instant::now();
+    let cpu = CpuSimilarity.nearest_neighbors(&a, n, &b, n, dim);
+    let t_cpu = t.elapsed().as_secs_f64();
+    let gpu = RlxSimilarity::new(device);
+    let _ = gpu.nearest_neighbors(&a, n, &b, n, dim);
+    let t = std::time::Instant::now();
+    let reps = 5;
+    let mut out = None;
+    for _ in 0..reps {
+        out = Some(gpu.nearest_neighbors(&a, n, &b, n, dim));
+    }
+    let t_gpu = t.elapsed().as_secs_f64() / reps as f64;
+    let out = out.unwrap();
+    let rows = (0..n).filter(|&i| cpu.rows[i].0 == out.rows[i].0).count();
+    let cols = (0..n).filter(|&j| cpu.cols[j] == out.cols[j]).count();
+    eprintln!(
+        "8192x8192: CPU {t_cpu:.3} s, {name:?} {t_gpu:.3} s per pair; same best row {rows}/{n}, column {cols}/{n}"
+    );
+    assert!(rows as f64 > 0.99 * n as f64 && cols as f64 > 0.99 * n as f64);
+}

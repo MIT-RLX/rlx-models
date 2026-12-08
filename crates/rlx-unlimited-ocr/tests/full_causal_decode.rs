@@ -219,6 +219,35 @@ fn compiled_lm_reuses_one_graph_per_bucket() {
     );
 }
 
+/// Crossing into a larger bucket drops the outgrown bucket's graph: each holds
+/// resident K/V the size of its bucket, and a long full-causal document would
+/// otherwise keep every one of them alive.
+#[test]
+fn outgrown_bucket_graphs_are_dropped() {
+    let cfg = cfg();
+    let mut wm = synthetic_weights(&cfg);
+    let pack = Arc::new(
+        rlx_unlimited_ocr::expert_pack::PackedLmWeights::from_weight_map(
+            &mut wm,
+            cfg.clone(),
+            ResolvedLmPrecision::F32,
+        )
+        .expect("pack"),
+    );
+    let mut lm = CompiledLm::new(Device::Cpu, Arc::clone(&pack));
+
+    let start = KV_BUCKET - 2;
+    let embeds = fill(start * cfg.hidden_size, 0.5);
+    let (_, mut kv) = lm.prefill(&embeds, start).expect("prefill");
+    for s in 0..5 {
+        let step = fill(cfg.hidden_size, 0.9 + s as f32 * 0.01);
+        let out = lm.decode_step(&step, start + s, &mut kv).expect("decode");
+        assert!(out.iter().all(|v| v.is_finite()), "step {s}");
+    }
+    assert!(start + 5 > KV_BUCKET, "test must cross a bucket boundary");
+    assert_eq!(lm.compiled_decode_graphs(), 1);
+}
+
 /// The windowed path (Unlimited-OCR's own 128) must be untouched by all this.
 #[test]
 fn windowed_config_still_uses_the_exact_shape_path() {

@@ -376,6 +376,20 @@ Not done:
 
 `Qwen4ExpConfig::qwen4_35b_a3b()` adds the 40-layer `Qwen4-35B-A3B` model family alongside `Qwen3.8-Flash-Next`:
 
+**Run on real weights** ([`unsloth/Qwen4-35B-A3B-GGUF`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF),
+UD-Q4_K_XL, Apple M4 Pro 64 GB, Metal): greedy, coherent answers (`"The capital of France is Paris."`, a
+correct iterative Fibonacci), open 81 s, peak footprint 53.5 GB, ~2–3 tok/s decode.
+
+```bash
+just fetch-qwen4-35b UD-Q4_K_XL
+just features=metal qwen4-35b --gguf …/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --device metal --prompt "…"
+just qwen4-35b-test   # the contract vs the published headers, all 41 blocks, no weights
+```
+
+Every quant is two files: shard 1 is the trunk + the MTP block, shard 2 is **only** the n-gram table.
+`Qwen4ExpRunner::open` mmaps shard 1 alone and reads the table row by row from shard 2 — the generic
+split loader would read both into one owned buffer (72 GB peak, past a 64 GB machine).
+
 * **Trunk geometry:** 40 layers (30 GatedDeltaNet + 10 QSA at layers `3, 7, ..., 39`), `hidden_size = 2048`, `16` Q / `2` KV heads (`head_dim = 256`, `rope_dim_count = 64`), `256` routed + `1` shared expert (`Top-8`, `ff = 512`), `4`-stream hyper-connections (`hc_lowrank = 256`), `1M` context.
 * **20B PLE / Engram table:** Layer `1` (0-based; `ple_layer_ids = [2]` in HF), `16` heads × `128` dim (`ngram_vocab_size_base = 10_000_000`, `make_ngram_vocab_size_divisible_by = 512`, `padded_rows = 160_003_584`, `11.5 GB` in `IQ4_NL`). Supported via lazy disk [`GgufPleRows`] or RAM-resident packed [`RamPleRows`] (`RunnerOptions::ple_ram_resident`), with explicit `ple_bytes_transferred` telemetry on `Qwen4ExpRunner`.
 * **Merged GGUF tensors:** Official `llama.cpp` / Unsloth GGUF conversions merge `attn_qkv_gate`, `ssm_beta_alpha`, `hc_attn_down_inject`, and `hc_ffn_down_inject` along `out_dim` (`ne1`). `SplitMergedSource` splits them transparently at the `WeightSource` seam without re-quantizing.

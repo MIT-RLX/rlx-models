@@ -54,11 +54,7 @@ pub fn reconstruction(f: &Flags) -> Result<()> {
             .filter_map(Value::as_i64)
             .collect()
     };
-    let cm = super::colmap::Colmap {
-        binary: f.path("colmap").unwrap_or_else(|| PathBuf::from("colmap")),
-        cpu: f.switch("cpu"),
-        gpu_index: f.str("gpu").unwrap_or("0").into(),
-    };
+    let cm = super::cli::colmap(f)?;
     let (database, images) = match f.path("sfm") {
         Some(sfm) => (sfm.join("database.db"), sfm.join("images")),
         None => cm.extract(

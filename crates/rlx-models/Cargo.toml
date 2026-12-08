@@ -103,6 +103,7 @@ rlx-nemotron-asr = { workspace = true, optional = true }
 rlx-locateanything = { workspace = true, optional = true }
 rlx-jina-ocr = { workspace = true, optional = true }
 rlx-unlimited-ocr = { workspace = true, optional = true }
+rlx-unlimited-svg = { workspace = true, optional = true }
 rlx-voxtral-tts = { workspace = true, optional = true }
 rlx-ocr = { workspace = true, optional = true }
 rlx-asr = { workspace = true, optional = true }
@@ -164,6 +165,7 @@ rlx-translate = { workspace = true, optional = true }
 rlx-nllb = { workspace = true, optional = true }
 rlx-moonshine = { workspace = true, optional = true }
 rlx-moonshine-streaming = { workspace = true, optional = true }
+rlx-cohere-asr = { workspace = true, optional = true }
 rlx-embeddinggemma = { workspace = true, optional = true }
 rlx-jina-v5 = { workspace = true, optional = true }
 rlx-deberta = { workspace = true, optional = true }
@@ -259,6 +261,7 @@ translate = ["dep:rlx-translate"]
 nllb = ["dep:rlx-nllb"]
 moonshine = ["dep:rlx-moonshine"]
 moonshine-streaming = ["dep:rlx-moonshine-streaming"]
+cohere-asr = ["dep:rlx-cohere-asr"]
 embeddinggemma = ["dep:rlx-embeddinggemma"]
 jina-v5 = ["dep:rlx-jina-v5"]
 deberta = ["dep:rlx-deberta"]
@@ -330,6 +333,7 @@ florence2 = ["dep:rlx-florence2"]
 locateanything = ["dep:rlx-locateanything"]
 jina-ocr = ["dep:rlx-jina-ocr"]
 unlimited-ocr = ["dep:rlx-unlimited-ocr"]
+unlimited-svg = ["dep:rlx-unlimited-svg"]
 diarize = ["dep:rlx-diarize", "dep:rlx-wespeaker", "rlx-diarize/wespeaker"]
 whisper = ["dep:rlx-whisper"]
 siglip2 = ["dep:rlx-siglip2"]
@@ -590,6 +594,7 @@ asr = [
     "whisper",
     "moonshine",
     "moonshine-streaming",
+    "cohere-asr",
     "wav2vec2-bert",
     "wav2vec2-asr",
     "voxtral",
@@ -623,6 +628,7 @@ vision-models = [
     "locateanything",
     "jina-ocr",
     "unlimited-ocr",
+    "unlimited-svg",
     "flux1",
     "flux2",
     "flux3",
@@ -706,6 +712,7 @@ metal = [
     "rlx-locateanything?/metal",
     "rlx-jina-ocr?/metal",
     "rlx-unlimited-ocr?/metal",
+    "rlx-unlimited-svg?/metal",
     "rlx-minicpm-v?/metal",
     "rlx-minicpm-sala?/metal",
     "rlx-minicpm5?/metal",
@@ -715,6 +722,7 @@ metal = [
     "rlx-translategemma?/metal",
     "rlx-moonshine?/metal",
     "rlx-moonshine-streaming?/metal",
+    "rlx-cohere-asr?/metal",
     "rlx-embeddinggemma?/metal",
     "rlx-jina-v5?/metal",
     "rlx-deberta?/metal",
@@ -809,6 +817,7 @@ mlx = [
     "rlx-locateanything?/mlx",
     "rlx-jina-ocr?/mlx",
     "rlx-unlimited-ocr?/mlx",
+    "rlx-unlimited-svg?/mlx",
     "rlx-minicpm-v?/mlx",
     "rlx-minicpm-sala?/mlx",
     "rlx-minicpm5?/mlx",
@@ -818,6 +827,7 @@ mlx = [
     "rlx-translategemma?/mlx",
     "rlx-moonshine?/mlx",
     "rlx-moonshine-streaming?/mlx",
+    "rlx-cohere-asr?/mlx",
     "rlx-embeddinggemma?/mlx",
     "rlx-jina-v5?/mlx",
     "rlx-deberta?/mlx",
@@ -944,6 +954,7 @@ gpu = [
     "rlx-locateanything?/gpu",
     "rlx-jina-ocr?/gpu",
     "rlx-unlimited-ocr?/gpu",
+    "rlx-unlimited-svg?/gpu",
     "rlx-minicpm-v?/gpu",
     "rlx-minicpm-sala?/gpu",
     "rlx-minicpm5?/gpu",
@@ -953,6 +964,7 @@ gpu = [
     "rlx-translategemma?/gpu",
     "rlx-moonshine?/gpu",
     "rlx-moonshine-streaming?/gpu",
+    "rlx-cohere-asr?/gpu",
     "rlx-embeddinggemma?/gpu",
     "rlx-jina-v5?/gpu",
     "rlx-deberta?/gpu",
@@ -1049,6 +1061,7 @@ vulkan = [
     "rlx-locateanything?/vulkan",
     "rlx-jina-ocr?/vulkan",
     "rlx-unlimited-ocr?/vulkan",
+    "rlx-unlimited-svg?/vulkan",
     "rlx-minicpm-v?/vulkan",
     "rlx-minicpm-sala?/vulkan",
     "rlx-minicpm5?/vulkan",
@@ -1058,6 +1071,7 @@ vulkan = [
     "rlx-translategemma?/vulkan",
     "rlx-moonshine?/vulkan",
     "rlx-moonshine-streaming?/vulkan",
+    "rlx-cohere-asr?/vulkan",
     "rlx-embeddinggemma?/vulkan",
     "rlx-jina-v5?/vulkan",
     "rlx-deberta?/vulkan",
@@ -1136,6 +1150,7 @@ cuda = [
     "rlx-locateanything?/cuda",
     "rlx-jina-ocr?/cuda",
     "rlx-unlimited-ocr?/cuda",
+    "rlx-unlimited-svg?/cuda",
     "rlx-minicpm-v?/cuda",
     "rlx-minicpm-sala?/cuda",
     "rlx-minicpm5?/cuda",
@@ -1145,6 +1160,7 @@ cuda = [
     "rlx-translategemma?/cuda",
     "rlx-moonshine?/cuda",
     "rlx-moonshine-streaming?/cuda",
+    "rlx-cohere-asr?/cuda",
     "rlx-embeddinggemma?/cuda",
     "rlx-jina-v5?/cuda",
     "rlx-deberta?/cuda",
@@ -1236,6 +1252,7 @@ rocm = [
     "rlx-locateanything?/rocm",
     "rlx-jina-ocr?/rocm",
     "rlx-unlimited-ocr?/rocm",
+    "rlx-unlimited-svg?/rocm",
     "rlx-minicpm-v?/rocm",
     "rlx-minicpm-sala?/rocm",
     "rlx-minicpm5?/rocm",
@@ -1245,6 +1262,7 @@ rocm = [
     "rlx-translategemma?/rocm",
     "rlx-moonshine?/rocm",
     "rlx-moonshine-streaming?/rocm",
+    "rlx-cohere-asr?/rocm",
     "rlx-embeddinggemma?/rocm",
     "rlx-jina-v5?/rocm",
     "rlx-deberta?/rocm",

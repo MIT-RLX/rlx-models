@@ -791,6 +791,28 @@ qwen4exp-vision-real: fetch-qwen4exp-mmproj
     RLX_QWEN4EXP_MMPROJ="{{real_weights_dir}}/qwen38-flash-next-subset/mmproj-3blk.gguf" \
       cargo test -p rlx-qwen4exp --features vision --test vision -- --nocapture
 
+# unsloth/Qwen4-35B-A3B-GGUF, one quant (default UD-Q4_K_XL, 36 GB). Every
+# quant is two files: shard 1 is the trunk + the MTP block (`blk.40`), shard 2
+# is only the n-gram table, which `Qwen4ExpRunner::open` finds on its own and
+# reads row by row from disk.
+fetch-qwen4-35b quant="UD-Q4_K_XL":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dest="{{real_weights_dir}}/qwen4-35b-a3b-gguf"
+    mkdir -p "$dest"
+    hf download unsloth/Qwen4-35B-A3B-GGUF --include "{{quant}}/*" --local-dir "$dest"
+    ls -lh "$dest/{{quant}}"
+
+# Contract checks against the published Qwen4-35B-A3B headers (no weights).
+qwen4-35b-test:
+    cargo test -p rlx-qwen4exp --test qwen4_35b_a3b_contract
+
+# Greedy chat on the whole Qwen4-35B-A3B: pass --gguf SHARD1 [--device cpu|metal]
+# [--prompt "…"] [--max-tokens N]. Example:
+#   just features=metal qwen4-35b --gguf /tmp/rlx-weights/qwen4-35b-a3b-gguf/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --device metal
+qwen4-35b *args:
+    cargo run -p rlx-qwen4exp --release --features "{{features}}" --example qwen4_bench -- {{args}}
+
 # prism-ml/Ternary-Bonsai-27B (qwen35 arch, Q2_0_g128 packed). ~7.2 GB.
 fetch-ternary-bonsai27b:
     #!/usr/bin/env bash
@@ -1987,6 +2009,29 @@ test-unlimited-ocr-parity *ARGS:
 # Tiny synthetic by default; `-- --full` uses the HF checkpoint LM only.
 bench-unlimited-ocr-lm-precision *ARGS:
     cargo run -p rlx-unlimited-ocr --example bench_lm_precision --release {{feature_args}} -- {{ARGS}}
+
+# baidu/Unlimited-SVG: image -> editable SVG (DeepSeek-OCR stack, one 2048 view, full causal).
+fetch-unlimited-svg:
+    hf download baidu/Unlimited-SVG --local-dir weights/ocr/unlimited-svg --exclude "assets/*"
+
+# `just features=metal unlimited-svg -- --image in.png --out out.svg --device metal`
+[positional-arguments]
+unlimited-svg *ARGS:
+    cargo run -p rlx-unlimited-svg --release {{feature_args}} "$@"
+
+test-unlimited-svg *ARGS:
+    cargo test -p rlx-unlimited-svg {{profile}} {{feature_args}} {{ARGS}}
+
+# Stage parity vs the checkpoint's own code: pixels, SAM, CLIP, vision pack, greedy ids.
+# Reference env: see crates/rlx-unlimited-svg/scripts/unlimited_svg_reference.py.
+test-unlimited-svg-parity IMAGE DEVICE="cpu" TOKENS="16":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    py="${PYTHON:-.venv-unlimited-svg/bin/python}"
+    "$py" -I crates/rlx-unlimited-svg/scripts/unlimited_svg_reference.py \
+        --model-dir weights/ocr/unlimited-svg --image "{{IMAGE}}" --out /tmp/usvg-ref --max-new-tokens {{TOKENS}}
+    cargo run -p rlx-unlimited-svg --release {{feature_args}} --example reference_stages -- \
+        --ref /tmp/usvg-ref --device {{DEVICE}} --tokens {{TOKENS}}
 
 locateanything-metal *ARGS:
     just features=metal run-bin rlx-locateanything rlx-locateanything {{ARGS}}
@@ -4024,6 +4069,29 @@ test-loopmap-parity DEVICE="cpu" WEIGHTS="" *IMAGES:
 loopmap-train-synthetic *ARGS:
     cargo run -p rlx-loopmap --release {{feature_args}} -- train --random-init --synthetic 16 --views 4 --size 64x64 {{ARGS}}
 
+# TUM RGB-D sequences (depth + ground-truth poses) for `--scene tum:…`;
+# NAMES like freiburg1_desk freiburg1_xyz (~0.3-0.5 GB each).
+fetch-tum-rgbd *NAMES="freiburg1_desk freiburg1_xyz":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p weights/data/tum
+    for n in {{NAMES}}; do
+        d="weights/data/tum/rgbd_dataset_$n"; [ -d "$d" ] && continue
+        fr="${n%%_*}"
+        curl -fL "https://cvg.cit.tum.de/rgbd/dataset/$fr/rgbd_dataset_$n.tgz" | tar xz -C weights/data/tum
+    done
+
+# Train on TUM fr1 desk, validate on fr1 xyz (small random model unless WEIGHTS).
+loopmap-train-tum WEIGHTS="" *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just fetch-tum-rgbd freiburg1_desk freiburg1_xyz
+    t=weights/data/tum
+    init=(--random-init); [ -n "{{WEIGHTS}}" ] && init=(--weights "{{WEIGHTS}}")
+    cargo run -p rlx-loopmap --release {{feature_args}} -- train "${init[@]}" \
+        --scene "tum:$t/rgbd_dataset_freiburg1_desk" --eval-scene "tum:$t/rgbd_dataset_freiburg1_xyz?stride=2" \
+        --views 2,4 --size 96x128 {{ARGS}}
+
 # The controlled ring study (Sec. 5.1): single-pass, then looped (RDD) training.
 loopmap-study *ARGS:
     cargo run -p rlx-loopmap --release {{feature_args}} -- study {{ARGS}}
@@ -5079,6 +5147,36 @@ test-moonshine-streaming-parity SIZE="tiny" DEVICE="cpu":
     RLX_TEST_DEVICE={{DEVICE}} RLX_MOONSHINE_STREAMING_DIR="$dir" RLX_MOONSHINE_STREAMING_REF="$ref" \
     RLX_MOONSHINE_STREAMING_WAV="$wav" \
         cargo test -p rlx-moonshine-streaming --release {{feature_args}} --test hf_parity_live -- --nocapture
+
+# Cohere Transcribe 2 Nano (`cohere_asr_v2`, 0.9 GB bf16, 14 languages)
+fetch-cohere-asr:
+    hf download CohereLabs/cohere-transcribe-2.0-nano --local-dir weights/asr/cohere-transcribe-2.0-nano \
+        --exclude "assets/*" --exclude fp8_scales.safetensors
+
+# `just cohere-asr --wav clip.wav [--language en] [--mode clean]` (`features=metal` + `--device metal`)
+cohere-asr *ARGS:
+    cargo run -p rlx-cohere-asr --release {{feature_args}} -- --weights weights/asr/cohere-transcribe-2.0-nano {{ARGS}}
+
+# No weights: config + 939-tensor manifest contract, frontend, buckets
+test-cohere-asr:
+    cargo test -p rlx-cohere-asr --release --lib --test contract
+
+# Stage-by-stage parity vs transformers (REF_PY: python with transformers from main + torch + soundfile)
+test-cohere-asr-parity DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir="$PWD/weights/asr/cohere-transcribe-2.0-nano"
+    [ -f "$dir/model.safetensors" ] || just fetch-cohere-asr
+    ref="$PWD/target/cohere-asr-ref"
+    [ -d "$ref" ] || "${REF_PY:-.venv-cohere-asr/bin/python}" scripts/cohere_asr_reference.py \
+        --model "$dir" --out "$ref" --language en "$dir"/tests/audio/en_us-*.wav
+    RLX_TEST_DEVICE={{DEVICE}} RLX_COHERE_ASR_DIR="$dir" RLX_COHERE_ASR_REF="$ref" \
+        cargo test -p rlx-cohere-asr --release {{feature_args}} --test hf_parity -- --nocapture
+
+# The checkpoint's 28 FLEURS clips × 2 modes vs NeMo's published transcripts
+test-cohere-asr-samples DEVICE="cpu":
+    RLX_TEST_DEVICE={{DEVICE}} RLX_COHERE_ASR_DIR="$PWD/weights/asr/cohere-transcribe-2.0-nano" \
+        cargo test -p rlx-cohere-asr --release {{feature_args}} --test samples -- --nocapture
 
 # ── Browser (wasm32) build of the small models: crates/rlx-models-web ────────
 # `+simd128` is ~2.8× faster than scalar wasm and runs in every current

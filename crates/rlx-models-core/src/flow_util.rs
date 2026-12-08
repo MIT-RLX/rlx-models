@@ -163,9 +163,11 @@ pub fn attach_built_params(
 }
 
 /// Compile a [`BuiltModel`] on the given device using its embedded profile.
-pub fn compile_built(built: BuiltModel, device: Device) -> Result<CompiledGraph> {
+pub fn compile_built(mut built: BuiltModel, device: Device) -> Result<CompiledGraph> {
     let profile = built.profile().clone();
-    let typed = built.typed_params.clone();
+    // Moved, not cloned: these are the packed weight bytes (24 GB for
+    // Qwen4-35B-A3B at Q4), and `into_graph_parts` never reads them.
+    let typed = std::mem::take(&mut built.typed_params);
     let (graph, params) = built.into_graph_parts()?;
     let options = crate::flow_bridge::compile_options_for_profile(&profile, device);
     let mut compiled = Session::new(device).compile_with(graph, &options);

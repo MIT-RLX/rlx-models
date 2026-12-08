@@ -708,9 +708,12 @@ impl SiftMap {
             return out;
         }
         let desc = Sift::new(0).compute(&warped, &keys);
-        for (d, i) in desc.iter().zip(owners) {
-            let best = super::sift::knn2(std::slice::from_ref(d), &self.descriptors)[0][0].0;
-            out[i] = self.xy[best];
+        // all queries in one parallel pass over the index
+        for (m, i) in super::sift::knn2(&desc, &self.descriptors)
+            .iter()
+            .zip(owners)
+        {
+            out[i] = self.xy[m[0].0];
         }
         out
     }

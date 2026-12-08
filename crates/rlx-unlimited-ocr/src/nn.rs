@@ -48,6 +48,16 @@ pub fn linear_wt(
     Ok(out)
 }
 
+/// `out = a @ b` (`a` `[m, k]`, `b` `[k, n]`, row-major).
+pub fn matmul(a: &[f32], b: &[f32], out: &mut [f32], m: usize, k: usize, n: usize) {
+    host_kernels::matmul(a, b, out, m, k, n);
+}
+
+/// `out = alpha * a @ b^T` (`a` `[m, k]`, `b` `[n, k]`, row-major).
+pub fn matmul_bt(a: &[f32], b: &[f32], out: &mut [f32], m: usize, k: usize, n: usize, alpha: f32) {
+    host_kernels::matmul_bt(a, b, out, m, k, n, alpha);
+}
+
 pub fn add_bias_rows(x: &mut [f32], rows: usize, dim: usize, bias: &[f32]) {
     for r in 0..rows {
         let row = &mut x[r * dim..(r + 1) * dim];
@@ -197,34 +207,55 @@ pub fn apply_rope(
     }
 }
 
-/// Cubic convolution kernel weight (Keys, a = -0.75 — matches PyTorch/PIL bicubic).
-fn cubic_kernel(x: f32) -> f32 {
-    const A: f32 = -0.75;
+fn clamp_idx(i: isize, len: usize) -> usize {
+    i.clamp(0, len as isize - 1) as usize
+}
+
+/// `F.interpolate(mode="bicubic", antialias=True, align_corners=False)`'s
+/// filter: Keys cubic with `a = -0.5` (PyTorch's `aa_filter`, PIL's kernel).
+fn aa_cubic(x: f64) -> f64 {
+    const A: f64 = -0.5;
     let x = x.abs();
-    if x <= 1.0 {
-        (A + 2.0) * x * x * x - (A + 3.0) * x * x + 1.0
+    if x < 1.0 {
+        ((A + 2.0) * x - (A + 3.0)) * x * x + 1.0
     } else if x < 2.0 {
-        A * x * x * x - 5.0 * A * x * x + 8.0 * A * x - 4.0 * A
+        (((x - 5.0) * x + 8.0) * x - 4.0) * A
     } else {
         0.0
     }
 }
 
-fn cubic_weights(t: f32) -> [f32; 4] {
-    [
-        cubic_kernel(1.0 + t),
-        cubic_kernel(t),
-        cubic_kernel(1.0 - t),
-        cubic_kernel(2.0 - t),
-    ]
-}
-
-fn clamp_idx(i: isize, len: usize) -> usize {
-    i.clamp(0, len as isize - 1) as usize
+/// Per output index along one axis: first input index and normalized
+/// weights, as PyTorch's `_compute_indices_min_size_weights_aa` builds them.
+/// Taps past the border are dropped and the rest renormalized (no clamping).
+fn aa_taps(in_len: usize, out_len: usize) -> Vec<(usize, Vec<f32>)> {
+    let scale = in_len as f64 / out_len as f64;
+    let (support, inv) = if scale >= 1.0 {
+        (2.0 * scale, 1.0 / scale)
+    } else {
+        (2.0, 1.0)
+    };
+    (0..out_len)
+        .map(|i| {
+            let center = scale * (i as f64 + 0.5);
+            let lo = ((center - support + 0.5) as i64).max(0) as usize;
+            let hi = ((center + support + 0.5) as i64).min(in_len as i64) as usize;
+            let w: Vec<f64> = (lo..hi)
+                .map(|j| aa_cubic((j as f64 - center + 0.5) * inv))
+                .collect();
+            let total: f64 = w.iter().sum();
+            let norm = if total != 0.0 { 1.0 / total } else { 0.0 };
+            (lo, w.iter().map(|w| (w * norm) as f32).collect())
+        })
+        .collect()
 }
 
 /// Bicubic-resize a `[sh, sw, c]` (row-major, channel-last) grid to
-/// `[dh, dw, c]`. `align_corners = false` (matches `F.interpolate(..., mode="bicubic")`).
+/// `[dh, dw, c]` with PyTorch's *antialiased* filter —
+/// `F.interpolate(mode="bicubic", antialias=True, align_corners=False)`, which
+/// is what DeepEncoder's `get_abs_pos` / `get_abs_pos_sam` call. That differs
+/// from plain bicubic even when upsampling: `a = -0.5` rather than `-0.75`,
+/// and border taps are renormalized rather than clamped.
 pub fn bicubic_resize_hwc(
     src: &[f32],
     sh: usize,
@@ -236,35 +267,26 @@ pub fn bicubic_resize_hwc(
     if sh == dh && sw == dw {
         return src.to_vec();
     }
-    let scale_h = sh as f32 / dh as f32;
-    let scale_w = sw as f32 / dw as f32;
-    let mut out = vec![0f32; dh * dw * c];
-    for oy in 0..dh {
-        let src_y = (oy as f32 + 0.5) * scale_h - 0.5;
-        let y0 = src_y.floor();
-        let ty = src_y - y0;
-        let wy = cubic_weights(ty);
-        let y0 = y0 as isize;
-        for ox in 0..dw {
-            let src_x = (ox as f32 + 0.5) * scale_w - 0.5;
-            let x0 = src_x.floor();
-            let tx = src_x - x0;
-            let wx = cubic_weights(tx);
-            let x0 = x0 as isize;
-            let dst = &mut out[(oy * dw + ox) * c..(oy * dw + ox + 1) * c];
-            for (dy, &wyi) in wy.iter().enumerate() {
-                let sy = clamp_idx(y0 - 1 + dy as isize, sh);
-                for (dx, &wxi) in wx.iter().enumerate() {
-                    let sx = clamp_idx(x0 - 1 + dx as isize, sw);
-                    let w = wyi * wxi;
-                    if w == 0.0 {
-                        continue;
-                    }
-                    let src_px = &src[(sy * sw + sx) * c..(sy * sw + sx + 1) * c];
-                    for ch in 0..c {
-                        dst[ch] += w * src_px[ch];
-                    }
+    // Width first, then height (separable, as PyTorch does).
+    let mut wide = vec![0f32; sh * dw * c];
+    for (ox, (lo, w)) in aa_taps(sw, dw).iter().enumerate() {
+        for y in 0..sh {
+            let dst = &mut wide[(y * dw + ox) * c..(y * dw + ox + 1) * c];
+            for (k, &wk) in w.iter().enumerate() {
+                let px = &src[(y * sw + lo + k) * c..(y * sw + lo + k + 1) * c];
+                for (d, &v) in dst.iter_mut().zip(px) {
+                    *d += wk * v;
                 }
+            }
+        }
+    }
+    let mut out = vec![0f32; dh * dw * c];
+    for (oy, (lo, w)) in aa_taps(sh, dh).iter().enumerate() {
+        let dst = &mut out[oy * dw * c..(oy + 1) * dw * c];
+        for (k, &wk) in w.iter().enumerate() {
+            let row = &wide[(lo + k) * dw * c..(lo + k + 1) * dw * c];
+            for (d, &v) in dst.iter_mut().zip(row) {
+                *d += wk * v;
             }
         }
     }
@@ -381,6 +403,41 @@ pub fn topk_softmax(logits: &[f32], k: usize) -> Vec<(usize, f32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Values from torch 2.6 `F.interpolate(x, size, mode="bicubic",
+    /// antialias=True)` with `x = sin(arange(18)) * 3` as `[1, 2, 3, 3]`.
+    #[test]
+    fn bicubic_matches_torch_antialias() {
+        let nchw: Vec<f32> = (0..18).map(|i| (i as f32).sin() * 3.0).collect();
+        let mut hwc = vec![0f32; 18];
+        for ch in 0..2 {
+            for p in 0..9 {
+                hwc[p * 2 + ch] = nchw[ch * 9 + p];
+            }
+        }
+        let up = bicubic_resize_hwc(&hwc, 3, 3, 2, 5, 7);
+        let want_up = [
+            -0.312551, 1.768607, 0.240697, 1.153506, 1.583377, -0.289845, 2.886286, -1.85037,
+            3.196837, -2.774704, 3.150216, -3.327387, 3.176327, -3.604547, 0.161929, 0.136471,
+            0.248419, 0.02307, 0.465655, -0.249626, 0.652735, -0.522393, 0.615393, -0.615552,
+            0.518438, -0.636796, 0.485716, -0.654791, 0.682376, -1.885701, 0.174692, -1.353615,
+            -1.043643, -0.11744, -2.270407, 1.260501, -2.716564, 2.205059, -2.84205, 2.834498,
+            -2.935077, 3.136372, -0.438845, 0.628769, -0.319311, 0.526244, -0.042132, 0.297285,
+            0.268623, 0.010867, 0.487021, -0.279288, 0.634899, -0.513477, 0.705373, -0.617987,
+            -1.243512, 2.531472, -0.639059, 1.933225, 0.796507, 0.55765, 2.291063, -1.024028,
+            2.99791, -2.253626, 3.330683, -3.13629, 3.516708, -3.547514,
+        ];
+        let down = bicubic_resize_hwc(&hwc, 3, 3, 2, 2, 2);
+        let want_down = [
+            0.371693, -0.118009, 0.601806, -0.651476, -0.16007, 0.40623, 0.583793, -0.412465,
+        ];
+        for (got, want) in [(&up[..], &want_up[..]), (&down[..], &want_down[..])] {
+            assert_eq!(got.len(), want.len());
+            for (g, w) in got.iter().zip(want) {
+                assert!((g - w).abs() < 2e-5, "{g} vs {w}");
+            }
+        }
+    }
 
     #[test]
     fn rms_norm_unit_weight_matches_manual() {

@@ -133,16 +133,104 @@ geometry per run.
 **Export:** `--out` writes `model.safetensors` + `config.json` under the
 released names, which `LoopMap::open` and the PyTorch release both load.
 
-**Data:** a directory of `*.safetensors` samples, each with:
+**Data — real scenes** (`rlx_loopmap::dataset`): pass scenes as
+`--scene KIND:PATH[?key=value&…]` (repeat, or `--scenes LIST` with one per
+line). Every step draws a fresh sample.
+
+| kind | layout |
+|---|---|
+| `scene` | `PATH/scene.json`: frames with `image`, `depth` (+ `depth_scale`), `K`, `cam_from_world` (OpenCV, integer pixel centers) — the target for converting any other dataset |
+| `colmap` | a COLMAP sparse model (`sparse/0`, `sparse` or the root; `model=`), images in `images/` (`images=`), depth in `depth/`, `depths/` or `stereo/depth_maps/` (`depth=`), matched by image name; distorted cameras are refused (run `colmap image_undistorter`) |
+| `nerf` | Instant-NGP / nerfstudio `transforms.json` (`fl_x` or `camera_angle_x`, OpenGL camera-to-world, `depth_file_path`, `depth_unit_scale_factor`) |
+| `tum` | TUM RGB-D (`rgb.txt`, `depth.txt`, `groundtruth.txt`, associated within 20 ms; Freiburg 1/2/3 intrinsics from the folder name or `fx=…&fy=…&cx=…&cy=…`) |
+
+Depth is read by extension: 16-bit PNG (× `depth_scale`, default 1e-3,
+TUM 1/5000), `.npy` (f16 / f32 / f64 / u16), `.pfm`, or COLMAP dense `.bin`.
+Every kind takes `stride=N` (every N-th view).
+
+Each scene gets a covisibility graph. The directed overlap of view `i`
+with `j` is the fraction of `i`'s depth points (on a 32-px grid) landing in
+`j` within 5 % of `j`'s depth. Two views are covisible when the geometric
+mean of both directions is at least 0.25; the 64 nearest camera centers are
+the candidates.
+
+A sample's views are a randomized depth-first walk, a breadth-first growth
+or random views (0.4 / 0.4 / 0.2, as App. B). Scenes are drawn ∝ √views.
+`--views 2,4,8` picks the view count per sample (one training graph each).
+Views are scaled with Pillow bicubic (depth: nearest) to cover `--size HxW`
+and cropped at random (`--no-jitter`: centered), with the intrinsics
+following. Samples with under 5 % of pixels with depth are redrawn.
+
+```sh
+rlx-loopmap dataset-info --scene colmap:/data/eth3d/courtyard --scene tum:/data/tum/rgbd_dataset_freiburg1_desk
+rlx-loopmap train --weights weights/3d/loopmap --scenes scenes.txt --views 2,4,8 --size 224x320 --device metal --out trained/
+rlx-loopmap make-scene --out /tmp/demo-scene   # a procedural scene in the scene.json layout
+```
+
+`dataset-info` also checks each scene's geometry. It samples 16 views,
+pairs each with its widest-baseline covisible neighbor, reprojects the
+first view's depth into the second, and reports how much lands within 5 %
+of the second view's depth. Occlusions keep this below 100 % even with
+exact geometry: 81–83 % on the procedural scenes.
+
+On TUM fr1 desk / xyz (`just fetch-tum-rgbd`) it is 81 % / 87 %. With the
+focal length deliberately 20 % off it drops to 75 % / 79 %. A reversed
+pose convention would break these pairs outright.
+
+**Validation:** `--eval-scene SPEC` (repeatable) takes held-out scenes. At
+the start, every `--eval-every` steps and at the end, `train` reports the
+loss (and its point and rotation terms) after 1…`--eval-passes` passes, on
+`--eval-count` fixed center-cropped samples.
+
+`just loopmap-train-tum [WEIGHTS]` trains on fr1 desk and validates on
+fr1 xyz.
+
+**A run on real data.** The small random model (`--random-init`; the
+released weights are gated) was trained from scratch on TUM fr1 desk and
+validated on fr1 xyz, which it never saw: `just loopmap-train-tum --
+--steps 4000 --lr 1e-3 --warmup 200 --decay 800 --eval-every 500`, 2- and
+4-view samples at 96×128, about 15 min on a Mac CPU. Held-out loss after k
+passes (rotation error in parentheses):
+
+| step | k = 1 | k = 4 | point term |
+|---|---|---|---|
+| 0 | 11.05 (76.0°) | 6.20 (33.2°) | 0.148 |
+| 500 | 2.40 (5.9°) | 2.50 (5.2°) | 0.068 |
+| 1500 | 2.34 (8.8°) | 2.13 (6.8°) | 0.065 |
+| 2500 | **1.88** (7.7°) | 1.97 (8.5°) | 0.043 |
+| 4000 | 2.34 (11.8°) | 2.57 (13.9°) | 0.046 |
+
+The pipeline learns real geometry: held-out loss falls 6× and the
+held-out rotation error goes from 76° to 6–8°. Mid-run, extra passes help
+on unseen data (step 1500: 2.34 → 2.13, 8.8° → 6.8°).
+
+It then overfits. Training loss keeps falling to ~1.0, while held-out
+loss is best at step 2500. Held-out rotation error doubles by the end, and
+extra passes start to hurt. That is what one 596-frame sequence does to a
+from-scratch model. More scenes (`--scenes LIST`), starting from the
+released checkpoint (`--weights`), or stopping at the held-out minimum are
+the remedies. `--out` now does the last: with `--eval-scene` it keeps the
+checkpoint with the lowest held-out loss.
+
+**COLMAP binary models** are cross-checked against
+[colmap-rs](../../../colmap-rs). With `COLMAP_RS_BIN` set to its `colmap`
+binary, a test has it convert a text model to `.bin` and reads that back.
+The reader itself stays a dependency-free module in `rlx_core::colmap`:
+`colmap-rs` is not on crates.io and pulls SQLite and nalgebra, which loading
+cameras and poses does not need.
+
+**Data — fixed samples:** `--data DIR` takes `*.safetensors` samples,
+each with:
 
 - `images` `[F, 3, H, W]` in `[0, 1]`;
 - `depth` `[F, H, W]` (0 = none);
 - `intrinsics` `[F, 3, 3]`;
 - `cam_from_world` `[F, 3, 4]` (OpenCV axes).
 
-`rlx-loopmap make-samples` writes procedural ones (`rlx_loopmap::synthetic`:
-textured boxes, ground and wall, ray-cast from cameras on an arc; depth and
-poses exact).
+`rlx-loopmap make-samples` writes them, from `--scene` or procedural
+(`--synthetic`). The procedural scenes (`rlx_loopmap::synthetic`) are
+textured boxes, a ground and a wall, ray-cast from cameras on an arc, with
+exact depth and poses.
 
 **Choices the paper leaves open, as implemented:**
 
@@ -186,13 +274,56 @@ unrolled, as the paper does at this size, or random-depth detached with
 The paper's setting is width 256, `L ∈ {2, 4, 8, 16}`, 100 k steps on rings
 of 3–65 views. Results at the scale run here:
 
-No complete run yet. A reduced run (width 128, `L = 2`, rings of up to 9 views, lr 1e-3) brought the loss from 4.09 (chance) to 3.45 in 4,500 steps; the paper trains 100 k steps.
+Width 128, 4 heads, batch 32, lr 1e-3. Training rings have 3–9 views
+(overlap 1–4, so at most 4 hops). Evaluation uses 256 rings of 17 views
+with overlap 1 (up to 8 hops). Per-hop accuracy is in %; chance is 1.7 %.
+The radius is the largest `r` with every hop `1..=r` ≥ 90 %.
+
+| model | global layers | radius | hop 1 | 2 | 3 | 4 | 5–8 |
+|---|---|---|---|---|---|---|---|
+| single pass, L = 2 (20 k steps) | 2 | 1 | 100 | 60 | 1 | 1 | ≤ 3 |
+| single pass, L = 4 (20 k steps) | 4 | 2 | 100 | 94 | 1 | 2 | ≤ 2 |
+| looped L = 2, pass 1 (+10 k detached steps, k ≤ 8) | 2 | 1 | 99 | 70 | 1 | 2 | ≤ 2 |
+| looped, pass 2 | 4 | 2 | 100 | 92 | 10 | 1 | ≤ 3 |
+| looped, pass 3 | 6 | 2 | 100 | 95 | 47 | 2 | ≤ 3 |
+| looped, pass 4 | 8 | 2 | 100 | 95 | 61 | 11 | ≤ 2 |
+| looped, passes 5–8 | 10–16 | 2 | 99 | 95 | 57–59 | 18–20 | ≤ 4 |
+
+**What reproduces:**
+
+- A single pass reaches about one hop per global layer: radius 1 at
+  `L = 2`, 2 at `L = 4`, with chance beyond.
+- Looping the 2-layer model matches the 4-layer single pass at equal
+  depth (pass 2: radius 2).
+- More passes then pose hops no single pass reaches: hop 3 at 61 % vs the
+  4-layer model's 1 %, with half its parameters.
+- The first pass is not hurt by adding the loop.
+
+**What does not reproduce at this scale:** the paper's looped model
+extends the radius by about 2.4 hops per pass, without a plateau. Here
+gains stop after pass 4, with hop 3 near 60 % and hop 4 near 20 %.
+
+Differences from the paper's run:
+
+- width 128 vs 256;
+- 20 k + 10 k steps vs 100 k + 45 k;
+- looping from `L = 2` vs `L = 4`;
+- training rings of at most 4 hops vs 32;
+- detached instead of fully unrolled looped training.
+
+Which of these limits it is untested; a fully unrolled run (omit
+`--detached`) is the next comparison.
+
+Command: `rlx-loopmap study --layers 2 --width 128 --heads 4 --steps 20000
+--lr 1e-3 --batch 32 --max-views 9 --eval-views 17 --eval-rings 256
+--loop-steps 10000 --k-max 8 --detached --eval-passes 8`. The L = 4 row uses
+`--layers 4` without `--loop-steps`. About 2 h each on a shared Mac CPU.
 
 ## Tests
 
 | | |
 |---|---|
-| `just test-loopmap` | no weights: loss vs host, gradients vs differences, RDD fit + export round trip, released-manifest contract, icosahedral group |
+| `just test-loopmap` | no weights: loss vs host, gradients vs differences, RDD fit + export round trip, released-manifest contract, icosahedral group, every dataset reader on a scene with exact geometry (read-back, cropped-view consistency, covisibility) |
 | `just test-loopmap-parity [DEVICE]` | per-pass parity vs the released code on a random model (builds `.venv-loopmap` fixtures on first use) |
 | `just test-loopmap-parity DEVICE weights/3d/loopmap a.jpg b.jpg` | the same on the released checkpoint |
 | `LOOPMAP_FIXTURE_IMAGES=a.png,b.png LOOPMAP_LONG_SIDE=512` | adds the image-loading parity test to a `real` fixture |

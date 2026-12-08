@@ -37,7 +37,7 @@ rlx-orthoslam baseline METHOD ...
 Reconstruction baselines (map-aligned trajectory.npz, dop_matches.npz,
 aligned_cloud.npz, registration.json):
   colmap SCENE --dataset D --output DIR [--registration dop|larsson|gcp] [--views JSON]
-         [--sfm DIR] [--vocabulary FILE] [--cpu] [--gpu N] [--colmap BIN]
+         [--sfm DIR] [--vocabulary FILE] [--cpu] [--gpu N] [--colmap BIN] [--engine colmap|colmap-rs]
   vggt SCENE --dataset D --output DIR --checkout DIR --checkpoint FILE [--python PY]
   vidmap SCENE --dataset D --output DIR --checkout DIR [--python PY] [--views JSON]
 Map-registered estimators:
@@ -54,8 +54,13 @@ Map-registered estimators:
 Studies:
   reconstruction SCENE --output DIR [--views JSON] [--vocabulary FILE] [--sfm DIR]
            [--trajectory NPZ [--offset X Y Z]] [--dense] [--cpu] [--gpu N] [--colmap BIN]
+           [--engine colmap|colmap-rs]
   runtime resources|compare --data DIR --output DIR --orthotrack DIR [see `baseline runtime --help`]
 
+SfM engines: `colmap` runs COLMAP's program; `colmap-rs` runs the Rust port
+in-process when built with `--features colmap-rs`, or its binary given
+--colmap (features, matching, mapper; sparse SfM only for now: no fixed-pose
+triangulation, dense MVS or loop detection).
 Matchers: --checkpoint (FlexGlue, default ~/.cache/rlx-orthoslam/flexglue.pth),
 --romav2 (default ~/.cache/rlx-orthoslam/romav2.pt), --device cpu|metal|...
 External programs (COLMAP, ORB-SLAM3, ROS VINS-Mono, Python checkouts) are run
@@ -76,6 +81,7 @@ const ARITY: &[(&str, usize)] = &[
     ("python", 1),
     ("gpu", 1),
     ("colmap", 1),
+    ("engine", 1),
     ("device", 1),
     ("controls", 1),
     ("matcher", 1),
@@ -167,12 +173,26 @@ pub(crate) fn glue(f: &Flags) -> Result<Glue> {
     Ok(m)
 }
 
-fn colmap(f: &Flags) -> Colmap {
-    Colmap {
+/// The SfM program of `--engine` (`colmap` or `colmap-rs`) at `--colmap`.
+pub(crate) fn colmap(f: &Flags) -> Result<Colmap> {
+    use super::colmap::Engine;
+    let mut engine = Engine::parse(f.str("engine").unwrap_or("colmap"))?;
+    if engine == Engine::ColmapRs && f.str("colmap").is_none() {
+        // in-process with the `colmap-rs` feature; otherwise colmap-rs's
+        // binary (also named `colmap`) must be named with --colmap
+        ensure!(
+            cfg!(feature = "colmap-rs"),
+            "--engine colmap-rs needs the `colmap-rs` build feature or --colmap PATH (colmap-rs's target/release/colmap)"
+        );
+        engine = Engine::ColmapRsLibrary;
+    }
+    Ok(Colmap {
         binary: f.path("colmap").unwrap_or_else(|| PathBuf::from("colmap")),
         cpu: f.switch("cpu"),
         gpu_index: f.str("gpu").unwrap_or("0").to_string(),
-    }
+        engine,
+        device: device(f)?,
+    })
 }
 
 fn i64s(v: &Value) -> Vec<i64> {
@@ -304,7 +324,7 @@ fn reconstruction_baseline(method: &str, f: &Flags) -> Result<()> {
     let (traj, cloud, elevation, scale, rotation, shift, matches) = match method {
         "colmap" => {
             let sfm = f.path("sfm").unwrap_or_else(|| output.join("sfm"));
-            let cm = colmap(f);
+            let cm = colmap(f)?;
             let (model, model_dir, image_dir) = if f.path("sfm").is_some() {
                 (
                     Model::read(&sfm.join("model"))?,

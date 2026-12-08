@@ -38,6 +38,8 @@ pub mod camera;
 pub mod cli;
 /// `config.json` and fixed architecture facts.
 pub mod config;
+/// Real multi-view datasets → training samples.
+pub mod dataset;
 /// The modules as graph fragments.
 pub mod graph;
 /// Layers over the checkpoint-named builder.
