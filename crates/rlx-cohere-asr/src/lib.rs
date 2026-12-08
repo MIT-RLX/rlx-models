@@ -14,7 +14,8 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 //! Cohere Transcribe 2 (`cohere_asr_v2`) on RLX —
-//! `CohereLabs/cohere-transcribe-2.0-nano`.
+//! `CohereLabs/cohere-transcribe-2.0-nano` (450M) and
+//! `CohereLabs/cohere-transcribe-2.0` (2.1B), one code path.
 //!
 //! ```text
 //!  16 kHz PCM ─► pre-emphasis ─► STFT ─► 128 Slaney mels ─► ln ─► per-bin CMVN   (host)

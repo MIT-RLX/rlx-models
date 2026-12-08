@@ -45,10 +45,24 @@ use std::sync::{Arc, Mutex};
 /// `MoEGate.routed_scaling_factor` — HF default when absent from checkpoint.
 const ROUTED_SCALING_FACTOR: f32 = 1.0;
 
-/// Collects U8 GGUF blobs for `compile_built` → `set_param_typed`.
+/// Typed (packed U8) weights a graph reads, by reference to the pack's buffers.
+pub(crate) type SharedTypedParams = Vec<(String, Arc<Vec<u8>>, DType)>;
+
+/// Copy [`SharedTypedParams`] into a [`BuiltModel`]'s owned `typed_params`,
+/// for callers that hand the model to [`rlx_core::flow_util::compile_built`].
+fn with_owned_typed(parts: (BuiltModel, SharedTypedParams)) -> BuiltModel {
+    let (mut built, shared) = parts;
+    built.typed_params = shared
+        .into_iter()
+        .map(|(name, bytes, dtype)| (name, Arc::unwrap_or_clone(bytes), dtype))
+        .collect();
+    built
+}
+
+/// Collects U8 GGUF blobs for `set_param_typed`.
 #[derive(Clone, Default)]
 struct TypedParamSink {
-    typed: Arc<Mutex<Vec<(String, Vec<u8>, DType)>>>,
+    typed: Arc<Mutex<SharedTypedParams>>,
     /// `cache_key` → scheme for packed mats (absent ⇒ F32 MatMul).
     schemes: Arc<Mutex<HashMap<String, QuantScheme>>>,
 }
@@ -58,7 +72,7 @@ impl TypedParamSink {
         Self::default()
     }
 
-    fn drain(self) -> Vec<(String, Vec<u8>, DType)> {
+    fn drain(self) -> SharedTypedParams {
         std::mem::take(&mut *self.typed.lock().expect("typed params"))
     }
 }
@@ -101,7 +115,7 @@ pub fn build_unlimited_ocr_prefill_built(
     batch: usize,
     seq: usize,
 ) -> Result<BuiltModel> {
-    build_prefill_inner(cfg, weights, None, batch, seq, false)
+    build_prefill_inner(cfg, weights, None, batch, seq, false).map(with_owned_typed)
 }
 
 /// Prefill using a host pack — keeps Q8_0/Q4_0 in IR when applicable.
@@ -126,6 +140,18 @@ pub fn build_unlimited_ocr_prefill_built_from_pack_ext(
     seq: usize,
     with_hidden: bool,
 ) -> Result<BuiltModel> {
+    prefill_parts(cfg, pack, batch, seq, with_hidden).map(with_owned_typed)
+}
+
+/// [`build_unlimited_ocr_prefill_built_from_pack_ext`] leaving the packed
+/// weights as references into `pack`, for [`crate::lm_device::CompiledLm`].
+pub(crate) fn prefill_parts(
+    cfg: &UnlimitedOcrConfig,
+    pack: &Arc<PackedLmWeights>,
+    batch: usize,
+    seq: usize,
+    with_hidden: bool,
+) -> Result<(BuiltModel, SharedTypedParams)> {
     let mut loader = pack.loader();
     let pack_opt = if pack.keeps_quants_in_ir() {
         Some(Arc::clone(pack))
@@ -143,7 +169,7 @@ fn build_prefill_inner(
     batch: usize,
     seq: usize,
     with_hidden: bool,
-) -> Result<BuiltModel> {
+) -> Result<(BuiltModel, SharedTypedParams)> {
     cfg.validate().context("unlimited-ocr prefill config")?;
     validate_heads(cfg)?;
 
@@ -206,7 +232,7 @@ fn build_prefill_inner(
     let typed_head = typed.clone();
     let pack_head = pack.clone();
     let vocab = cfg.vocab_size;
-    let mut built = if keep_packed {
+    let built = if keep_packed {
         maybe_tap(flow, &hidden_sink)
             .gather_last_token_at(batch, seq)
             .final_norm(eps)
@@ -237,8 +263,7 @@ fn build_prefill_inner(
             .with_extra_hir_outputs(kv_sink.drain())
     };
 
-    built.typed_params = typed.drain();
-    Ok(built)
+    Ok((built, typed.drain()))
 }
 
 /// Single-token decode from `inputs_embeds` — logits + updated K/V side outputs.
@@ -270,6 +295,7 @@ pub fn build_unlimited_ocr_decode_built_ext(
         use_custom_mask,
         false,
     )
+    .map(with_owned_typed)
 }
 
 /// Decode using a host pack — keeps Q8_0/Q4_0 in IR when applicable.
@@ -349,6 +375,30 @@ pub fn build_unlimited_ocr_decode_chunk_built(
     use_custom_mask: bool,
     with_hidden: bool,
 ) -> Result<BuiltModel> {
+    decode_parts(
+        cfg,
+        pack,
+        batch,
+        past_seq,
+        seq,
+        use_custom_mask,
+        with_hidden,
+    )
+    .map(with_owned_typed)
+}
+
+/// [`build_unlimited_ocr_decode_chunk_built`] leaving the packed weights as
+/// references into `pack`, for [`crate::lm_device::CompiledLm`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn decode_parts(
+    cfg: &UnlimitedOcrConfig,
+    pack: &Arc<PackedLmWeights>,
+    batch: usize,
+    past_seq: usize,
+    seq: usize,
+    use_custom_mask: bool,
+    with_hidden: bool,
+) -> Result<(BuiltModel, SharedTypedParams)> {
     ensure!(
         seq == 1 || use_custom_mask,
         "multi-token decode needs the explicit mask (seq={seq})"
@@ -381,7 +431,7 @@ fn build_decode_inner(
     seq: usize,
     use_custom_mask: bool,
     with_hidden: bool,
-) -> Result<BuiltModel> {
+) -> Result<(BuiltModel, SharedTypedParams)> {
     cfg.validate().context("unlimited-ocr decode config")?;
     ensure!(seq >= 1, "decode seq must be >= 1");
     validate_heads(cfg)?;
@@ -492,7 +542,7 @@ fn build_decode_inner(
     let typed_head = typed.clone();
     let pack_head = pack.clone();
     let vocab = cfg.vocab_size;
-    let mut built = if keep_packed {
+    let built = if keep_packed {
         maybe_tap(flow, &hidden_sink)
             .final_norm(eps)
             .plugin_named("unlimited_ocr.lm_head", move |emit, hidden| {
@@ -521,8 +571,7 @@ fn build_decode_inner(
             .with_extra_hir_outputs(kv_sink.drain())
     };
 
-    built.typed_params = typed.drain();
-    Ok(built)
+    Ok((built, typed.drain()))
 }
 
 /// Single-position RoPE cos/sin slice for decode (`[half]`, `[half]`).

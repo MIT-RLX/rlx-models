@@ -20,10 +20,10 @@
 //!
 //! ```sh
 //! .venv-cohere-asr/bin/python scripts/cohere_asr_reference.py \
-//!     --model weights/asr/cohere-transcribe-2.0-nano --out target/cohere-asr-ref \
+//!     --model weights/asr/cohere-transcribe-2.0-nano --out .cache/cohere-asr-ref/cohere-transcribe-2.0-nano \
 //!     --language en weights/asr/cohere-transcribe-2.0-nano/tests/audio/en_us-*.wav
 //! RLX_COHERE_ASR_DIR=$PWD/weights/asr/cohere-transcribe-2.0-nano \
-//! RLX_COHERE_ASR_REF=$PWD/target/cohere-asr-ref \
+//! RLX_COHERE_ASR_REF=$PWD/.cache/cohere-asr-ref/cohere-transcribe-2.0-nano \
 //!     cargo test -p rlx-cohere-asr --release --test hf_parity -- --nocapture
 //! ```
 //! `RLX_TEST_DEVICE=metal` (with the matching feature) runs it on a GPU.
@@ -138,9 +138,11 @@ fn matches_transformers() {
         let want_logits = &t["logits"].0;
         let full = model.decode_full(&enc, fed).expect("decode_full");
         let steps = model.decode_steps(&enc, fed).expect("decode_steps");
-        let full_l = max_rel(&logits_rows(&model, &full), want_logits);
-        let step_l = max_rel(&logits_rows(&model, &steps), want_logits);
-        let step_vs_full = max_rel(&steps, &full);
+        let full_logits = logits_rows(&model, &full);
+        let full_l = max_rel(&full_logits, want_logits);
+        // The step graph applies the LM head itself.
+        let step_l = max_rel(&steps, want_logits);
+        let step_vs_full = max_rel(&steps, &full_logits);
 
         let got = model.generate(&enc, &prompt, 512).expect("generate");
         // The heads on the reference-feature encoding: the boundary head reads

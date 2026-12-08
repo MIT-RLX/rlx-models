@@ -32,9 +32,10 @@
 
 use crate::config;
 use anyhow::{Context, Result, bail, ensure};
-use image::imageops::{FilterType, overlay};
+use image::imageops::overlay;
 use image::metadata::Orientation;
 use image::{DynamicImage, GenericImageView, ImageDecoder, Rgb, RgbImage};
+use rlx_core::image_preprocess::{Filter, pil_resize_rgb8_exact};
 use std::path::Path;
 
 /// HF `image_transform.mean` scaled to `u8` — border-fill color for padded views.
@@ -46,8 +47,26 @@ pub const DYNAMIC_MAX_NUM: u32 = 32;
 /// Tiling never engages below this size on either axis (`infer`'s
 /// `image.size[0] <= 640 and image.size[1] <= 640` check).
 pub const GUNDAM_NO_CROP_THRESHOLD: u32 = 640;
-/// Resample filter approximating PIL's default `Resampling.BICUBIC`.
-const RESAMPLE: FilterType = FilterType::CatmullRom;
+/// `Image.resize(size, BICUBIC)` with Pillow's own arithmetic (22-bit fixed
+/// point weights, `uint8` between the passes), bit-exact. The `image` crate's
+/// Catmull-Rom has the same kernel but not the same numbers.
+fn pil_resize(rgb: &RgbImage, w: u32, h: u32) -> RgbImage {
+    let (sw, sh) = rgb.dimensions();
+    let out = pil_resize_rgb8_exact(
+        rgb.as_raw(),
+        sw as usize,
+        sh as usize,
+        w as usize,
+        h as usize,
+        Filter::Bicubic,
+    );
+    RgbImage::from_raw(w, h, out).expect("pil_resize: buffer matches size")
+}
+
+/// Python's `round` (ties to even), which `ImageOps.contain` / `pad` use.
+fn py_round(x: f64) -> u32 {
+    x.round_ties_even() as u32
+}
 
 /// Which of the checkpoint's three supported layouts to preprocess for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,17 +253,17 @@ pub fn rgb_to_chw_normalized(img: &RgbImage) -> Vec<f32> {
 // ---------------------------------------------------------------------
 
 /// `ImageOps.contain` target size for a square destination: preserve aspect
-/// ratio, one axis exactly `size`, the other `floor(size * short/long)`.
+/// ratio, one axis exactly `size`, the other `round(size * short/long)`.
 fn contain_size(w: u32, h: u32, size: u32) -> (u32, u32) {
     if w == h {
         return (size, size);
     }
     let im_ratio = w as f64 / h as f64;
     if im_ratio > 1.0 {
-        let new_height = ((h as f64 / w as f64) * size as f64) as u32;
+        let new_height = py_round(h as f64 / w as f64 * size as f64);
         (size, new_height.max(1))
     } else {
-        let new_width = ((w as f64 / h as f64) * size as f64) as u32;
+        let new_width = py_round(w as f64 / h as f64 * size as f64);
         (new_width.max(1), size)
     }
 }
@@ -258,9 +277,7 @@ pub fn pad_to_square(image: &DynamicImage, size: u32, pad_color: [u8; 3]) -> Rgb
     let resized = if new_w == w && new_h == h {
         rgb
     } else {
-        DynamicImage::ImageRgb8(rgb)
-            .resize_exact(new_w, new_h, RESAMPLE)
-            .to_rgb8()
+        pil_resize(&rgb, new_w, new_h)
     };
     if new_w == size && new_h == size {
         return resized;
@@ -268,8 +285,8 @@ pub fn pad_to_square(image: &DynamicImage, size: u32, pad_color: [u8; 3]) -> Rgb
     let mut canvas = RgbImage::from_pixel(size, size, Rgb(pad_color));
     // PIL pastes at (x, 0) or (0, y) depending on which axis is short;
     // `contain_size` guarantees exactly one of these offsets is non-zero.
-    let off_x = ((size - new_w) as f64 * 0.5) as i64;
-    let off_y = ((size - new_h) as f64 * 0.5) as i64;
+    let off_x = py_round((size - new_w) as f64 * 0.5) as i64;
+    let off_y = py_round((size - new_h) as f64 * 0.5) as i64;
     overlay(&mut canvas, &resized, off_x, off_y);
     canvas
 }
@@ -353,7 +370,7 @@ pub fn dynamic_preprocess(
 
     let target_w = image_size * width_crop_num;
     let target_h = image_size * height_crop_num;
-    let resized = image.resize_exact(target_w, target_h, RESAMPLE);
+    let resized = DynamicImage::ImageRgb8(pil_resize(&image.to_rgb8(), target_w, target_h));
 
     let blocks = width_crop_num * height_crop_num;
     let mut tiles = Vec::with_capacity(blocks as usize);
@@ -431,7 +448,7 @@ pub fn gundam_tile_tokens(q: usize, width_crop_num: u32, height_crop_num: u32) -
 fn preprocess_base_view(image: &DynamicImage, size: u32) -> RgbImage {
     if size <= GUNDAM_NO_CROP_THRESHOLD {
         // `image.resize((size, size))`: a direct (aspect-ratio-ignoring) stretch.
-        image.resize_exact(size, size, RESAMPLE).to_rgb8()
+        pil_resize(&image.to_rgb8(), size, size)
     } else {
         // `ImageOps.pad(image, (size, size), color=pad_color)`.
         pad_to_square(image, size, PAD_COLOR)

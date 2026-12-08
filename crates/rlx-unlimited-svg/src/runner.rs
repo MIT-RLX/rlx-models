@@ -26,6 +26,14 @@ use rlx_unlimited_ocr::runner::{RunnerOptions, UnlimitedOcrRunner};
 use std::path::{Path, PathBuf};
 use tokenizers::Tokenizer;
 
+/// Decoder weight precision unless `--lm-precision` / [`RunnerOptions`] says otherwise.
+///
+/// Not the shared crate's `Auto` (f32, then f16 when RAM allows): both widen to
+/// f32 parameters on the device, ~11 GB here, and decode several times slower
+/// than packed Q8_0 — which matters at 10 000-30 000 tokens per document.
+/// Q8_0 reproduces the reference's greedy tokens on the parity image.
+pub const DEFAULT_PRECISION: LmWeightPrecision = LmWeightPrecision::Q8_0;
+
 /// The card's decode recipe: greedy, no repetition penalty, no n-gram guard,
 /// 30 000 new tokens. The card suggests `temperature` 0.5-0.8 for photos and
 /// 0-0.3 for diagrams and CAD.
@@ -63,8 +71,15 @@ pub struct UnlimitedSvgRunner {
 }
 
 impl UnlimitedSvgRunner {
+    /// [`Self::open_with`] at [`DEFAULT_PRECISION`], dropping the vision
+    /// weights once the image is encoded (`RunnerOptions::release_vision`).
     pub fn open(model_dir: &Path, device: Device) -> Result<Self> {
-        Self::open_with(model_dir, RunnerOptions::new(device))
+        Self::open_with(
+            model_dir,
+            RunnerOptions::new(device)
+                .weight_precision(DEFAULT_PRECISION)
+                .release_vision(true),
+        )
     }
 
     pub fn open_with(model_dir: &Path, opts: RunnerOptions) -> Result<Self> {

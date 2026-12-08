@@ -4,6 +4,40 @@
 
 ### Added
 
+- `rlx-unlimited-svg`: `baidu/Unlimited-SVG` — redraws an image as an editable
+  SVG on the `rlx-unlimited-ocr` stack (full causal attention, one 2048 view,
+  `<image> SVG:`, greedy, 30 000 tokens, alpha onto white). Against the
+  checkpoint's own code in float32 the greedy output is identical for the
+  whole document — 1824 / 1824 tokens on the card's logo, from the original
+  PNG; at q8_0 Metal and CUDA agree with each other token for token. CLI
+  `rlx-unlimited-svg` (q8_0 by default, `--stream`, `--temperature`), facade
+  feature `unlimited-svg`, `just fetch-unlimited-svg`, `just unlimited-svg`,
+  `just test-unlimited-svg-parity`; reference and PyTorch profile from
+  `scripts/unlimited_svg_reference.py` (`--profile`, `--device`, `--dtype`).
+- `rlx-cohere-asr`: Cohere Transcribe 2 (`cohere_asr_v2`) —
+  `CohereLabs/cohere-transcribe-2.0-nano` (450M) and
+  `CohereLabs/cohere-transcribe-2.0` (2.1B) on one code path; 14 languages,
+  language detection, verbatim / clean transcripts, long audio split at quiet
+  points as transformers does, and the word timestamp (CTC) and word boundary
+  head logits (`alignment_logits`). Against transformers in float32 (dither
+  off) the greedy tokens are identical on CPU, Metal and MLX (nano) and on CPU
+  and Metal (2.0), teacher-forced logits within 1e-5; each checkpoint's
+  `tests/samples.json` — 28 FLEURS clips × 2 modes — matches NeMo's
+  transcripts word for word (nano on CPU and Metal, 2.0 on Metal). The
+  checkpoint is memory-mapped and each matmul weight streamed into the
+  compiled graph at its own bf16 width. `--device metal` runs the encoder on
+  MLX (`--encoder-device` overrides) and the KV-cached decoder, with its tied
+  LM head, on Metal: on a 25.7 s clip 67× real time for nano and 27× for 2.0,
+  against 55–61× and 27–28× for transformers on MPS, at 4.1 / 11.3 GB peak
+  (torch 3.7 / 11.1 GB). `--encoder-device metal` trades that for 1.7 / 5.1 GB
+  peak and 11–28× / 7–14×; CPU peaks are 1.5 / 5.0 GB. CLI
+  `rlx-cohere-asr`, facade feature `cohere-asr`, `just fetch-cohere-asr
+  [MODEL]`, `just cohere-asr`, `just test-cohere-asr` (no weights: both
+  checkpoints' tensor manifests), `just test-cohere-asr-parity`,
+  `just test-cohere-asr-samples`; reference fixtures from
+  `scripts/cohere_asr_reference.py` (transformers from main). Not yet: word
+  timestamps from the head logits, beam search.
+
 - `rlx-qwen4exp`: 40-layer `Qwen4-35B-A3B` (`qwen4_moe`) GGUF and config
   support (`Qwen4ExpConfig::qwen4_35b_a3b`), `SplitMergedSource` for merged
   GGUF tensors (`attn_qkv_gate`, `ssm_beta_alpha`, `hc_*_down_inject`),
@@ -343,6 +377,16 @@
 
 ### Fixed
 
+- `rlx-unlimited-ocr` (also `rlx-jina-ocr`): DeepEncoder's position-embedding
+  resize is PyTorch's antialiased bicubic (was plain bicubic — wrong for 640
+  tiles and 2048 views); page preprocessing is Pillow's, bit for bit (rounding
+  in `contain`/`pad`, `pil_resize_rgb8_exact` for every resize); SAM and CLIP
+  attention run on BLAS. Memory: graphs share one copy of the weights, packed
+  weights are attached by reference instead of copied into every graph,
+  outgrown full-causal KV buckets are dropped, and
+  `RunnerOptions::release_vision` frees the vision weights after encoding —
+  Unlimited-SVG at q8_0 on Metal went from 12 to 9.1 GB, 7.5 to 2.3 GB while
+  encoding. Needs upstream rlx's Metal nested weight-pack fix for f32/f16.
 - Publishing: `rlx-wakeword-core`'s test-only dependency on `rlx-wake` is
   path-only (cargo strips it from the published manifest), which breaks a
   publish cycle; `scripts/check-publishable.py` treats such dev-deps as

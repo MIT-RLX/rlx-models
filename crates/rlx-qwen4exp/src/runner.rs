@@ -423,6 +423,12 @@ impl Qwen4ExpRunner {
         self.session.state_bytes()
     }
 
+    /// Where the decode graph's device memory went (arena, weight buffer), on
+    /// backends that report it (Metal); `None` elsewhere.
+    pub fn memory_stats(&self) -> Option<rlx_runtime::backend::MemoryStats> {
+        self.decode.compiled.memory_stats()
+    }
+
     /// Cumulative PLE lookup & transfer telemetry.
     pub fn ple_telemetry(&self) -> PleTelemetry {
         let mut tel = self.ple.as_ref().map(|p| p.telemetry()).unwrap_or_default();

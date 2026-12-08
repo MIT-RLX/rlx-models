@@ -5148,34 +5148,36 @@ test-moonshine-streaming-parity SIZE="tiny" DEVICE="cpu":
     RLX_MOONSHINE_STREAMING_WAV="$wav" \
         cargo test -p rlx-moonshine-streaming --release {{feature_args}} --test hf_parity_live -- --nocapture
 
-# Cohere Transcribe 2 Nano (`cohere_asr_v2`, 0.9 GB bf16, 14 languages)
-fetch-cohere-asr:
-    hf download CohereLabs/cohere-transcribe-2.0-nano --local-dir weights/asr/cohere-transcribe-2.0-nano \
+# Cohere Transcribe 2 (`cohere_asr_v2`): MODEL cohere-transcribe-2.0-nano (450M, 0.9 GB) | cohere-transcribe-2.0 (2.1B, 4.3 GB)
+fetch-cohere-asr MODEL="cohere-transcribe-2.0-nano":
+    hf download CohereLabs/{{MODEL}} --local-dir weights/asr/{{MODEL}} \
         --exclude "assets/*" --exclude fp8_scales.safetensors
 
-# `just cohere-asr --wav clip.wav [--language en] [--mode clean]` (`features=metal` + `--device metal`)
+# `just cohere-asr --wav clip.wav [--language en] [--mode clean] [--weights weights/asr/cohere-transcribe-2.0]`
 cohere-asr *ARGS:
     cargo run -p rlx-cohere-asr --release {{feature_args}} -- --weights weights/asr/cohere-transcribe-2.0-nano {{ARGS}}
 
-# No weights: config + 939-tensor manifest contract, frontend, buckets
+# No weights: both checkpoints' config + tensor-manifest contracts, frontend, buckets
 test-cohere-asr:
     cargo test -p rlx-cohere-asr --release --lib --test contract
 
-# Stage-by-stage parity vs transformers (REF_PY: python with transformers from main + torch + soundfile)
-test-cohere-asr-parity DEVICE="cpu":
+# Stage-by-stage parity vs transformers (REF_PY: transformers from main + torch + soundfile)
+test-cohere-asr-parity DEVICE="cpu" MODEL="cohere-transcribe-2.0-nano":
     #!/usr/bin/env bash
     set -euo pipefail
-    dir="$PWD/weights/asr/cohere-transcribe-2.0-nano"
-    [ -f "$dir/model.safetensors" ] || just fetch-cohere-asr
-    ref="$PWD/target/cohere-asr-ref"
+    dir="$PWD/weights/asr/{{MODEL}}"
+    [ -f "$dir/model.safetensors" ] || just fetch-cohere-asr {{MODEL}}
+    ref="$PWD/.cache/cohere-asr-ref/{{MODEL}}"
+    clips="$PWD/weights/asr/cohere-transcribe-2.0-nano/tests/audio"
+    [ -d "$clips" ] || just fetch-cohere-asr
     [ -d "$ref" ] || "${REF_PY:-.venv-cohere-asr/bin/python}" scripts/cohere_asr_reference.py \
-        --model "$dir" --out "$ref" --language en "$dir"/tests/audio/en_us-*.wav
+        --model "$dir" --out "$ref" --language en "$clips"/en_us-*.wav
     RLX_TEST_DEVICE={{DEVICE}} RLX_COHERE_ASR_DIR="$dir" RLX_COHERE_ASR_REF="$ref" \
         cargo test -p rlx-cohere-asr --release {{feature_args}} --test hf_parity -- --nocapture
 
-# The checkpoint's 28 FLEURS clips × 2 modes vs NeMo's published transcripts
-test-cohere-asr-samples DEVICE="cpu":
-    RLX_TEST_DEVICE={{DEVICE}} RLX_COHERE_ASR_DIR="$PWD/weights/asr/cohere-transcribe-2.0-nano" \
+# The checkpoint's FLEURS clips (28 × 2 modes) vs NeMo's published transcripts
+test-cohere-asr-samples DEVICE="cpu" MODEL="cohere-transcribe-2.0-nano":
+    RLX_TEST_DEVICE={{DEVICE}} RLX_COHERE_ASR_DIR="$PWD/weights/asr/{{MODEL}}" \
         cargo test -p rlx-cohere-asr --release {{feature_args}} --test samples -- --nocapture
 
 # ── Browser (wasm32) build of the small models: crates/rlx-models-web ────────

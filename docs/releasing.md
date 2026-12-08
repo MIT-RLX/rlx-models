@@ -29,6 +29,20 @@ upstream has published versions that rlx-models never did.
    - the ROCm device lock.
 
    Without them the INT8 path does not compile or runs wrong on those backends.
+   It should also carry the rlx-cpu fix for an f32 `Add` whose operands both
+   broadcast across a rank difference (`BiasAdd` fast path read a broadcasting
+   lhs as output-shaped; `rlx-runtime/tests/binary_broadcast_rank_mismatch.rs`).
+   `rlx-cohere-asr` registers its one such operand at full rank, so it is
+   correct either way, but any other graph with that shape is silently wrong on
+   CPU without it. It should carry MLX keeping half matmul weights
+   (`prepare_f32_exec_graph_keeping_half_matmul_weights_mlx`) too: without it
+   `rlx-cohere-asr`'s MLX encoder is correct but keeps f32 arrays.
+   It must also carry the rlx-metal weight-pack fix for nested concats
+   (`backend/weight_packs.rs`: `Concat(router, Concat(shared_gate, shared_up))`
+   left the shared expert's columns zero). Without it `rlx-unlimited-svg`,
+   `rlx-unlimited-ocr` and `rlx-jina-ocr` — any MoE whose router fuses with a
+   shared expert — are silently wrong on Metal at f32/f16 (Q8_0/Q4_0 never
+   concatenate, so they are unaffected).
    A single unpublished upstream crate makes the *whole workspace*
    unresolvable — `cargo metadata` fails outright once the local path patch is
    removed, so a fresh clone or CI box cannot even load the workspace. A

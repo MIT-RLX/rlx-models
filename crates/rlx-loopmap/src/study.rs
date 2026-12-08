@@ -483,6 +483,8 @@ pub struct StudyTrainOptions {
     pub k_max: usize,
     /// Random-depth detached steps instead of full unrolling.
     pub detached: bool,
+    /// Gradient-norm clip (`None` = off).
+    pub clip: Option<f32>,
     /// Seed.
     pub seed: u64,
     /// Backend.
@@ -500,6 +502,7 @@ impl Default for StudyTrainOptions {
             min_views: 3,
             k_max: 8,
             detached: false,
+            clip: Some(1.0),
             seed: 0,
             device: Device::Cpu,
         }
@@ -529,6 +532,36 @@ impl Study {
             looped: false,
             group: Icosahedral::new(),
         }
+    }
+
+    /// Write the trained parameters (builder names) as safetensors.
+    pub fn save(&self, path: &std::path::Path) -> Result<()> {
+        use safetensors::tensor::{Dtype, TensorView};
+        let bytes: Vec<(String, Vec<u8>)> = self
+            .params
+            .iter()
+            .map(|(n, v)| (n.clone(), v.iter().flat_map(|x| x.to_le_bytes()).collect()))
+            .collect();
+        let views: Vec<(String, TensorView<'_>)> = bytes
+            .iter()
+            .map(|(n, b)| {
+                Ok((
+                    n.clone(),
+                    TensorView::new(Dtype::F32, vec![b.len() / 4], b)?,
+                ))
+            })
+            .collect::<Result<_>>()?;
+        safetensors::serialize_to_file(views, None, path)?;
+        Ok(())
+    }
+
+    /// Load parameters written by [`Self::save`](crate::study::Study::save).
+    pub fn load_params(&mut self, path: &std::path::Path) -> Result<()> {
+        let w = Weights::open(path)?;
+        for name in w.names() {
+            self.params.insert(name.to_string(), w.get(name)?.0.clone());
+        }
+        Ok(())
     }
 
     /// LoopMap's recipe on this model: add the zero-initialized fusion,
@@ -572,11 +605,14 @@ impl Study {
                 p.clone_from(v);
             }
         }
-        let cfg = DpConfig::new(o.lr)
+        let mut cfg = DpConfig::new(o.lr)
             .device(o.device)
             .weight_decay(0.01)
             .warmup(o.warmup)
             .cosine(0.0);
+        if let Some(c) = o.clip {
+            cfg = cfg.clip(c);
+        }
         Trainer::new(built.graph, &wrt, &params, o.steps.max(1), None, &cfg)
     }
 

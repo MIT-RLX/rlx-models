@@ -314,6 +314,9 @@ fn main() -> Result<()> {
         runner.capacity(),
         runner.state_bytes()
     );
+    if let Some(m) = runner.memory_stats() {
+        eprintln!("[qwen4] device memory: {m:?}");
+    }
 
     if let Some(pp) = pp_only {
         if pp > runner.capacity() {

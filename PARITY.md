@@ -39,6 +39,26 @@ byte+count verified before the original is removed — see `scripts/relocate_wei
 | melotts | ✅ exact | ✅ (tiny-tts) | ? | internal | VITS2 |
 | parakeet-tdt | ⏳ wired, gated on .nemo | — | — | — | needs checkpoint on FOUR |
 
+## Cohere Transcribe 2 (`rlx-cohere-asr`, vs transformers `cohere_asr_v2`)
+
+Reference: transformers from main, float32, dither off (rlx stores the bf16
+checkpoint's matmul weights at bf16 — lossless — and computes in f32). One
+25.7 s FLEURS clip, warm, M-series Mac shared with other jobs (load 25–75, so
+speeds are indicative; back-to-back pairs below). rlx's time includes its CPU
+frontend, torch's starts from features. Footprint = `/usr/bin/time -l` peak.
+
+| Model | Parity | Speed rlx vs ref | Peak footprint rlx vs ref | Weights |
+|---|---|---|---|---|
+| nano (450M) | ✅ tokens identical CPU/Metal/MLX, logits ≤ 4.8e-6; 56/56 samples = NeMo (CPU, Metal) | ✅ Metal(+MLX encoder) 67× vs MPS 55–61×; ✅ CPU 9.3× vs 4.2× | ⚠️ 4.1 vs 3.7 GB (Metal+MLX); ✅ 1.7 GB with `--encoder-device metal` (11–28×); ✅ CPU 1.5 vs 2.5 GB | internal |
+| 2.0 (2.1B) | ✅ tokens identical CPU/Metal, logits ≤ 9.6e-6; 56/56 samples = NeMo (Metal) | ✅ Metal(+MLX encoder) 27× vs MPS 27–28× (tie); ✅ CPU 5.2× vs 1.5× | ⚠️ 11.3 vs 11.1 GB (Metal+MLX); ✅ 5.1 GB with `--encoder-device metal` (7–14×); ✅ CPU 5.0 vs 9.3 GB | FOUR |
+
+Open: Metal's own encoder runs these graphs 3–5× slower than MLX (and than
+MPS), which is why the default puts the encoder on MLX at about twice the
+memory (MLX promotes each bf16 weight to f32 inside its matmul; Metal reads
+bf16 directly). A Metal encoder at MLX speed would give both. The 2.0 encoder
+is still ~10% behind MPS (466–479 vs 404–428 ms); decode is ahead
+(3.4 / 6.5 ms per token).
+
 ## Ternary Bonsai 2 27B (real-weight, vs the PrismML llama.cpp fork)
 
 `prism-ml/Ternary-Bonsai-2-27B-gguf` PTQ1_0 (5.95 GB), M4 Pro / Metal, greedy.

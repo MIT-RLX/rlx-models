@@ -803,20 +803,192 @@ fn colmap_rs_matcher_backends() {
     let t = std::time::Instant::now();
     let cpu = CpuSimilarity.nearest_neighbors(&a, n, &b, n, dim);
     let t_cpu = t.elapsed().as_secs_f64();
+    // fused and unfused interleaved; the minimum of each is robust to other
+    // GPU work on the machine
     let gpu = RlxSimilarity::new(device);
-    let _ = gpu.nearest_neighbors(&a, n, &b, n, dim);
-    let t = std::time::Instant::now();
-    let reps = 5;
+    let plain = RlxSimilarity::new(device).with_fused(false);
+    let _ = (
+        gpu.nearest_neighbors(&a, n, &b, n, dim),
+        plain.nearest_neighbors(&a, n, &b, n, dim),
+    );
+    let (mut t_gpu, mut t_plain) = (f64::INFINITY, f64::INFINITY);
     let mut out = None;
-    for _ in 0..reps {
+    for _ in 0..10 {
+        let t = std::time::Instant::now();
         out = Some(gpu.nearest_neighbors(&a, n, &b, n, dim));
+        t_gpu = t_gpu.min(t.elapsed().as_secs_f64());
+        let t = std::time::Instant::now();
+        std::hint::black_box(plain.nearest_neighbors(&a, n, &b, n, dim));
+        t_plain = t_plain.min(t.elapsed().as_secs_f64());
     }
-    let t_gpu = t.elapsed().as_secs_f64() / reps as f64;
     let out = out.unwrap();
+    eprintln!("unfused graph: {t_plain:.4} s per pair (best of 10)");
     let rows = (0..n).filter(|&i| cpu.rows[i].0 == out.rows[i].0).count();
     let cols = (0..n).filter(|&j| cpu.cols[j] == out.cols[j]).count();
     eprintln!(
         "8192x8192: CPU {t_cpu:.3} s, {name:?} {t_gpu:.3} s per pair; same best row {rows}/{n}, column {cols}/{n}"
     );
     assert!(rows as f64 > 0.99 * n as f64 && cols as f64 > 0.99 * n as f64);
+}
+
+/// Where the time of GPU descriptor matching goes at 8192 x 8192 x 128:
+/// the GEMM alone, the full per-pair graph, and one image against a batch of
+/// `k` images in a single GEMM (top-k per image after a reshape). Run with
+/// `COLMAP_RS_PROFILE=1` and `--features colmap-rs,metal`.
+#[cfg(feature = "colmap-rs")]
+#[test]
+fn rlx_matching_cost_breakdown() {
+    use rlx_ir::infer::GraphExt;
+    use rlx_ir::{DType, Graph, Op, Shape};
+    use rlx_runtime::Session;
+    if rlx_ir::env::read_os("COLMAP_RS_PROFILE").is_none() {
+        eprintln!("skipped: set COLMAP_RS_PROFILE");
+        return;
+    }
+    let name = rlx_ir::env::read_os("COLMAP_RS_DEVICE").unwrap_or_else(|| "metal".into());
+    let device = rlx_cli::parse_standard_device("orthoslam", name.to_str().unwrap()).unwrap();
+    let (n, d) = (8192usize, 128usize);
+    let mut seed = 9u64;
+    let mut data = |rows: usize| -> Vec<f32> {
+        (0..rows * d)
+            .map(|_| {
+                seed = seed
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
+                ((seed >> 40) % 256) as f32 / 2896.0
+            })
+            .collect()
+    };
+    let a = data(n);
+    let time =
+        |g: &mut rlx_runtime::compiled::CompiledGraph, inputs: &[(&str, &[f32])], reps: usize| {
+            let _ = g.run(inputs);
+            let t = std::time::Instant::now();
+            for _ in 0..reps {
+                std::hint::black_box(g.run(inputs));
+            }
+            t.elapsed().as_secs_f64() / reps as f64
+        };
+    // GEMM only (A B^T with B given transposed)
+    let bt = data(n);
+    let mut g = Graph::new("mm");
+    let ia = g.input("a", Shape::new(&[n, d], DType::F32));
+    let ib = g.input("bt", Shape::new(&[d, n], DType::F32));
+    let s = g.mm(ia, ib);
+    g.set_outputs(vec![s]);
+    let mut c = Session::new(device).compile(g);
+    let t_mm = time(&mut c, &[("a", &a), ("bt", &bt)], 5);
+    // GEMM + row top-2 only (no output of the full matrix)
+    let mut g = Graph::new("mm_topk");
+    let ia = g.input("a", Shape::new(&[n, d], DType::F32));
+    let ib = g.input("bt", Shape::new(&[d, n], DType::F32));
+    let s = g.mm(ia, ib);
+    let rows = g.add_node(Op::TopK { k: 2 }, vec![s], Shape::new(&[n, 2], DType::F32));
+    g.set_outputs(vec![rows]);
+    let mut c = Session::new(device).compile(g);
+    let t_topk = time(&mut c, &[("a", &a), ("bt", &bt)], 5);
+    // the matcher's per-pair graph
+    let b = data(n);
+    let gpu = rlx_orthoslam::baselines::rlx_matcher::RlxSimilarity::new(device);
+    use colmap_rs::feature::matcher::SimilarityBackend;
+    let _ = gpu.nearest_neighbors(&a, n, &b, n, d);
+    let t = std::time::Instant::now();
+    for _ in 0..5 {
+        std::hint::black_box(gpu.nearest_neighbors(&a, n, &b, n, d));
+    }
+    let t_pair = t.elapsed().as_secs_f64() / 5.0;
+    eprintln!(
+        "8192x8192x128: GEMM only {:.1} ms, GEMM+row top-2 {:.1} ms, full pair {:.1} ms",
+        1e3 * t_mm,
+        1e3 * t_topk,
+        1e3 * t_pair
+    );
+    // row top-2 and a column argmax of the same product (no transpose)
+    let mut g = Graph::new("mm_topk_argmax");
+    let ia = g.input("a", Shape::new(&[n, d], DType::F32));
+    let ib = g.input("b", Shape::new(&[n, d], DType::F32));
+    let btn = g.transpose_(ib, vec![1, 0]);
+    let s = g.mm(ia, btn);
+    let rows = g.add_node(Op::TopK { k: 2 }, vec![s], Shape::new(&[n, 2], DType::F32));
+    let cols = g.add_node(
+        Op::ArgMax {
+            axis: 0,
+            keep_dim: false,
+        },
+        vec![s],
+        Shape::new(&[n], DType::F32),
+    );
+    g.set_outputs(vec![rows, cols]);
+    let mut c = Session::new(device).compile(g);
+    let t_argmax = time(&mut c, &[("a", &a), ("b", &b)], 5);
+    let out = c.run(&[("a", &a), ("b", &b)]);
+    let cpu = colmap_rs::feature::matcher::CpuSimilarity.nearest_neighbors(&a, n, &b, n, d);
+    let same_cols = (0..n).filter(|&j| out[1][j] as u32 == cpu.cols[j]).count();
+    let same_rows = (0..n)
+        .filter(|&i| out[0][2 * i] as u32 == cpu.rows[i].0)
+        .count();
+    eprintln!(
+        "row top-2 + column argmax: {:.1} ms; same as CPU: rows {same_rows}/{n}, columns {same_cols}/{n}",
+        1e3 * t_argmax
+    );
+    // the same in half precision: the GEMM on f16 operands
+    let mut g = Graph::new("mm_f16");
+    let ia = g.input("a", Shape::new(&[n, d], DType::F32));
+    let ib = g.input("b", Shape::new(&[n, d], DType::F32));
+    let ah = g.cast(ia, DType::F16);
+    let bh = g.cast(ib, DType::F16);
+    let bth = g.transpose_(bh, vec![1, 0]);
+    let sh = g.mm(ah, bth);
+    let s = g.cast(sh, DType::F32);
+    let rows = g.add_node(Op::TopK { k: 2 }, vec![s], Shape::new(&[n, 2], DType::F32));
+    let cols = g.add_node(
+        Op::ArgMax {
+            axis: 0,
+            keep_dim: false,
+        },
+        vec![s],
+        Shape::new(&[n], DType::F32),
+    );
+    g.set_outputs(vec![rows, cols]);
+    let mut c = Session::new(device).compile(g);
+    let t_f16 = time(&mut c, &[("a", &a), ("b", &b)], 5);
+    let out = c.run(&[("a", &a), ("b", &b)]);
+    let same_cols = (0..n).filter(|&j| out[1][j] as u32 == cpu.cols[j]).count();
+    let same_rows = (0..n)
+        .filter(|&i| out[0][2 * i] as u32 == cpu.rows[i].0)
+        .count();
+    eprintln!(
+        "f16 GEMM: {:.1} ms; same as CPU: rows {same_rows}/{n}, columns {same_cols}/{n}",
+        1e3 * t_f16
+    );
+    // batch: A against k images at once
+    for k in [4usize, 8, 16] {
+        let bs = data(n * k);
+        let mut g = Graph::new("batch");
+        let ia = g.input("a", Shape::new(&[n, d], DType::F32));
+        let ib = g.input("b", Shape::new(&[k * n, d], DType::F32));
+        let bt = g.transpose_(ib, vec![1, 0]);
+        let s = g.mm(ia, bt); // [n, k*n]
+        let sr = g.reshape_(s, vec![(n * k) as i64, n as i64]);
+        let rows = g.add_node(
+            Op::TopK { k: 2 },
+            vec![sr],
+            Shape::new(&[n * k, 2], DType::F32),
+        );
+        let at = g.transpose_(ia, vec![1, 0]);
+        let st = g.mm(ib, at); // [k*n, n]
+        let cols = g.add_node(
+            Op::TopK { k: 1 },
+            vec![st],
+            Shape::new(&[k * n, 1], DType::F32),
+        );
+        g.set_outputs(vec![rows, cols]);
+        let mut c = Session::new(device).compile(g);
+        let tb = time(&mut c, &[("a", &a), ("b", &bs)], 3);
+        eprintln!(
+            "batch of {k}: {:.1} ms, {:.1} ms per pair",
+            1e3 * tb,
+            1e3 * tb / k as f64
+        );
+    }
 }

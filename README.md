@@ -2,7 +2,7 @@
 
 Concrete model graph builders + weight loaders for RLX — the "what actually runs" layer.
 
-**[233 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
+**[234 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
 
 Standalone repo: [github.com/MIT-RLX/rlx-models](https://github.com/MIT-RLX/rlx-models). Clone next to [`rlx`](https://github.com/MIT-RLX/rlx):
 
@@ -51,13 +51,13 @@ Agent-oriented quick reference: [AGENTS.md](AGENTS.md).
 
 ## Model catalog
 
-This workspace ships **233 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
+This workspace ships **234 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
 
 - **43 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Laguna, Bonsai, TinyLlama, … plus two **diffusion LMs** (DiffusionGemma, LLaDA2) and speculative-decoding drafters (EAGLE3, DFlash).
 - **14 vision-language / omni** — Fara1.5, Qwen2.5-VL, Qwen3-VL, MiniCPM-V, Llama-3.2-Vision, Llama 4, Florence-2, LocateAnything, Kimi-K3, Nemotron-Omni, Inkling, …
 - **13 vision** encoders / detection / segmentation / matting — DINOv2 / v3, SigLIP 2, V-JEPA 2, SAM 1 / 2 / 3, Grounding DINO, BiRefNet, NeuralHash, YuNet face detection — plus **5 biomedical** (incl. Carbon DNA LMs), **6 embedding** (incl. EmbeddingGemma, jina-v5, DeBERTa-v2 / EdgeCoder), and **9 image / video / 3D generation** models (FLUX.1, FLUX.2, FLUX 3 Image Klein, Open Genmoji, TRELLIS.2, super-resolution, a Monte-Carlo render denoiser, Diamond Maps reward alignment, Adaptive FGD).
 - **3 time-series** forecasters — Google TimesFM-3, Mistral Timestral, plus a NARMA-10 / echo-state-network parity baseline.
-- **16 ASR** and **47 TTS / speech-LM** models, **11 neural audio codecs**, and **20 speech front-end / wake-word / DSP** crates (TEN-VAD down to bare-metal RISC-V and FPGA), plus voice conversion, music generation, source separation, OCR, and robotics (VLA).
+- **17 ASR** and **47 TTS / speech-LM** models, **11 neural audio codecs**, and **20 speech front-end / wake-word / DSP** crates (TEN-VAD down to bare-metal RISC-V and FPGA), plus voice conversion, music generation, source separation, OCR, and robotics (VLA).
 
 See **[MODELS.md](MODELS.md)** for the complete list — every model, its crate, a one-line description, and the backends it supports (CPU · Metal · MLX · CUDA · ROCm · wgpu · Vulkan).
 
@@ -80,7 +80,7 @@ rlx-models/
 
 ### Crates
 
-The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 233 families, with backends) see **[MODELS.md](MODELS.md)**.
+The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 234 families, with backends) see **[MODELS.md](MODELS.md)**.
 
 | Crate | Model / role |
 |---|---|
@@ -128,6 +128,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-wav2vec2-asr` | Wav2Vec2 CTC forced alignment (WhisperX-style word timestamps) |
 | `rlx-whisper` | OpenAI Whisper ASR (segment + word timestamps, optional diarization) |
 | [`rlx-moonshine`](crates/rlx-moonshine/README.md) | Useful Sensors Moonshine English ASR (raw 16 kHz PCM enc–dec) |
+| [`rlx-cohere-asr`](crates/rlx-cohere-asr/README.md) | Cohere Transcribe 2 (`cohere-transcribe-2.0-nano` 450M, `cohere-transcribe-2.0` 2.1B): 14 languages, language detection, verbatim / clean |
 | [`rlx-conformer-ctc`](crates/rlx-conformer-ctc/README.md) | NVIDIA NeMo Conformer-CTC (`stt_en_conformer_ctc_small`, native `.nemo`) |
 | `rlx-diarize` | Speaker diarization (embedding + clustering) |
 | [`rlx-fft`](crates/rlx-fft/README.md) | Learned butterfly FFT, Welch PSD, fast top-K spectral peaks |
@@ -152,6 +153,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-locateanything` | NVIDIA LocateAnything-3B VLM (grounding) |
 | [`rlx-jina-ocr`](crates/rlx-jina-ocr/README.md) | Jina-OCR-v1 (DeepSeek-OCR DeepEncoder + MoE LM + FastMTP) |
 | [`rlx-unlimited-ocr`](crates/rlx-unlimited-ocr/README.md) | Baidu Unlimited-OCR VLM (SAM+CLIP DeepEncoder + MoE LM) |
+| [`rlx-unlimited-svg`](crates/rlx-unlimited-svg/README.md) | Baidu Unlimited-SVG: image → editable SVG (same DeepEncoder + MoE LM) |
 | [`rlx-ppocrv6`](crates/rlx-ppocrv6/README.md) | PP-OCRv6 tiny/small OCR — native HIR + safetensors (no runtime ONNX) |
 | [`rlx-asr`](crates/rlx-asr/README.md) | RLX streaming Conformer ASR (`weights/asr/model.rlxp`); facade `streaming-asr` |
 | `rlx-cli` | shared CLI helpers + `rlx-inspect` |
@@ -226,6 +228,7 @@ Pass model CLI flags after `--`. MiniCPM5 details: [crates/rlx-minicpm5/README.m
 | `rlx-wav2vec2-bert` | `rlx-wav2vec2-bert` | `cargo run -p rlx-wav2vec2-bert --bin rlx-wav2vec2-bert --release -- …` |
 | `rlx-whisper` | `rlx-whisper` | `cargo run -p rlx-whisper --bin rlx-whisper --release -- --weights model.safetensors --wav audio16k.wav` |
 | `rlx-moonshine` | `rlx-moonshine` | `cargo run -p rlx-moonshine --bin rlx-moonshine --release -- --weights moonshine-tiny/ --wav audio16k.wav` |
+| `rlx-cohere-asr` | `rlx-cohere-asr` | `cargo run -p rlx-cohere-asr --release -- --weights weights/asr/cohere-transcribe-2.0-nano --wav audio16k.wav [--language en]` ([docs](crates/rlx-cohere-asr/README.md)) |
 | `rlx-fft` | `rlx-fft` | `cargo run -p rlx-fft --release -- bench-welch-peaks --n-fft 256 --batch 32 --strategy auto` ([docs](crates/rlx-fft/README.md)) |
 | `rlx-vad` | `rlx-vad` | `cargo run -p rlx-vad --release -- --backend silero --wav audio16k.wav` ([docs](crates/rlx-vad/README.md)) |
 | `rlx-ten-vad` | `rlx-ten-vad` | `cargo run -p rlx-ten-vad --release -- --wav audio16k.wav` ([docs](crates/rlx-ten-vad/README.md)) |
@@ -362,6 +365,7 @@ just fetch-minicpm5-gguf Q4_K_M
 - **`mamba`** — Mamba1 SSM block (`rlx-mamba`); SSM via `rlx-ssm` + `SelectiveScan`. See [crates/rlx-mamba/README.md](crates/rlx-mamba/README.md).
 - **`lfm`** — [LiquidAI LFM2 / LFM2.5](https://huggingface.co/LiquidAI/LFM2.5-2.6B-GGUF) hybrid **ShortConv + GQA-attention** decoder. GGUF (`arch=lfm2`) via `Lfm2GgufRunner` (per-layer attn/conv routing from `attention.head_count_kv`, depthwise causal conv, SwiGLU, tied head); CLI `rlx-lfm` / example `lfm2_generate`. Text via the GGUF gpt2 BPE (`--features tokenizer`); weights stay packed (`DequantMatMul`). **Incremental O(n) decode** (per-layer conv-state + KV cache; token-identical to the O(n²) re-prefill reference) with a **cached compiled graph** (warm `generate` calls skip build + weight re-attach — ~3× faster). Build `--release`: ~5 tok/s CPU, ~7.5 tok/s Metal on LFM2.5-2.6B-Q4_K_M (F32 dequant cache is the fast path — do **not** set `RLX_DEQUANT_CACHE=0`, ~8× slower). **CPU decode defaults to the wide-matmul int8 fast path** (~2× TPS — LFM2.5-1.2B-Q4_K_M ~19 → ~29 tok/s; routes the LM head + large FFN GEMVs to a parallel int8 kernel, small matmuls stay on AMX/Accelerate). It quantizes the activation to Q8 (not bit-identical to the F32 path, can flip rare near-tie greedy tokens); override the crossover with `RLX_Q4K_FUSED_MIN_N=<n>` (set huge to disable). GPU decode keeps a **device-resident KV cache** (Metal/MLX/CUDA/ROCm; `bind_gpu_handle` + logits-only readback — no per-step KV host round-trip) and computes the tied lm_head as `embed @ hiddenᵀ` (transposes the tiny activation, not the ~512 MB embedding, each step) — bit-identical and a general win (LFM2.5-1.2B-Q4_K_M: **Metal ~65 → ~97 tok/s**). Combined with **stride-based rank-3 seq-major attention on CUDA** (no per-step KV transpose; `RLX_CUDA_ATTN_RANK4=1` reverts) this **~2×'d CUDA decode** (~17 → ~35 tok/s, → ~39 with `RLX_CUDA_Q4K_GEMV_COOP=1`). Token-identical across CPU/Metal/MLX/CUDA. Coherent on CPU/Metal/MLX/wgpu/Vulkan ("The capital of France is" ⇒ " Paris."); wgpu and Vulkan run the graph natively, and `Device::OpenGl` (the WebGL2 planner, attention legalized into matmul + softmax) matches HF on LFM2.5-230M to 5.6e-5. Legacy SSM decode path also present.
 - **`lfm3-audio`** — [LiquidAI LFM3-Audio-2B](https://huggingface.co/LiquidAI/LFM3-Audio-2B-GGUF) (LM GGUF `arch=lfm3` + mmproj `lfm3a`/`lfm3a_gen`): ASR, TTS and interleaved spoken chat. LFM3 hybrid LM (width-7 short conv, full + 256-step sliding GQA with per-head sigmoid gates, sandwich norms, half-rotary RoPE), LFM2 speech encoder, 3-layer bidirectional depth decoder sampling 12 codebooks per frame over 3 MaskGIT passes, and the Liquid codec (FSQ → LFM3 → iSTFT, 24 kHz) — all four stacks from one trunk builder. Every stage matches a torch port of the released code on CPU (arm64, x86), Metal, MLX, ROCm, CUDA, Vulkan and wgpu (`all-backends`; CUDA, Vulkan, wgpu on Q8_0); Metal Q4_K_M decodes ~60 tok/s and writes speech ~2× faster than real time after warm-up. CLI `rlx-lfm3-audio asr|tts|chat` — [crates/rlx-lfm3-audio/README.md](crates/rlx-lfm3-audio/README.md).
+- **`cohere-asr`** — [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) (`cohere_asr_v2`, nano 450M and full 2.1B): FastConformer encoder with RoPE, QK-RMSNorm and SwiGLU, GQA Transformer decoder, 14 languages with detection, verbatim or clean transcripts, plus the word timestamp (CTC) and word boundary heads' logits. Greedy tokens identical to transformers on CPU, Metal and MLX; each checkpoint's 56 published sample transcripts match NeMo's. On Apple GPUs the encoder runs on MLX and the decoder on Metal: 67× (nano) and 27× (2.0) real time on a 25.7 s clip, against 55–61× and 27–28× for transformers on MPS; the checkpoint is memory-mapped and bf16 weights streamed into the graphs (`--encoder-device metal`: 1.7 / 5.1 GB peak). CLI `rlx-cohere-asr` — [crates/rlx-cohere-asr/README.md](crates/rlx-cohere-asr/README.md).
 - **`liquid-codec`** — [LiquidAI LiquidCodec](https://huggingface.co/LiquidAI/Liquid-Codec): 24 kHz speech ↔ 12 grouped-FSQ tokens per 80 ms frame (12.5 Hz, ≈1.65 kbps). STFT front end, 8-layer causal LFM3 encoder and 8-layer sliding-window LFM3 decoder from the `rlx-lfm3-audio` trunk builder. Streaming encode (frames out 20 ms after they end) and decode, both KV-cached step graphs giving the same codes and audio as whole-clip calls, 1.5–5 ms per 80 ms frame on CPU/Metal/CUDA; long clips encode in chunks (10 min < 1 GB). Codes identical to and audio within 8e-6 of LiquidAI's own modeling code on CPU (arm64, x86), Metal, MLX, wgpu, Vulkan, CUDA (TF32 off), ROCm and CoreML. Also reads the `audio_tokenizer/` of LFM3-Audio checkpoints. CLI `rlx-liquid-codec encode|decode|roundtrip [--stream]` — [crates/rlx-liquid-codec/README.md](crates/rlx-liquid-codec/README.md).
 - **`minimax`**, **`nemotron`** — hybrid runners using `rlx-ssm` decode-step stages.
 - **`minicpm5`** — MiniCPM5 edge LMs (Llama-shaped 1B). Wraps `Llama32Runner`; safetensors + GGUF. See [MiniCPM5](#minicpm5) and [crates/rlx-minicpm5/README.md](crates/rlx-minicpm5/README.md).
@@ -964,6 +968,15 @@ just jina-ocr -- --image page.png --device auto
 ```
 
 Model weights are CC BY-NC 4.0 (non-commercial).
+
+## Unlimited-SVG
+
+[baidu/Unlimited-SVG](https://huggingface.co/baidu/Unlimited-SVG) redraws an image as a structured, editable SVG. Same architecture and tensor names as Unlimited-OCR, so `rlx-unlimited-svg` reuses `rlx-unlimited-ocr`; it pins full causal attention, one 2048 × 2048 view (1057 image tokens), the `<image> SVG:` prompt, greedy decode up to 30 000 tokens and alpha composited onto white. Against the checkpoint's own code (transformers 4.46.3, float32) the greedy output is identical for the whole document — 1824 of 1824 tokens on the card's logo, from the original PNG (the letterbox is Pillow's, bit for bit). Runbook: [crates/rlx-unlimited-svg/README.md](crates/rlx-unlimited-svg/README.md).
+
+```bash
+just fetch-unlimited-svg
+just features=metal unlimited-svg -- --image in.png --out out.svg --device metal
+```
 
 ## Unlimited-OCR
 

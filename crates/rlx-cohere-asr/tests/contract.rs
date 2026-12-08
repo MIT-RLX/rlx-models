@@ -24,7 +24,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Result, anyhow, bail};
 use rlx_cohere_asr::{CohereAsrConfig, graph, keys};
+use rlx_core::weight_storage::WeightStorage;
 use rlx_flow::WeightSource;
+use rlx_ir::DType;
 
 const NANO_CONFIG: &str = include_str!("fixtures/config.json");
 const NANO_TENSORS: &str = include_str!("fixtures/tensors.tsv");
@@ -34,30 +36,29 @@ const FULL_TENSORS: &str = include_str!("fixtures/tensors-2.0.tsv");
 /// Serves the manifest's shapes; transposed (large) tensors carry no data.
 struct Manifest {
     shapes: BTreeMap<String, Vec<usize>>,
+    dtypes: BTreeMap<String, String>,
     taken: BTreeSet<String>,
 }
 
 impl Manifest {
     fn load(tensors: &str) -> Self {
-        let shapes = tensors
-            .lines()
-            .filter(|l| !l.starts_with('#'))
-            .map(|l| {
-                let mut f = l.split('\t');
-                let name = f.next().unwrap().to_string();
-                let _dtype = f.next().unwrap();
-                let shape = f
-                    .next()
-                    .unwrap()
-                    .split(',')
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s.parse().unwrap())
-                    .collect();
-                (name, shape)
-            })
-            .collect();
+        let (mut shapes, mut dtypes) = (BTreeMap::new(), BTreeMap::new());
+        for l in tensors.lines().filter(|l| !l.starts_with('#')) {
+            let mut f = l.split('\t');
+            let name = f.next().unwrap().to_string();
+            dtypes.insert(name.clone(), f.next().unwrap().to_string());
+            let shape = f
+                .next()
+                .unwrap()
+                .split(',')
+                .filter(|s| !s.is_empty())
+                .map(|s| s.parse().unwrap())
+                .collect();
+            shapes.insert(name, shape);
+        }
         Self {
             shapes,
+            dtypes,
             taken: BTreeSet::new(),
         }
     }
@@ -87,6 +88,10 @@ impl WeightSource for Manifest {
 
     fn has(&self, key: &str) -> bool {
         self.shapes.contains_key(key)
+    }
+
+    fn stored_dtype(&self, key: &str) -> Option<DType> {
+        (self.dtypes.get(key)? == "BF16").then_some(DType::BF16)
     }
 }
 
@@ -130,13 +135,21 @@ fn read_exactly(config: &str, tensors: &str, count: usize) {
     let mut w = Manifest::load(tensors);
     assert_eq!(w.shapes.len(), count);
     let a = &cfg.alignment;
-    let (_, outs) = graph::build_encoder(
+    // `Auto` keeps the bf16 matmul weights bf16: shapes must infer with them.
+    let st = WeightStorage::Auto;
+    let (built, outs) = graph::build_encoder(
         &cfg,
         &mut w,
+        st,
         64,
         &[a.word_timestamp_layer, a.word_boundary_layer],
     )
     .unwrap();
+    assert!(
+        !built.typed_params.is_empty(),
+        "no matmul weight kept at bf16"
+    );
+    assert!(built.typed_params.iter().all(|(_, _, d)| *d == DType::BF16));
     assert_eq!(outs.frames, cfg.encoder.subsampled_len(64));
     assert_eq!(
         outs.taps,
@@ -145,9 +158,9 @@ fn read_exactly(config: &str, tensors: &str, count: usize) {
             2 + 2 * cfg.decoder.num_hidden_layers
         ]
     );
-    graph::build_decode_step(&cfg, &mut w, 16, outs.frames).unwrap();
-    graph::build_decoder_full(&cfg, &mut w, 5, outs.frames).unwrap();
-    graph::build_alignment(&cfg, &mut w, outs.frames, 64).unwrap();
+    graph::build_decode_step(&cfg, &mut w, st, 16, outs.frames).unwrap();
+    graph::build_decoder_full(&cfg, &mut w, st, 5, outs.frames).unwrap();
+    graph::build_alignment(&cfg, &mut w, st, outs.frames, 64).unwrap();
     // The host keeps the token embedding (also the tied LM head).
     w.take(keys::DEC_EMBED, false).unwrap();
 

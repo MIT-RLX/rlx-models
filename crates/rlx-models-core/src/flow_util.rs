@@ -137,9 +137,9 @@ pub fn compile_from_flow<F>(
 where
     F: FnMut(&mut WeightMapSource<'_>) -> Result<BuiltModel>,
 {
-    let built = build(&mut WeightMapSource(weights))?;
+    let mut built = build(&mut WeightMapSource(weights))?;
     let profile = built.profile().clone();
-    let typed = built.typed_params.clone();
+    let typed = std::mem::take(&mut built.typed_params);
     let (graph, params) = built.into_graph_parts()?;
     let options = crate::flow_bridge::compile_options_for_profile(&profile, Device::Cpu);
     let session = configure(Session::new(Device::Cpu));

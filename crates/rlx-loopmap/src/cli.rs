@@ -78,6 +78,8 @@ study (controlled ring study, Sec. 5.1):
   --loop-steps N       then add the looped fusion and train N more steps (lr --loop-lr, 1e-3)
   --k-max K (8)        passes per looped step drawn from 1..=K
   --detached           random-depth detached looped steps instead of full unrolling
+  --clip F             gradient-norm clip (1.0; 0 = off)
+  --save-single PATH   write the single-pass model; --load-single PATH skips its training
   --eval-views V (65)  --eval-rings N (512)  --eval-passes K (32)  --eval-overlap W (1)";
 
 /// Entry point.
@@ -658,6 +660,10 @@ fn study(args: &[String]) -> Result<()> {
         min_views: num(&f, "--min-views", 3)?,
         k_max: num(&f, "--k-max", 8)?,
         detached: get(&f, "--detached").is_some(),
+        clip: match num(&f, "--clip", 1.0f32)? {
+            c if c > 0.0 => Some(c),
+            _ => None,
+        },
         seed,
         device,
     };
@@ -669,16 +675,25 @@ fn study(args: &[String]) -> Result<()> {
     let mut model = Study::new(cfg, seed);
     let t0 = std::time::Instant::now();
     let mut ema = None::<f32>;
-    model.train(&base, |s, _, l| {
-        ema = Some(ema.map_or(l, |e| 0.98 * e + 0.02 * l));
-        if s % log_every == 0 || s + 1 == base.steps {
-            eprintln!(
-                "single-pass step {s:6} loss {l:.4} (avg {:.4}) {:.0} s",
-                ema.unwrap_or(l),
-                t0.elapsed().as_secs_f64()
-            );
-        }
-    })?;
+    if let Some(p) = get(&f, "--load-single") {
+        model.load_params(Path::new(p))?;
+        eprintln!("loaded the single-pass model from {p}");
+    } else {
+        model.train(&base, |s, _, l| {
+            ema = Some(ema.map_or(l, |e| 0.98 * e + 0.02 * l));
+            if s % log_every == 0 || s + 1 == base.steps {
+                eprintln!(
+                    "single-pass step {s:6} loss {l:.4} (avg {:.4}) {:.0} s",
+                    ema.unwrap_or(l),
+                    t0.elapsed().as_secs_f64()
+                );
+            }
+        })?;
+    }
+    if let Some(p) = get(&f, "--save-single") {
+        model.save(Path::new(p))?;
+        eprintln!("wrote the single-pass model to {p}");
+    }
     let acc = model.evaluate(eval_views, eval_w, eval_rings, 1, seed + 99, device)?;
     report("single pass", cfg.layers, &acc);
     let loop_steps: usize = num(&f, "--loop-steps", 0)?;

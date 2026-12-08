@@ -4,7 +4,7 @@
 Usage:
     .venv-cohere-asr/bin/python scripts/cohere_asr_reference.py \
         --model weights/asr/cohere-transcribe-2.0-nano \
-        --out target/cohere-asr-ref \
+        --out .cache/cohere-asr-ref/cohere-transcribe-2.0-nano \
         [--language en] [--mode verbatim] WAV [WAV ...]
 
 Needs transformers from main (the model is not in a release yet), torch,

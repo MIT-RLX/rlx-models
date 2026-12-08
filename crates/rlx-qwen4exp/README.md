@@ -378,7 +378,7 @@ Not done:
 
 **Run on real weights** ([`unsloth/Qwen4-35B-A3B-GGUF`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF),
 UD-Q4_K_XL, Apple M4 Pro 64 GB, Metal): greedy, coherent answers (`"The capital of France is Paris."`, a
-correct iterative Fibonacci), open 81 s, peak footprint 53.5 GB, ~2–3 tok/s decode.
+correct iterative Fibonacci), open 81 s, peak footprint 53.5 GB, 11.2 tok/s decode (~80 ms/step, GPU-bound). The first prefill step also pages the weights in from disk.
 
 ```bash
 just fetch-qwen4-35b UD-Q4_K_XL

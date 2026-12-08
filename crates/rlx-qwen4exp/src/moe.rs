@@ -137,18 +137,20 @@ pub fn emit_moe(
     let sg_lin = linear(emit, &format!("{prefix}.ffn_gate_shexp.weight"), h2d)?;
     let su_lin = linear(emit, &format!("{prefix}.ffn_up_shexp.weight"), h2d)?;
 
-    // The paged path's expert index, materialized before the graph borrow.
-    let slot_idx: Option<Vec<HirNodeId>> = d.paged.then(|| {
-        (0..d.top_k)
-            .map(|ki| {
-                let slots: Vec<f32> = (0..rows).map(|r| (r * d.top_k + ki) as f32).collect();
-                emit.synth_param(
-                    &format!("{prefix}.moe.slot_idx.{ki}"),
-                    slots,
-                    Shape::new(&[rows], f),
-                )
-            })
-            .collect()
+    // All `top_k` picks go through each bank in ONE grouped matmul: row
+    // `r * top_k + k` is token `r`'s `k`-th expert, its input token `r`
+    // repeated. One dispatch per bank instead of `top_k` — at decode the step
+    // is bound by dispatch count, not by bytes (Qwen4-35B-A3B on Metal: ~4000
+    // dispatches, ~75 ms of kernel time in a ~380 ms step).
+    let slots = rows * d.top_k;
+    // The paged path's expert index — slot order is the same `r * top_k + k`
+    // — materialized before the graph borrow.
+    let slot_idx: Option<HirNodeId> = d.paged.then(|| {
+        emit.synth_param(
+            &format!("{prefix}.moe.slot_idx"),
+            (0..slots).map(|i| i as f32).collect(),
+            Shape::new(&[slots], f),
+        )
     });
 
     let mut gb = HirMut::new(emit.hir());
@@ -156,30 +158,30 @@ pub fn emit_moe(
 
     let prepared = banks.prepare(&mut gb);
 
-    let mut acc: Option<HirNodeId> = None;
-    for ki in 0..d.top_k {
-        let eidx = match &slot_idx {
-            Some(slots) => slots[ki],
-            None => {
-                let idx_col = gb.narrow_(top_idx, 1, ki, 1);
-                gb.reshape_(idx_col, vec![rows as i64])
-            }
-        };
-        let prob_col = gb.narrow_(top_probs, 1, ki, 1);
-        let prob = gb.reshape_(prob_col, vec![rows as i64, 1]);
-
-        let g = prepared.gate(&mut gb, h2d, eidx, rows, d.expert_ffn);
-        let u = prepared.up(&mut gb, h2d, eidx, rows, d.expert_ffn);
-        let a = gb.silu(g);
-        let hx = gb.mul(a, u);
-        let down = prepared.down(&mut gb, hx, eidx, rows, d.hidden);
-        let weighted = gb.mul(down, prob);
-        acc = Some(match acc {
-            Some(prev) => gb.add(prev, weighted),
-            None => weighted,
-        });
-    }
-    let routed = acc.expect("top_k >= 1");
+    let eidx = match slot_idx {
+        Some(slots) => slots,
+        None => gb.reshape_(top_idx, vec![slots as i64]),
+    };
+    let x = if d.top_k == 1 {
+        h2d
+    } else {
+        let x3 = gb.reshape_(h2d, vec![rows as i64, 1, d.hidden as i64]);
+        let x3 = gb.expand_(x3, vec![rows as i64, d.top_k as i64, d.hidden as i64]);
+        gb.reshape_(x3, vec![slots as i64, d.hidden as i64])
+    };
+    let g = prepared.gate(&mut gb, x, eidx, slots, d.expert_ffn);
+    let u = prepared.up(&mut gb, x, eidx, slots, d.expert_ffn);
+    let a = gb.silu(g);
+    let hx = gb.mul(a, u);
+    let down = prepared.down(&mut gb, hx, eidx, slots, d.hidden);
+    let prob = gb.reshape_(top_probs, vec![slots as i64, 1]);
+    let weighted = gb.mul(down, prob);
+    let routed = if d.top_k == 1 {
+        weighted
+    } else {
+        let w3 = gb.reshape_(weighted, vec![rows as i64, d.top_k as i64, d.hidden as i64]);
+        gb.sum(w3, vec![1], false)
+    };
 
     // ── shared expert, gated by its own scalar ──
     // The shared projections' width comes from the weights, so check it against

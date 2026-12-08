@@ -110,6 +110,36 @@ cargo check -p rlx-unlimited-ocr --features all-backends
 just test-unlimited-ocr-parity   # needs RLX_UNLIMITED_OCR_DIR (+ optional RLX_UNLIMITED_OCR_PYTHON)
 ```
 
+## Unreleased (found porting Unlimited-SVG)
+
+Unlimited-SVG runs this crate at a 2048 view and 10 000-30 000 output tokens,
+which exposed what 1024 views and short transcripts never did:
+
+* **Preprocessing is Pillow's, bit for bit.** `ImageOps.contain` / `pad` round
+  (ties to even) where this crate truncated — a one-row shift on non-square
+  pages — and every resize (letterbox, Base stretch, Gundam tiles) now runs
+  `rlx_core::image_preprocess::pil_resize_rgb8_exact` (22-bit fixed point, `uint8`
+  between passes) instead of the `image` crate's Catmull-Rom.
+* **Position-embedding resize is antialiased bicubic.** DeepEncoder calls
+  `F.interpolate(mode="bicubic", antialias=True)` for SAM's 64 × 64 and CLIP's
+  16 × 16 grids (`a = -0.5`, border taps renormalized); `nn::bicubic_resize_hwc`
+  was plain bicubic. No effect at 1024 (no resize); wrong for 640 Gundam tiles.
+* **Attention on GEMMs.** SAM's rel-pos attention and CLIP's attention were
+  scalar loops; now BLAS, SAM's in 64 MiB query blocks.
+* **Memory.** `CompiledLm` compiles every graph under one
+  `with_param_sharing_scope`, attaches packed Q8_0/Q4_0 weights from the pack's
+  own buffers instead of copying the pack into each graph, and in full-causal
+  mode drops a KV bucket's graph (and its resident K/V) once the past outgrows
+  it. `RunnerOptions::release_vision` drops the SAM + CLIP weights after
+  encoding, and the vision encoder now runs before the LM pack is built.
+  Float (f32/f16/bf16) packs still widen into each graph build — see Limits.
+* **Streaming.** `UnlimitedOcrRunner::generate_from_ids_streaming` reports
+  each token as it is sampled.
+
+Limits: an f32/f16/bf16 pack still materializes a full f32 copy of the weights
+per compiled graph (`PrecisionLoader::take` → `BuiltModel` params) before the
+sharing scope skips the upload; Q8_0/Q4_0 do not.
+
 ## Release notes (0.2.14)
 
 - MoE LM on RLX backends (vision host); `--lm-precision auto|f32|f16|bf16|q8_0|q4_0`

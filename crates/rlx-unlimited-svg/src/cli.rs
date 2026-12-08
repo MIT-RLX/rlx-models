@@ -31,13 +31,7 @@ use std::time::Instant;
 /// `RLX_UNLIMITED_SVG_DIR` is given (`just fetch-unlimited-svg`).
 pub const DEFAULT_WEIGHTS: &str = "weights/ocr/unlimited-svg";
 
-/// Decoder weight precision unless `--lm-precision` says otherwise.
-///
-/// Not the shared crate's `Auto` (f32, then f16 when RAM allows): both widen to
-/// f32 parameters on the device, ~11 GB here, and decode several times slower
-/// than packed Q8_0 — which matters at 10 000-30 000 tokens per document.
-/// Q8_0 reproduces the reference's greedy tokens on the parity image.
-pub const DEFAULT_PRECISION: LmWeightPrecision = LmWeightPrecision::Q8_0;
+pub use crate::runner::DEFAULT_PRECISION;
 
 const HELP: &str = "\
 rlx-unlimited-svg — baidu/Unlimited-SVG: redraw an image as an editable SVG
@@ -161,7 +155,9 @@ fn run_parsed(cli: CliArgs) -> Result<()> {
     let device = resolve_device(cli.device.as_deref())?;
     let mut runner = UnlimitedSvgRunner::open_with(
         &model_dir,
-        RunnerOptions::new(device).weight_precision(cli.lm_precision),
+        RunnerOptions::new(device)
+            .weight_precision(cli.lm_precision)
+            .release_vision(true),
     )?;
     if cli.dry {
         let lm = &runner.config().lm;
@@ -187,13 +183,8 @@ fn run_parsed(cli: CliArgs) -> Result<()> {
         opts.max_new_tokens = n;
     }
 
-    let t_load = Instant::now();
-    runner.load_weights()?;
-    eprintln!(
-        "[rlx-unlimited-svg] weights {:.1}s, device {device:?}",
-        t_load.elapsed().as_secs_f64()
-    );
-
+    // No early `load_weights`: the image is encoded first and the vision
+    // weights dropped before the LM pack is built (`release_vision`).
     let t0 = Instant::now();
     let mut first: Option<Instant> = None;
     let mut count = 0usize;
@@ -222,8 +213,8 @@ fn run_parsed(cli: CliArgs) -> Result<()> {
     let prefill = first.map_or(total, |f| f.duration_since(t0).as_secs_f64());
     let decode_rate = (out.new_tokens.saturating_sub(1)) as f64 / (total - prefill).max(1e-9);
     eprintln!(
-        "[rlx-unlimited-svg] {} new tokens ({}) — encode+prefill {prefill:.1}s, decode \
-         {decode_rate:.1} tok/s, total {total:.1}s",
+        "[rlx-unlimited-svg] {} new tokens ({}) — load+encode+prefill {prefill:.1}s, \
+         decode {decode_rate:.1} tok/s, total {total:.1}s, device {device:?}",
         out.new_tokens,
         if out.reached_eos {
             "eos"

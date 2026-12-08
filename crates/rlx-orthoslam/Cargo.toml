@@ -18,6 +18,8 @@ rlx-flow = { workspace = true }
 rlx-ir = { workspace = true }
 rlx-runtime = { workspace = true }
 rlx-torch-ckpt = { workspace = true }
+# raw-GPU custom kernels (`baselines::metal_nn`), with the `metal` feature
+rlx-metal = { workspace = true, optional = true }
 anyhow = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -51,7 +53,7 @@ tempfile = "3"
 [features]
 default = []
 colmap-rs = ["dep:colmap_rs"]
-metal = ["rlx-runtime/metal"]
+metal = ["rlx-runtime/metal", "dep:rlx-metal"]
 mlx = ["rlx-runtime/mlx"]
 cuda = ["rlx-runtime/cuda"]
 rocm = ["rlx-runtime/rocm"]

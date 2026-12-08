@@ -311,8 +311,15 @@ Differences from the paper's run:
 - training rings of at most 4 hops vs 32;
 - detached instead of fully unrolled looped training.
 
-Which of these limits it is untested; a fully unrolled run (omit
-`--detached`) is the next comparison.
+A fully unrolled loop (omit `--detached`) trained from the same
+single-pass model **collapsed to chance** within 500 steps when the
+gradient is not clipped: loss 0.20 → 4.08, where ln 60 = 4.09. The
+detached run, also unclipped, stayed at 0.4–0.8 over the same steps.
+Back-propagating through up to 8 passes at lr 1e-3 is unstable without
+clipping; the detached history avoids it by construction.
+
+The study now clips at 1.0 by default (`--clip`). `--save-single` /
+`--load-single` share one single-pass model between loop runs.
 
 Command: `rlx-loopmap study --layers 2 --width 128 --heads 4 --steps 20000
 --lr 1e-3 --batch 32 --max-views 9 --eval-views 17 --eval-rings 256

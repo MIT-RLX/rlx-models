@@ -44,7 +44,9 @@ use std::sync::Arc;
 /// Packed GGUF bytes ready for `set_param_typed` + Dequant*MatMul.
 #[derive(Clone, Debug)]
 pub struct IrMatBlob {
-    pub bytes: Vec<u8>,
+    /// The pack's own buffer, shared rather than copied: every compiled graph
+    /// (prefill, one decode graph per KV bucket) reads the same weights.
+    pub bytes: Arc<Vec<u8>>,
     pub scheme: QuantScheme,
     /// Element shape after any transpose (not the U8 byte length).
     pub logical_shape: Vec<usize>,
@@ -454,7 +456,7 @@ fn prepare_ir_blob(
 ) -> Result<IrMatBlob> {
     let _ = nelems;
     Ok(IrMatBlob {
-        bytes: data.as_ref().clone(),
+        bytes: Arc::clone(data),
         scheme,
         logical_shape: shape.to_vec(),
     })

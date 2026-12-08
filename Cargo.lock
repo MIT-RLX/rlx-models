@@ -1288,6 +1288,7 @@ dependencies = [
  "nalgebra 0.33.3",
  "rand 0.8.8",
  "rayon",
+ "robust",
  "rusqlite",
  "serde_json",
 ]
@@ -10532,6 +10533,7 @@ dependencies = [
  "rlx-cli",
  "rlx-flow",
  "rlx-ir",
+ "rlx-metal",
  "rlx-models-core",
  "rlx-runtime",
  "rlx-torch-ckpt",
@@ -12473,6 +12475,12 @@ checksum = "7a4e1d4b9b938a26d2996af33229f0ca0956c652c1375067f0b45291c1df8417"
 dependencies = [
  "rmp",
 ]
+
+[[package]]
+name = "robust"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e27ee8bb91ca0adcf0ecb116293afa12d393f9c2b9b9cd54d33e8078fe19839"
 
 [[package]]
 name = "rten"

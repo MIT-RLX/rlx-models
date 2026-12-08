@@ -18,7 +18,10 @@
 //! ```bash
 //! cargo run -p rlx-unlimited-svg --release --example reference_stages -- \
 //!     --ref /tmp/usvg-ref [--weights DIR] [--device cpu] [--tokens 16] [--skip-lm] \
-//!     [--lm-precision q8_0]
+//!     [--lm-precision q8_0] [--source ORIGINAL.png] [--save-ids ids.json]
+//!
+//! `--source` checks rlx's own letterbox against PIL's and then runs the rest
+//! from the original image, end to end.
 //! ```
 //!
 //! Reads the reference's `prepared.png` (so both sides see the same pixels) and
@@ -71,6 +74,8 @@ fn main() -> Result<()> {
     let mut device = "cpu".to_string();
     let mut tokens = 16usize;
     let mut skip_lm = false;
+    let mut source: Option<PathBuf> = None;
+    let mut save_ids: Option<PathBuf> = None;
     let mut precision = rlx_unlimited_svg::cli::DEFAULT_PRECISION;
     let mut i = 0;
     while i < args.len() {
@@ -79,6 +84,8 @@ fn main() -> Result<()> {
             "--ref" => reference = Some(PathBuf::from(value()?)),
             "--weights" => weights = Some(PathBuf::from(value()?)),
             "--device" => device = value()?,
+            "--source" => source = Some(PathBuf::from(value()?)),
+            "--save-ids" => save_ids = Some(PathBuf::from(value()?)),
             "--tokens" => tokens = value()?.parse()?,
             "--lm-precision" => precision = rlx_unlimited_svg::LmWeightPrecision::parse(&value()?)?,
             "--skip-lm" => {
@@ -94,12 +101,23 @@ fn main() -> Result<()> {
     let model_dir = rlx_unlimited_svg::cli::resolve_model_dir(weights.as_deref())?;
     let config = UnlimitedSvgConfig::from_model_dir(&model_dir)?;
 
-    let image = rlx_unlimited_svg::preprocess_path(&reference.join("prepared.png"))?;
-    report(
-        "pixels",
-        &image.global,
-        &read_f32(&reference.join("pixels.f32"))?,
-    );
+    let mut image = rlx_unlimited_svg::preprocess_path(&reference.join("prepared.png"))?;
+    let want_pixels = read_f32(&reference.join("pixels.f32"))?;
+    report("pixels", &image.global, &want_pixels);
+    if let Some(src) = &source {
+        // rlx's own letterbox (flatten alpha, resize, pad) vs PIL's.
+        let own = rlx_unlimited_svg::preprocess_path(src)?;
+        report("letterbox", &own.global, &want_pixels);
+        let off = own
+            .global
+            .iter()
+            .zip(&want_pixels)
+            .filter(|(a, b)| (*a - *b).abs() > 1.5 / 127.5)
+            .count();
+        println!("         {off} values differ by more than 1 level");
+        // Everything below runs from the original image, end to end.
+        image = own;
+    }
 
     let store = UnlimitedOcrWeightStore::open(&model_dir)?;
     let mut encoder = DeepEncoder::from_config(&config.lm);
@@ -156,7 +174,25 @@ fn main() -> Result<()> {
     println!("  generate {:.1}s", t.elapsed().as_secs_f64());
     let got = &out.token_ids[out.prompt_len..];
     let agree = got.iter().zip(&want).take_while(|(a, b)| a == b).count();
-    println!("tokens   {agree}/{} agree with the reference", got.len());
-    println!("rlx:  {:?}", out.raw_text);
+    println!(
+        "tokens   {agree}/{} agree with the reference ({} reference tokens)",
+        got.len(),
+        want.len()
+    );
+    if agree < got.len().max(want.len()) {
+        let context = &got[agree.saturating_sub(12)..agree];
+        println!(
+            "first difference at token {agree}, after {:?}: rlx {:?} vs reference {:?}",
+            runner.decode(context)?,
+            got.get(agree).map(|&t| runner.decode(&[t])).transpose()?,
+            want.get(agree).map(|&t| runner.decode(&[t])).transpose()?,
+        );
+    }
+    if let Some(path) = &save_ids {
+        std::fs::write(path, serde_json::to_string(got)?)?;
+    }
+    if got.len() <= 64 {
+        println!("rlx:  {:?}", out.raw_text);
+    }
     Ok(())
 }

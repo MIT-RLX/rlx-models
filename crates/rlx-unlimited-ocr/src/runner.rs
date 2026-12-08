@@ -39,6 +39,11 @@ pub struct RunnerOptions {
     pub device: Device,
     /// Host pack precision for MoE / large mats. Default [`LmWeightPrecision::Auto`].
     pub weight_precision: LmWeightPrecision,
+    /// Drop the SAM + CLIP weights (~1.6 GB of f32) once an image is encoded,
+    /// reloading them from the mmapped checkpoint for the next one. Default
+    /// `false`: a multi-page session encodes again soon. Single-image callers
+    /// with long decodes (Unlimited-SVG) gain the memory for the whole decode.
+    pub release_vision: bool,
 }
 
 impl RunnerOptions {
@@ -46,7 +51,13 @@ impl RunnerOptions {
         Self {
             device,
             weight_precision: LmWeightPrecision::Auto,
+            release_vision: false,
         }
+    }
+
+    pub fn release_vision(mut self, release: bool) -> Self {
+        self.release_vision = release;
+        self
     }
 
     pub fn weight_precision(mut self, p: LmWeightPrecision) -> Self {
@@ -66,6 +77,8 @@ pub struct UnlimitedOcrRunner {
     lm: Option<CompiledLm>,
     packed: Option<Arc<PackedLmWeights>>,
     loaded: bool,
+    vision_loaded: bool,
+    release_vision: bool,
 }
 
 impl UnlimitedOcrRunner {
@@ -108,6 +121,8 @@ impl UnlimitedOcrRunner {
             lm: None,
             packed: None,
             loaded: false,
+            vision_loaded: false,
+            release_vision: opts.release_vision,
         })
     }
 
@@ -168,8 +183,6 @@ impl UnlimitedOcrRunner {
         if self.loaded {
             return Ok(());
         }
-        self.encoder.load(&self.store)?;
-        self.projector.load(&self.store)?;
         let packed = Arc::new(PackedLmWeights::from_store_for_device(
             &self.store,
             &self.config,
@@ -185,6 +198,26 @@ impl UnlimitedOcrRunner {
         self.packed = Some(packed);
         self.loaded = true;
         Ok(())
+    }
+
+    /// Encode + project `images`, loading the vision weights first if needed
+    /// and dropping them afterwards under [`RunnerOptions::release_vision`].
+    fn encode(&mut self, images: &[PreprocessedImage]) -> Result<Vec<f32>> {
+        if images.is_empty() {
+            return Ok(Vec::new());
+        }
+        if !self.vision_loaded {
+            self.encoder.load(&self.store)?;
+            self.projector.load(&self.store)?;
+            self.vision_loaded = true;
+        }
+        let vision = self.encoder.encode_and_project(images, &self.projector)?;
+        if self.release_vision {
+            self.encoder = DeepEncoder::from_config(&self.config);
+            self.projector = Projector::from_config(&self.config.projector);
+            self.vision_loaded = false;
+        }
+        Ok(vision)
     }
 
     pub fn build_prompt_ids(&self, prompt: &str, images: &[PreprocessedImage]) -> Result<Vec<u32>> {
@@ -212,7 +245,6 @@ impl UnlimitedOcrRunner {
         images: &[PreprocessedImage],
         opts: &SampleOpts,
     ) -> Result<(String, Vec<u32>, usize)> {
-        self.load_weights()?;
         let prompt_ids = self.build_prompt_ids(prompt, images)?;
         let prompt_len = prompt_ids.len();
         let token_ids = self.generate_from_ids(prompt_ids, images, opts)?;
@@ -255,9 +287,10 @@ impl UnlimitedOcrRunner {
         opts: &SampleOpts,
         mut on_token: impl FnMut(u32) -> bool,
     ) -> Result<Vec<u32>> {
+        // Vision first: with `release_vision`, its weights are gone before the
+        // LM pack is built, so the two never coexist.
+        let vision = self.encode(images)?;
         self.load_weights()?;
-
-        let vision = self.encoder.encode_and_project(images, &self.projector)?;
         let lm = self.lm.as_mut().expect("lm loaded");
         let mut inputs_embeds = lm.embed_tokens(&prompt_ids)?;
         crate::embed::fuse_inputs_embeds(
@@ -294,8 +327,8 @@ impl UnlimitedOcrRunner {
         prompt_ids: &[u32],
         images: &[PreprocessedImage],
     ) -> Result<Vec<f32>> {
+        let vision = self.encode(images)?;
         self.load_weights()?;
-        let vision = self.encoder.encode_and_project(images, &self.projector)?;
         let hidden_size = self.config.hidden_size;
         let image_token_id = self.config.image_token_id;
         let lm = self.lm.as_mut().expect("lm loaded");
@@ -336,8 +369,8 @@ impl UnlimitedOcrRunner {
             !continuation.is_empty(),
             "hidden_trace needs a continuation"
         );
+        let vision = self.encode(images)?;
         self.load_weights()?;
-        let vision = self.encoder.encode_and_project(images, &self.projector)?;
         let hidden_size = self.config.hidden_size;
         let image_token_id = self.config.image_token_id;
         let lm = self.lm.as_mut().expect("lm loaded");
@@ -384,9 +417,10 @@ impl UnlimitedOcrRunner {
             "speculative decode needs the full-causal path, but sliding_window = {}",
             self.config.sliding_window
         );
+        // Vision first: with `release_vision`, its weights are gone before the
+        // LM pack is built, so the two never coexist.
+        let vision = self.encode(images)?;
         self.load_weights()?;
-
-        let vision = self.encoder.encode_and_project(images, &self.projector)?;
         let hidden_size = self.config.hidden_size;
         let image_token_id = self.config.image_token_id;
         let eos = [self.config.eos_token_id, EOS_TOKEN_ID];

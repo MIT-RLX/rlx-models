@@ -28,7 +28,8 @@ use anyhow::{Context, Result, anyhow, bail, ensure};
 use rlx_core::autoregressive::run_bucketed_kv_decode_keyed_batched;
 use rlx_core::flow_bridge::compile_options_for_profile;
 use rlx_core::flow_util::{compile_built, graph_from_built};
-use rlx_core::weight_map::WeightMap;
+use rlx_core::safetensors_checkpoint::SafetensorsCheckpoint;
+use rlx_core::weight_storage::WeightStorage;
 use rlx_flow::{CompileProfile, WeightSource};
 use rlx_runtime::attn_mask::bucket_decode_mask;
 use rlx_runtime::compile_cache::{BucketedCompileCache, CacheRunInput};
@@ -40,9 +41,11 @@ use crate::keys;
 use crate::mel::{Features, MelFrontend};
 use crate::prompt::Prompt;
 
-/// Mel-frame buckets the encoder is compiled for (5 s, 10 s, 20 s, 35 s);
-/// longer inputs round up to a multiple of the last.
-pub const MEL_BUCKETS: [usize; 4] = [512, 1024, 2048, 3504];
+/// Mel-frame buckets the encoder is compiled for (every ~5 s up to 35 s);
+/// longer inputs round up to a multiple of the last. Padded frames cost
+/// encoder time (a 25.7 s clip ran 438 frames for its 321 in a 35 s graph,
+/// 36% more); each rung costs a compile (~2 s) the first time it is used.
+pub const MEL_BUCKETS: [usize; 7] = [512, 1024, 1536, 2048, 2560, 3072, 3504];
 
 /// Encoder graphs kept compiled (most recent first).
 const RESIDENT_ENCODERS: usize = 2;
@@ -65,28 +68,139 @@ fn step_capacity(max_len: usize) -> usize {
     max_len.saturating_sub(1).next_power_of_two().max(64)
 }
 
-/// Clones tensors out of the loaded map, so graphs for several buckets can be
-/// built from it.
-struct Cloning<'a>(&'a WeightMap);
+/// Reads tensors from the mapped checkpoint on demand: graphs for several
+/// buckets are built from it without a resident copy of the model.
+///
+/// Matmul weights (the ones read transposed — nearly all the bytes) are
+/// *deferred*: the graph gets their shape only, and [`Deferred::upload`]
+/// streams them into the compiled graph one at a time, so loading never holds
+/// a second, host-side copy of the weights next to the graph's own.
+struct Mapped<'a> {
+    ckpt: &'a SafetensorsCheckpoint,
+    deferred: Vec<String>,
+}
 
-impl WeightSource for Cloning<'_> {
-    fn take(&mut self, key: &str, transpose: bool) -> Result<(Vec<f32>, Vec<usize>)> {
-        let (data, shape) = self
-            .0
-            .get(key)
-            .ok_or_else(|| anyhow!("cohere-asr: missing weight `{key}`"))?;
-        if !transpose {
-            return Ok((data.to_vec(), shape.to_vec()));
+impl<'a> Mapped<'a> {
+    fn new(ckpt: &'a SafetensorsCheckpoint) -> Self {
+        Self {
+            ckpt,
+            deferred: Vec::new(),
         }
-        // A kernel-1 conv `[out, in, 1]` transposes as `[out, in]`.
-        let &[r, c] = squeeze_trailing_ones(shape) else {
-            bail!("cohere-asr: transpose of non-2-D `{key}` {shape:?}");
-        };
-        Ok((rlx_core::weight_map::transpose_2d(data, r, c), vec![c, r]))
+    }
+
+    fn into_deferred(self) -> Deferred<'a> {
+        Deferred {
+            ckpt: self.ckpt,
+            keys: self.deferred,
+        }
+    }
+}
+
+/// Matmul weights a graph was built without, to upload after compiling.
+struct Deferred<'a> {
+    ckpt: &'a SafetensorsCheckpoint,
+    keys: Vec<String>,
+}
+
+impl Deferred<'_> {
+    /// Drop the placeholders a deferred build left in `built`, so compiling
+    /// does not try to attach them.
+    fn strip(
+        params: &mut std::collections::HashMap<String, Vec<f32>>,
+        typed: &mut Vec<(String, Vec<u8>, rlx_ir::DType)>,
+    ) {
+        params.retain(|_, v| !v.is_empty());
+        typed.retain(|(_, b, _)| !b.is_empty());
+    }
+
+    /// Read, transpose and store each deferred weight into `g`, at the width
+    /// `storage` picks for it.
+    fn upload(&self, g: &mut CompiledGraph, storage: WeightStorage) -> Result<()> {
+        for key in &self.keys {
+            let (data, _) = transposed(self.ckpt, key)?;
+            match storage.resolve(stored_dtype(self.ckpt, key)) {
+                dt @ (rlx_ir::DType::F16 | rlx_ir::DType::BF16) => {
+                    g.set_param_typed(key, &rlx_core::weight_storage::encode_f32(&data, dt), dt)
+                }
+                _ => g.set_param(key, &data),
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The dtype `key` is stored in on disk, if it is a float.
+fn stored_dtype(ckpt: &SafetensorsCheckpoint, key: &str) -> Option<rlx_ir::DType> {
+    use safetensors::Dtype;
+    match ckpt.stored_dtype(key)? {
+        Dtype::BF16 => Some(rlx_ir::DType::BF16),
+        Dtype::F16 => Some(rlx_ir::DType::F16),
+        Dtype::F32 => Some(rlx_ir::DType::F32),
+        _ => None,
+    }
+}
+
+/// A matmul weight `[out, in]` (or a kernel-1 conv `[out, in, 1]`) as `[in, out]`.
+fn transposed(ckpt: &SafetensorsCheckpoint, key: &str) -> Result<(Vec<f32>, Vec<usize>)> {
+    let (data, shape) = ckpt
+        .load_tensor_f32(key)
+        .with_context(|| format!("cohere-asr: weight `{key}`"))?;
+    let &[r, c] = squeeze_trailing_ones(&shape) else {
+        bail!("cohere-asr: transpose of non-2-D `{key}` {shape:?}");
+    };
+    Ok((rlx_core::weight_map::transpose_2d(&data, r, c), vec![c, r]))
+}
+
+impl WeightSource for Mapped<'_> {
+    fn take(&mut self, key: &str, transpose: bool) -> Result<(Vec<f32>, Vec<usize>)> {
+        if transpose {
+            let shape = self
+                .ckpt
+                .shape_of(key)
+                .ok_or_else(|| anyhow!("cohere-asr: missing weight `{key}`"))?;
+            let &[r, c] = squeeze_trailing_ones(&shape) else {
+                bail!("cohere-asr: transpose of non-2-D `{key}` {shape:?}");
+            };
+            self.deferred.push(key.to_string());
+            return Ok((Vec::new(), vec![c, r]));
+        }
+        self.ckpt
+            .load_tensor_f32(key)
+            .with_context(|| format!("cohere-asr: weight `{key}`"))
     }
 
     fn has(&self, key: &str) -> bool {
-        self.0.has(key)
+        self.ckpt.contains(key)
+    }
+
+    fn stored_dtype(&self, key: &str) -> Option<rlx_ir::DType> {
+        stored_dtype(self.ckpt, key)
+    }
+}
+
+/// How graph matmul weights are stored: `RLX_WEIGHT_STORAGE` when set, else
+/// `Auto` (the checkpoint's bf16, lossless, half the memory of f32) — except
+/// on an x86 CPU, where the half-weight matmul goes through OpenBLAS, which
+/// segfaulted on it for `rlx-lfm3-audio`; that stays f32.
+pub fn default_weight_storage(device: Device) -> WeightStorage {
+    WeightStorage::from_env().unwrap_or(if device == Device::Cpu && cfg!(target_arch = "x86_64") {
+        WeightStorage::F32
+    } else {
+        WeightStorage::Auto
+    })
+}
+
+/// Where the encoder runs when the model runs on `device`: MLX for Metal when
+/// this build has MLX, else `device` itself. On Apple GPUs the two backends
+/// split the work best: MLX ran the encoder (long matmuls over every frame)
+/// 3–4× faster than Metal, and Metal the decode step (one token, many small
+/// ops) ~5× faster than MLX. The stages exchange only host vectors (the cross
+/// K / V), so nothing is held twice.
+pub fn default_encoder_device(device: Device) -> Device {
+    if device == Device::Metal && rlx_runtime::is_available(Device::Mlx) {
+        Device::Mlx
+    } else {
+        device
     }
 }
 
@@ -144,8 +258,13 @@ pub struct AlignmentLogits {
 pub struct CohereAsr {
     cfg: CohereAsrConfig,
     frontend: MelFrontend,
+    /// Runs the decoder (and is what [`Self::device`] reports).
     device: Device,
-    weights: WeightMap,
+    /// Runs the encoder and the alignment heads ([`default_encoder_device`]).
+    encoder_device: Device,
+    /// The mapped checkpoint: tensors are read when a graph is built.
+    weights: SafetensorsCheckpoint,
+    storage: WeightStorage,
     /// `[vocab, d_dec]`: the token embedding, also the (tied) LM head.
     embed: Vec<f32>,
     prompt: Option<Prompt>,
@@ -167,8 +286,8 @@ impl CohereAsr {
             Ok(raw) => FeatureConfig::from_processor_json(&raw)?,
             Err(_) => FeatureConfig::default(),
         };
-        let (_, weights) = rlx_core::weights::open_map(dir.join("model.safetensors"))
-            .with_context(|| format!("cohere-asr: load {}", dir.display()))?;
+        let weights = SafetensorsCheckpoint::open_file(&dir.join("model.safetensors"))
+            .with_context(|| format!("cohere-asr: open {}", dir.display()))?;
         let tok_path = dir.join("tokenizer.json");
         let prompt = match std::fs::read_to_string(&tok_path) {
             Ok(raw) => Some(Prompt::from_tokenizer_json(
@@ -186,7 +305,7 @@ impl CohereAsr {
         } else {
             None
         };
-        let mut model = Self::from_weights(cfg, feat, weights, device)?;
+        let mut model = Self::from_checkpoint(cfg, feat, weights, device)?;
         model.prompt = prompt;
         #[cfg(feature = "tokenizer")]
         {
@@ -195,11 +314,12 @@ impl CohereAsr {
         Ok(model)
     }
 
-    /// Build from an in-memory weight map (tests, synthetic checkpoints).
-    pub fn from_weights(
+    /// Build from an opened checkpoint (a file, or in-memory bytes via
+    /// [`SafetensorsCheckpoint::from_bytes`]).
+    pub fn from_checkpoint(
         cfg: CohereAsrConfig,
         feat: FeatureConfig,
-        weights: WeightMap,
+        weights: SafetensorsCheckpoint,
         device: Device,
     ) -> Result<Self> {
         ensure!(
@@ -209,9 +329,8 @@ impl CohereAsr {
             cfg.encoder.num_mel_bins
         );
         let (embed, shape) = weights
-            .get(keys::DEC_EMBED)
-            .map(|(d, s)| (d.to_vec(), s.to_vec()))
-            .ok_or_else(|| anyhow!("cohere-asr: missing {}", keys::DEC_EMBED))?;
+            .load_tensor_f32(keys::DEC_EMBED)
+            .with_context(|| format!("cohere-asr: {}", keys::DEC_EMBED))?;
         let dc = &cfg.decoder;
         ensure!(
             shape == [dc.vocab_size, dc.hidden_size],
@@ -223,7 +342,9 @@ impl CohereAsr {
             frontend: MelFrontend::new(feat),
             cfg,
             device,
+            encoder_device: default_encoder_device(device),
             weights,
+            storage: default_weight_storage(device),
             embed,
             prompt: None,
             encoders: Vec::new(),
@@ -247,6 +368,53 @@ impl CohereAsr {
 
     pub fn device(&self) -> Device {
         self.device
+    }
+
+    /// Arena and weight-buffer bytes of each compiled graph, where the backend
+    /// reports them (Metal does; others give `None`).
+    pub fn graph_memory(&mut self) -> Vec<(String, Option<rlx_runtime::backend::MemoryStats>)> {
+        let mut out: Vec<_> = self
+            .encoders
+            .iter()
+            .map(|(b, g, _)| (format!("encoder[{b}]"), g.memory_stats()))
+            .collect();
+        if let Some(slot) = self.step.as_mut()
+            && let Some(g) = slot.cache.compiled_for_key_mut(0)
+        {
+            out.push(("decode step".into(), g.memory_stats()));
+        }
+        out
+    }
+
+    /// The device the encoder and the alignment heads run on.
+    pub fn encoder_device(&self) -> Device {
+        self.encoder_device
+    }
+
+    /// Run the encoder (and the alignment heads) on `device` from the next
+    /// encode on.
+    pub fn set_encoder_device(&mut self, device: Device) -> Result<()> {
+        rlx_core::validate_standard_device("cohere-asr", device)?;
+        ensure!(
+            rlx_runtime::is_available(device),
+            "cohere-asr: device {device:?} is not available in this build"
+        );
+        self.encoder_device = device;
+        self.encoders.clear();
+        Ok(())
+    }
+
+    /// How graph matmul weights are stored ([`default_weight_storage`]).
+    pub fn weight_storage(&self) -> WeightStorage {
+        self.storage
+    }
+
+    /// Store graph matmul weights as `storage` from the next graph built on
+    /// (compiled graphs are dropped).
+    pub fn set_weight_storage(&mut self, storage: WeightStorage) {
+        self.storage = storage;
+        self.encoders.clear();
+        self.step = None;
     }
 
     /// Prompt vocabulary from `tokenizer.json`, if one was loaded.
@@ -307,10 +475,13 @@ impl CohereAsr {
         let (_, g, outs) = &mut self.encoders[idx];
         let names: Vec<String> = (0..=stages).map(graph::subsampling_mask_name).collect();
         let key_mask = masks[stages].clone();
+        let (rope_cos, rope_sin) = graph::rope_tables(e.rope_theta, e.head_dim, 0, t);
         let mut inputs: Vec<(&str, &[f32])> = vec![
             ("mel", &mel),
             ("key_mask", &key_mask),
             ("frame_mask", &key_mask),
+            ("rope_cos", &rope_cos),
+            ("rope_sin", &rope_sin),
         ];
         for (n, m) in names.iter().zip(&masks) {
             inputs.push((n, m));
@@ -358,12 +529,27 @@ impl CohereAsr {
         self.encoders.truncate(RESIDENT_ENCODERS - 1);
         let a = &self.cfg.alignment;
         let taps = [a.word_timestamp_layer, a.word_boundary_layer];
-        let (built, outs) =
-            graph::build_encoder(&self.cfg, &mut Cloning(&self.weights), bucket, &taps)?;
-        let device = self.device;
-        let g = rlx_runtime::with_param_sharing_scope(&self.share_scope, || {
+        let mut src = Mapped::new(&self.weights);
+        let (mut built, outs) =
+            graph::build_encoder(&self.cfg, &mut src, self.storage, bucket, &taps)?;
+        let deferred = src.into_deferred();
+        Deferred::strip(&mut built.params, &mut built.typed_params);
+        let device = self.encoder_device;
+        let mut g = rlx_runtime::with_param_sharing_scope(&self.share_scope, || {
             compile_built(built, device)
         })?;
+        // Every bucket's graph has the same params: on MLX borrow a resident
+        // graph's arrays (all of them, refcounted) instead of uploading a
+        // second copy. Metal already shares by the scope above, and keeps
+        // small params inline per graph, so it uploads as usual.
+        let shared = device == Device::Mlx
+            && self
+                .encoders
+                .first()
+                .is_some_and(|(_, prev, _)| g.share_params_from(prev));
+        if !shared {
+            deferred.upload(&mut g, self.storage)?;
+        }
         self.encoders.insert(0, (bucket, g, outs));
         Ok(0)
     }
@@ -374,7 +560,8 @@ impl CohereAsr {
         &self.embed[tok as usize * d..(tok as usize + 1) * d]
     }
 
-    /// Tied LM head over one hidden row.
+    /// Tied LM head over one hidden row, on the host (the decode step graph
+    /// applies its own; this serves [`Self::decode_full`]'s hidden states).
     pub fn logits(&self, hidden: &[f32]) -> Vec<f32> {
         let dc = &self.cfg.decoder;
         let mut out = vec![0f32; dc.vocab_size];
@@ -406,29 +593,31 @@ impl CohereAsr {
             prompt_ids.len()
         );
         let mut kv = self.start(max_length);
-        let mut hidden = Vec::new();
+        let mut logits = Vec::new();
         for &tok in prompt_ids {
-            hidden = self.step(enc, &mut kv, tok, max_length)?;
+            logits = self.step(enc, &mut kv, tok, max_length)?;
         }
         let mut seq = prompt_ids.to_vec();
         loop {
-            let next = argmax(&self.logits(&hidden));
+            let next = argmax(&logits);
             seq.push(next);
             if next == self.cfg.eos_token_id || seq.len() >= max_length {
                 break;
             }
-            hidden = self.step(enc, &mut kv, next, max_length)?;
+            logits = self.step(enc, &mut kv, next, max_length)?;
         }
         Ok(seq)
     }
 
-    /// Hidden rows (`[len · d_dec]`) of feeding `ids` one by one through the
-    /// KV-cached step graph — what [`Self::generate`] computes, for every
-    /// position, to compare with [`Self::decode_full`].
+    /// Next-token logits (`[len · vocab]`) of feeding `ids` one by one through
+    /// the KV-cached step graph — what [`Self::generate`] computes, for every
+    /// position, to compare with [`Self::decode_full`] (through
+    /// [`Self::logits`]).
     pub fn decode_steps(&mut self, enc: &Encoded, ids: &[u32]) -> Result<Vec<f32>> {
-        let max_length = ids.len() + 1;
+        // `generate`'s capacity, so its step graph is reused.
+        let max_length = (ids.len() + 1).max(DEFAULT_MAX_LENGTH);
         let mut kv = self.start(max_length);
-        let mut out = Vec::with_capacity(ids.len() * self.cfg.decoder.hidden_size);
+        let mut out = Vec::with_capacity(ids.len() * self.cfg.decoder.vocab_size);
         for &tok in ids {
             out.extend(self.step(enc, &mut kv, tok, max_length)?);
         }
@@ -445,7 +634,7 @@ impl CohereAsr {
         }
     }
 
-    /// Feed one token; returns the final-norm hidden row and appends its K / V.
+    /// Feed one token; returns its next-token logits and appends its K / V.
     fn step(
         &mut self,
         enc: &Encoded,
@@ -479,12 +668,20 @@ impl CohereAsr {
         let options = compile_options_for_profile(&CompileProfile::encoder(), self.device);
         let slot = self.step.as_mut().unwrap();
         if slot.cache.compiled_count() == 0 {
-            let built =
-                graph::build_decode_step(&self.cfg, &mut Cloning(&self.weights), capacity, src)?;
+            let mut source = Mapped::new(&self.weights);
+            let mut built =
+                graph::build_decode_step(&self.cfg, &mut source, self.storage, capacity, src)?;
+            let deferred = source.into_deferred();
+            Deferred::strip(&mut built.params, &mut built.typed_params);
+            // `into_graph_parts` drops typed params; this graph has none left
+            // after the strip (its matmul weights are all deferred).
+            debug_assert!(built.typed_params.is_empty());
             let parts = graph_from_built(built)?;
-            slot.cache
+            let (_, g) = slot
+                .cache
                 .ensure_graph_with_params(past as u64, |_| parts, &options)
                 .ok_or_else(|| anyhow!("cohere-asr: position {past} outside the step graph"))?;
+            deferred.upload(g, self.storage)?;
             slot.bound = None;
         }
         if slot.bound != Some(enc.id) {
@@ -539,6 +736,20 @@ impl CohereAsr {
         Ok(hidden)
     }
 
+    /// Compile a graph built from a deferring [`Mapped`], then stream its
+    /// matmul weights in.
+    fn compile_deferred(
+        &self,
+        mut built: rlx_flow::BuiltModel,
+        deferred: Deferred<'_>,
+        device: Device,
+    ) -> Result<CompiledGraph> {
+        Deferred::strip(&mut built.params, &mut built.typed_params);
+        let mut g = compile_built(built, device)?;
+        deferred.upload(&mut g, self.storage)?;
+        Ok(g)
+    }
+
     /// Teacher-forced decoder hidden states for every position of `ids`
     /// (`[len · d_dec]`) in one causal pass, compiled for this call: the
     /// independent spelling of [`Self::generate`]'s step path.
@@ -548,13 +759,10 @@ impl CohereAsr {
         for &t in ids {
             embeds.extend_from_slice(self.embed_row(t));
         }
-        let built = graph::build_decoder_full(
-            &self.cfg,
-            &mut Cloning(&self.weights),
-            ids.len(),
-            enc.frames,
-        )?;
-        let mut g = compile_built(built, self.device)?;
+        let mut src = Mapped::new(&self.weights);
+        let built =
+            graph::build_decoder_full(&self.cfg, &mut src, self.storage, ids.len(), enc.frames)?;
+        let g = &mut self.compile_deferred(built, src.into_deferred(), self.device)?;
         let mask = vec![1f32; enc.frames];
         g.run(&[
             ("embeds", embeds.as_slice()),
@@ -570,9 +778,10 @@ impl CohereAsr {
     pub fn alignment_logits(&mut self, enc: &Encoded) -> Result<AlignmentLogits> {
         let e = &self.cfg.encoder;
         let f = &enc.features;
+        let mut src = Mapped::new(&self.weights);
         let built =
-            graph::build_alignment(&self.cfg, &mut Cloning(&self.weights), enc.frames, f.frames)?;
-        let mut g = compile_built(built, self.device)?;
+            graph::build_alignment(&self.cfg, &mut src, self.storage, enc.frames, f.frames)?;
+        let g = &mut self.compile_deferred(built, src.into_deferred(), self.encoder_device)?;
         let mask: Vec<f32> = (0..f.frames)
             .map(|i| f32::from(u8::from(i < f.valid)))
             .collect();
@@ -680,6 +889,8 @@ mod tests {
         assert_eq!(mel_bucket(1), 512);
         assert_eq!(mel_bucket(512), 512);
         assert_eq!(mel_bucket(513), 1024);
+        // 25.7 s: 2571 frames, 3072 (19% padding) rather than 3504.
+        assert_eq!(mel_bucket(2571), 3072);
         // 35 s at hop 160: 1 + 560000 / 160 frames.
         assert_eq!(mel_bucket(3501), 3504);
         assert_eq!(mel_bucket(3505), 7008);

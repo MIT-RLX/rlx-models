@@ -18,7 +18,10 @@
 //! graph, and only indices come back. Plugged into colmap-rs through its
 //! `SimilarityBackend` (feature `colmap-rs`).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+
+use rayon::prelude::*;
 use std::sync::{Arc, Mutex};
 
 use colmap_rs::feature::matcher::{NearestNeighbors, SimilarityBackend};
@@ -35,6 +38,9 @@ const BUCKET: usize = 1024;
 pub struct RlxSimilarity {
     device: Device,
     graphs: Mutex<HashMap<(usize, usize, usize), Arc<Mutex<CompiledGraph>>>>,
+    /// Metal with 128-d descriptors: the fused kernel of
+    /// [`crate::baselines::metal_nn`] instead of GEMM + top-k + argmax.
+    fused: bool,
 }
 
 impl RlxSimilarity {
@@ -42,7 +48,14 @@ impl RlxSimilarity {
         Self {
             device,
             graphs: Mutex::new(HashMap::new()),
+            fused: true,
         }
+    }
+
+    /// Whether the fused Metal kernel may be used (on by default).
+    pub fn with_fused(mut self, fused: bool) -> Self {
+        self.fused = fused;
+        self
     }
 
     fn graph(&self, n: usize, m: usize, dim: usize) -> Arc<Mutex<CompiledGraph>> {
@@ -51,15 +64,39 @@ impl RlxSimilarity {
             .unwrap()
             .entry((n, m, dim))
             .or_insert_with(|| {
+                #[cfg(all(feature = "metal", target_vendor = "apple"))]
+                if self.fused
+                    && self.device == Device::Metal
+                    && dim == crate::baselines::metal_nn::DIM
+                {
+                    use crate::baselines::metal_nn::{OP_COLS, OP_ROWS, register};
+                    register();
+                    let mut g = Graph::new("orthoslam_sift_match_fused");
+                    let a = g.input("a", Shape::new(&[n, dim], DType::F32));
+                    let b = g.input("b", Shape::new(&[m, dim], DType::F32));
+                    let r = g.custom_op(OP_ROWS, vec![], vec![a, b]);
+                    let c = g.custom_op(OP_COLS, vec![], vec![r, a, b]);
+                    // only the 2 n row indices and m column indices come back
+                    let rows = g.narrow_(r, 0, 0, 2 * n);
+                    g.set_outputs(vec![rows, c]);
+                    return Arc::new(Mutex::new(Session::new(self.device).compile(g)));
+                }
                 let mut g = Graph::new("orthoslam_sift_match");
+                // one GEMM: row top-2, and the column-wise best match as an
+                // argmax over its rows (no transpose of the n x m product)
                 let a = g.input("a", Shape::new(&[n, dim], DType::F32));
-                let at = g.input("at", Shape::new(&[dim, n], DType::F32));
                 let b = g.input("b", Shape::new(&[m, dim], DType::F32));
-                let bt = g.input("bt", Shape::new(&[dim, m], DType::F32));
+                let bt = g.transpose_(b, vec![1, 0]);
                 let s = g.mm(a, bt);
-                let st = g.mm(b, at);
                 let rows = g.add_node(Op::TopK { k: 2 }, vec![s], Shape::new(&[n, 2], DType::F32));
-                let cols = g.add_node(Op::TopK { k: 1 }, vec![st], Shape::new(&[m, 1], DType::F32));
+                let cols = g.add_node(
+                    Op::ArgMax {
+                        axis: 0,
+                        keep_dim: false,
+                    },
+                    vec![s],
+                    Shape::new(&[m], DType::F32),
+                );
                 g.set_outputs(vec![rows, cols]);
                 Arc::new(Mutex::new(Session::new(self.device).compile(g)))
             })
@@ -68,21 +105,15 @@ impl RlxSimilarity {
 }
 
 /// `rows x dim` row-major data padded to `padded` rows with a vector whose
-/// similarity to any non-negative descriptor is negative.
-fn pad(x: &[f32], rows: usize, padded: usize, dim: usize) -> Vec<f32> {
+/// similarity to any non-negative descriptor is negative; borrowed when no
+/// padding is needed.
+fn pad(x: &[f32], rows: usize, padded: usize, dim: usize) -> Cow<'_, [f32]> {
+    if rows == padded {
+        return Cow::Borrowed(&x[..rows * dim]);
+    }
     let mut v = x[..rows * dim].to_vec();
     v.resize(padded * dim, -1.0 / (dim as f32).sqrt());
-    v
-}
-
-fn transpose(x: &[f32], rows: usize, dim: usize) -> Vec<f32> {
-    let mut t = vec![0.0; x.len()];
-    for r in 0..rows {
-        for c in 0..dim {
-            t[c * rows + r] = x[r * dim + c];
-        }
-    }
-    t
+    Cow::Owned(v)
 }
 
 fn dot(a: &[f32], b: &[f32]) -> f32 {
@@ -103,16 +134,13 @@ impl SimilarityBackend for RlxSimilarity {
             m.div_ceil(BUCKET).max(1) * BUCKET,
         );
         let (ap, bp) = (pad(a, n, pn, dim), pad(b, m, pm, dim));
-        let (at, bt) = (transpose(&ap, pn, dim), transpose(&bp, pm, dim));
         let graph = self.graph(pn, pm, dim);
-        let out = graph
-            .lock()
-            .unwrap()
-            .run(&[("a", &ap), ("at", &at), ("b", &bp), ("bt", &bt)]);
+        let out = graph.lock().unwrap().run(&[("a", &ap), ("b", &bp)]);
         let row = |i: usize| &a[i * dim..(i + 1) * dim];
         let col = |j: usize| &b[j * dim..(j + 1) * dim];
         // similarities of the chosen pairs are recomputed exactly on the host
         let rows = (0..n)
+            .into_par_iter()
             .map(|i| {
                 let (j1, j2) = (out[0][2 * i] as usize, out[0][2 * i + 1] as usize);
                 let s1 = if j1 < m {

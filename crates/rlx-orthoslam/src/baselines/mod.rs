@@ -28,6 +28,8 @@ pub mod kdtree;
 pub mod kume;
 pub mod larsson;
 pub mod mao;
+#[cfg(all(feature = "metal", target_vendor = "apple"))]
+pub mod metal_nn;
 pub mod odometry;
 pub mod orbslam3;
 pub mod orthotrack;

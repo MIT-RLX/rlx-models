@@ -18,7 +18,7 @@
 //!
 //! ```sh
 //! cargo run -p rlx-cohere-asr --release --example bench -- \
-//!     weights/asr/cohere-transcribe-2.0-nano [cpu|metal|…] WAV…
+//!     weights/asr/cohere-transcribe-2.0-nano [cpu|metal|…] [--encoder-device DEV] WAV…
 //! ```
 
 use std::time::Instant;
@@ -38,6 +38,12 @@ fn main() -> Result<()> {
         _ => rlx_runtime::Device::Cpu,
     };
     let mut model = CohereAsr::open(&dir, device)?;
+    if let Some(i) = rest.iter().position(|a| a == "--encoder-device") {
+        anyhow::ensure!(i + 1 < rest.len(), "--encoder-device needs a value");
+        let d = rlx_cli::parse_device(&rest[i + 1])?;
+        rest.drain(i..i + 2);
+        model.set_encoder_device(d)?;
+    }
     let prompt = model
         .prompt()
         .context("tokenizer.json needed")?

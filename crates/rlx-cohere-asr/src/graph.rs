@@ -32,9 +32,10 @@
 use std::collections::HashMap;
 
 use anyhow::{Result, anyhow};
+use rlx_core::weight_storage::{WeightStorage, encode_f32};
 use rlx_flow::{BuiltModel, CompileProfile, WeightSource};
 use rlx_ir::hir::{FusionPolicy, HirGraphExt, HirModule, HirMut, HirNodeId};
-use rlx_ir::op::{MaskKind, Op, PadMode};
+use rlx_ir::op::{Activation, MaskKind, Op, PadMode};
 use rlx_ir::ops::attention::attention_kind_op;
 use rlx_ir::{DType, Shape};
 
@@ -78,6 +79,13 @@ struct Builder<'a> {
     hir: &'a mut HirModule,
     params: &'a mut HashMap<String, Vec<f32>>,
     w: &'a mut dyn WeightSource,
+    storage: WeightStorage,
+    /// Matmul weights kept at a half width (`storage`): name, bytes, dtype.
+    typed: Vec<(String, Vec<u8>, DType)>,
+    /// One node per distinct scalar and per zero-bias width: the 48-layer
+    /// encoder must stay under MLX's compile limit (5000 nodes).
+    scalars: HashMap<u32, HirNodeId>,
+    zero_betas: HashMap<usize, HirNodeId>,
 }
 
 impl Builder<'_> {
@@ -106,9 +114,24 @@ impl Builder<'_> {
             .collect()
     }
 
+    /// A matmul weight, transposed to `[in, out]`, at the width `storage`
+    /// picks for it (a bf16 checkpoint stays bf16 under `Auto`: lossless,
+    /// half the memory; every backend's matmul widens it and computes in f32).
+    fn load_matmul(&mut self, key: &str) -> Result<HirNodeId> {
+        let (data, shape) = self.w.take(key, true)?;
+        let dt = self.storage.resolve(self.w.stored_dtype(key));
+        if matches!(dt, DType::F16 | DType::BF16) {
+            let id = self.hir.param(key, Shape::new(&shape, dt));
+            self.typed
+                .push((key.to_string(), encode_f32(&data, dt), dt));
+            return Ok(id);
+        }
+        Ok(self.register(key, data, &shape))
+    }
+
     /// `x · Wᵀ (+ b)` for an `nn.Linear` weight `[out, in]`.
     fn linear(&mut self, x: HirNodeId, pfx: &str, bias: bool) -> Result<HirNodeId> {
-        let wt = self.load(&format!("{pfx}.weight"), true)?;
+        let wt = self.load_matmul(&format!("{pfx}.weight"))?;
         let y = self.g().mm(x, wt);
         if !bias {
             return Ok(y);
@@ -120,7 +143,7 @@ impl Builder<'_> {
     /// A kernel-1 `Conv1d` (`[out, in, 1]`) over channels-last `x`, as a
     /// linear (the source transposes it as the 2-D `[out, in]`).
     fn pointwise(&mut self, x: HirNodeId, pfx: &str, bias: bool) -> Result<HirNodeId> {
-        let wt = self.load(&format!("{pfx}.weight"), true)?;
+        let wt = self.load_matmul(&format!("{pfx}.weight"))?;
         let y = self.g().mm(x, wt);
         if !bias {
             return Ok(y);
@@ -133,7 +156,14 @@ impl Builder<'_> {
     fn rms(&mut self, x: HirNodeId, key: &str, eps: f32) -> Result<HirNodeId> {
         let gamma = self.load(key, false)?;
         let width = self.dims(gamma)[0];
-        let beta = self.register(&format!("{key}.zero_beta"), vec![0.0; width], &[width]);
+        let beta = match self.zero_betas.get(&width) {
+            Some(&b) => b,
+            None => {
+                let b = self.register(&format!("_zero_beta.{width}"), vec![0.0; width], &[width]);
+                self.zero_betas.insert(width, b);
+                b
+            }
+        };
         Ok(self.g().rms_norm(x, gamma, beta, eps))
     }
 
@@ -158,17 +188,18 @@ impl Builder<'_> {
     fn glu(&mut self, x: HirNodeId, d: usize) -> HirNodeId {
         let a = self.g().narrow_(x, 2, 0, d);
         let b = self.g().narrow_(x, 2, d, d);
-        let neg = self.g().neg(b);
-        let e = self.g().exp(neg);
-        let one = self.scalar(1.0);
-        let den = self.g().add(e, one);
-        let gate = self.g().recip(den);
+        let shape = self.hir.node(b).shape.clone();
+        let gate = self.g().activation(Activation::Sigmoid, b, shape);
         self.g().mul(a, gate)
     }
 
     fn scalar(&mut self, v: f32) -> HirNodeId {
-        let key = format!("_scalar.{}", self.params.len());
-        self.register(&key, vec![v], &[1])
+        if let Some(&id) = self.scalars.get(&v.to_bits()) {
+            return id;
+        }
+        let id = self.register(&format!("_scalar.{v:?}"), vec![v], &[1]);
+        self.scalars.insert(v.to_bits(), id);
+        id
     }
 
     /// `Conv` over `[1, c_in, h, w]` with explicit zero padding
@@ -254,12 +285,16 @@ pub fn subsampling_mask_name(stage: usize) -> String {
 /// Encoder over `mel` `[1, mel_frames, n_mels]` (time-major, as
 /// `input_features`). Inputs besides `mel`: `mask_0..=mask_S` `[1, 1, n, 1]`
 /// (frame validity before the subsampler and after each of its stages),
-/// `key_mask` `[1, T]` and `frame_mask` `[1, T, 1]` (encoder frame validity).
-/// `taps` are encoder blocks whose outputs (before the final norm) are
+/// `key_mask` `[1, T]` and `frame_mask` `[1, T, 1]` (encoder frame validity),
+/// `rope_cos` / `rope_sin` `[T, head_dim / 2]` ([`rope_tables`] from 0). The
+/// rotary tables are inputs, not params, so every bucket's graph has the same
+/// params and a new one can share a resident one's weights. `taps` are
+/// encoder blocks whose outputs (before the final norm) are
 /// returned too.
 pub fn build_encoder(
     cfg: &CohereAsrConfig,
     w: &mut dyn WeightSource,
+    storage: WeightStorage,
     mel_frames: usize,
     taps: &[usize],
 ) -> Result<(BuiltModel, EncoderOutputs)> {
@@ -281,17 +316,20 @@ pub fn build_encoder(
         .collect();
     let key_mask = hir.input("key_mask", Shape::new(&[1, t], f));
     let frame_mask = hir.input("frame_mask", Shape::new(&[1, t, 1], f));
+    let half = e.head_dim / 2;
+    let cos = hir.input("rope_cos", Shape::new(&[t, half], f));
+    let sin = hir.input("rope_sin", Shape::new(&[t, half], f));
 
     let mut b = Builder {
         hir: &mut hir,
         params: &mut params,
         w,
+        storage,
+        typed: Vec::new(),
+        scalars: HashMap::new(),
+        zero_betas: HashMap::new(),
     };
     let x = subsample(&mut b, e, mel, &masks, &lens)?;
-    let (cos, sin) = rope_tables(e.rope_theta, e.head_dim, 0, t);
-    let half = e.head_dim / 2;
-    let cos = b.register(&format!("_enc.rope_cos.{t}"), cos, &[t, half]);
-    let sin = b.register(&format!("_enc.rope_sin.{t}"), sin, &[t, half]);
 
     let mut x = x;
     let mut tapped = Vec::new();
@@ -305,6 +343,7 @@ pub fn build_encoder(
     let states = b.linear(hidden, keys::DEC_BRIDGE, false)?;
     let cross = cross_kv(&mut b, &cfg.decoder, states, t)?;
 
+    let typed = std::mem::take(&mut b.typed);
     hir.outputs = vec![hidden];
     for (k, v) in cross {
         hir.outputs.push(k);
@@ -320,8 +359,9 @@ pub fn build_encoder(
         tap_idx.push(first_tap + tap_idx.len());
         hir.outputs.push(*id);
     }
-    let built =
+    let mut built =
         rlx_core::flow_util::built_from_hir_with_profile(hir, params, CompileProfile::encoder())?;
+    built.typed_params = typed;
     Ok((
         built,
         EncoderOutputs {
@@ -610,11 +650,12 @@ fn decoder_layer_tail(
 /// ([`rlx_runtime::attn_mask::bucket_decode_mask`]) and `past_k_i` /
 /// `past_v_i` `[1, past, kv_dim]`. [`SRC_MASK_PARAM`] and the cross K / V
 /// ([`cross_kv_param_names`]) are parameters set once per utterance.
-/// Outputs: hidden `[1, 1, d]` after the final norm, then per layer
+/// Outputs: next-token logits `[1, 1, vocab]` (tied LM head), then per layer
 /// `concat(past, new)` K and V.
 pub fn build_decode_step(
     cfg: &CohereAsrConfig,
     w: &mut dyn WeightSource,
+    storage: WeightStorage,
     past: usize,
     src: usize,
 ) -> Result<BuiltModel> {
@@ -650,6 +691,10 @@ pub fn build_decode_step(
         hir: &mut hir,
         params: &mut params,
         w,
+        storage,
+        typed: Vec::new(),
+        scalars: HashMap::new(),
+        zero_betas: HashMap::new(),
     };
     let mut x = x;
     let mut new_kv = Vec::with_capacity(n);
@@ -675,12 +720,20 @@ pub fn build_decode_step(
         )?;
     }
     let hidden = b.rms(x, keys::DEC_FINAL_NORM, dc.rms_norm_eps)?;
-    hir.outputs = vec![hidden];
+    // The tied LM head on the device: the host would read the whole
+    // `[vocab, d]` table every token.
+    let head = b.load_matmul(keys::DEC_EMBED)?;
+    let logits = b.g().mm(hidden, head);
+    let typed = std::mem::take(&mut b.typed);
+    hir.outputs = vec![logits];
     for (k, v) in new_kv {
         hir.outputs.push(k);
         hir.outputs.push(v);
     }
-    rlx_core::flow_util::built_from_hir_with_profile(hir, params, CompileProfile::encoder())
+    let mut built =
+        rlx_core::flow_util::built_from_hir_with_profile(hir, params, CompileProfile::encoder())?;
+    built.typed_params = typed;
+    Ok(built)
 }
 
 /// Teacher-forced causal decoder over a whole prefix.
@@ -692,6 +745,7 @@ pub fn build_decode_step(
 pub fn build_decoder_full(
     cfg: &CohereAsrConfig,
     w: &mut dyn WeightSource,
+    storage: WeightStorage,
     len: usize,
     src: usize,
 ) -> Result<BuiltModel> {
@@ -710,6 +764,10 @@ pub fn build_decoder_full(
         hir: &mut hir,
         params: &mut params,
         w,
+        storage,
+        typed: Vec::new(),
+        scalars: HashMap::new(),
+        zero_betas: HashMap::new(),
     };
     let states = b.linear(enc, keys::DEC_BRIDGE, false)?;
     let cross = cross_kv(&mut b, dc, states, src)?;
@@ -737,8 +795,12 @@ pub fn build_decoder_full(
         )?;
     }
     let hidden = b.rms(x, keys::DEC_FINAL_NORM, dc.rms_norm_eps)?;
+    let typed = std::mem::take(&mut b.typed);
     hir.outputs = vec![hidden];
-    rlx_core::flow_util::built_from_hir_with_profile(hir, params, CompileProfile::encoder())
+    let mut built =
+        rlx_core::flow_util::built_from_hir_with_profile(hir, params, CompileProfile::encoder())?;
+    built.typed_params = typed;
+    Ok(built)
 }
 
 /// The word timestamp (CTC) head and the word boundary head.
@@ -751,6 +813,7 @@ pub fn build_decoder_full(
 pub fn build_alignment(
     cfg: &CohereAsrConfig,
     w: &mut dyn WeightSource,
+    storage: WeightStorage,
     t: usize,
     mel_frames: usize,
 ) -> Result<BuiltModel> {
@@ -768,6 +831,10 @@ pub fn build_alignment(
         hir: &mut hir,
         params: &mut params,
         w,
+        storage,
+        typed: Vec::new(),
+        scalars: HashMap::new(),
+        zero_betas: HashMap::new(),
     };
 
     let ctc = b.pointwise(ts, &keys::ctc_head(a.word_timestamp_layer), true)?;
@@ -869,6 +936,10 @@ pub fn build_alignment(
     let y = b.g().mul(y, mask);
     let boundary = b.g().transpose_(y, vec![0, 2, 1]);
 
+    let typed = std::mem::take(&mut b.typed);
     hir.outputs = vec![ctc, boundary];
-    rlx_core::flow_util::built_from_hir_with_profile(hir, params, CompileProfile::encoder())
+    let mut built =
+        rlx_core::flow_util::built_from_hir_with_profile(hir, params, CompileProfile::encoder())?;
+    built.typed_params = typed;
+    Ok(built)
 }

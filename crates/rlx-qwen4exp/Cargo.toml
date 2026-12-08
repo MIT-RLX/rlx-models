@@ -45,8 +45,11 @@ tokenizer = ["rlx-core/tokenizer"]
 # image encode, embedding splice, 3-D M-RoPE. Off by default so a text-only
 # build does not pay for the convolution and image-preprocessing code.
 vision = []
-metal = ["rlx-runtime/metal"]
-mlx = ["rlx-runtime/mlx"]
+# Forwarded to rlx-llada2 too: it registers the GPU kernel of the MoE router
+# (`group_limited_gate`). Without it the router falls back to its CPU kernel,
+# a GPU -> host round trip at every one of the 40 layers, every token.
+metal = ["rlx-runtime/metal", "rlx-llada2/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-llada2/mlx"]
 cuda = ["rlx-runtime/cuda"]
 rocm = ["rlx-runtime/rocm"]
 gpu = ["rlx-runtime/gpu"]

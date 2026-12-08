@@ -19,10 +19,7 @@
 use crate::compile_support::lm_runtime_guard_for_pack;
 use crate::config::UnlimitedOcrConfig;
 use crate::expert_pack::PackedLmWeights;
-use crate::lm_graph::{
-    build_unlimited_ocr_decode_built_from_pack_ext, build_unlimited_ocr_decode_chunk_built,
-    build_unlimited_ocr_prefill_built_from_pack_ext, compute_rope_slice,
-};
+use crate::lm_graph::{SharedTypedParams, compute_rope_slice, decode_parts, prefill_parts};
 use anyhow::{Context, Result, ensure};
 use rlx_core::flow_util::compile_built;
 use rlx_flow::BuiltModel;
@@ -164,10 +161,22 @@ impl CompiledLm {
     /// One prefill graph plus a decode graph per KV bucket — a 30 000-token
     /// Unlimited-SVG document crosses 117 buckets — would otherwise each hold
     /// their own copy of the weights.
-    fn compile(&self, built: BuiltModel) -> Result<CompiledGraph> {
+    ///
+    /// The packed weights come in as references to the pack's own buffers and
+    /// are attached here, never copied into the [`BuiltModel`]: a copy would be
+    /// the whole pack (3.4 GB at Q8_0) once per bucket, for nothing — inside the
+    /// scope, a weight already resident is not uploaded again.
+    fn compile(&self, parts: (BuiltModel, SharedTypedParams)) -> Result<CompiledGraph> {
+        let (built, shared) = parts;
         let device = self.device;
         lm_runtime_guard_for_pack(device, &self.weights, || {
-            rlx_runtime::with_param_sharing_scope(&self.scope, || compile_built(built, device))
+            rlx_runtime::with_param_sharing_scope(&self.scope, || {
+                let mut compiled = compile_built(built, device)?;
+                for (name, bytes, dtype) in &shared {
+                    compiled.set_param_typed(name, bytes, *dtype);
+                }
+                Ok(compiled)
+            })
         })
     }
 
@@ -211,13 +220,7 @@ impl CompiledLm {
     fn ensure_prefill(&mut self, seq: usize, with_hidden: bool) -> Result<&CompiledGraph> {
         let key = (seq, with_hidden);
         if !self.prefill.contains_key(&key) {
-            let built = build_unlimited_ocr_prefill_built_from_pack_ext(
-                &self.config,
-                &self.weights,
-                1,
-                seq,
-                with_hidden,
-            )?;
+            let built = prefill_parts(&self.config, &self.weights, 1, seq, with_hidden)?;
             let compiled = self.compile(built)?;
             self.prefill.insert(key, compiled);
         }
@@ -226,12 +229,14 @@ impl CompiledLm {
 
     fn ensure_decode(&mut self, past_seq: usize) -> Result<&CompiledGraph> {
         if !self.decode.contains_key(&past_seq) {
-            let built = build_unlimited_ocr_decode_built_from_pack_ext(
+            let built = decode_parts(
                 &self.config,
                 &self.weights,
                 1,
                 past_seq,
+                1,
                 self.window().is_none(),
+                false,
             )?;
             let compiled = self.compile(built)?;
             self.decode.insert(past_seq, compiled);
@@ -703,15 +708,7 @@ impl CompiledLm {
 
         let key = (cap, n, with_hidden);
         if !self.chunk.contains_key(&key) {
-            let built = build_unlimited_ocr_decode_chunk_built(
-                &self.config,
-                &self.weights,
-                1,
-                cap,
-                n,
-                true,
-                with_hidden,
-            )?;
+            let built = decode_parts(&self.config, &self.weights, 1, cap, n, true, with_hidden)?;
             let compiled = self.compile(built)?;
             self.chunk.insert(key, compiled);
         }

@@ -132,9 +132,15 @@ runs; binary: with `COLMAP_RS_BIN`).
 
 In-process, `--device metal` (or another RLX GPU) runs colmap-rs's descriptor
 matching on the GPU (`baselines::rlx_matcher`, colmap-rs's
-`SimilarityBackend`): at the benchmark's 8192 features per view one pair takes
-0.025 s on Metal against 0.069 s for colmap-rs's CPU GEMM, with identical
-nearest neighbours (`colmap_rs_matcher_backends`). `colmap_rs_stage_timings`
+`SimilarityBackend`, only indices come back). On Metal the GEMM, the
+per-row top-2 and the per-column best match run as one fused kernel
+(`baselines::metal_nn`, an `Op::Custom` registered through RLX's
+`MetalGpuKernel` seam), so the `n x m` similarity matrix is never stored;
+other devices use GEMM + top-k + argmax graphs. At the benchmark's 8192
+features per view one pair takes about 8 ms on Metal (best of 10; the
+unfused graph 9-11 ms, colmap-rs's CPU GEMM 60-90 ms), with nearest
+neighbours identical to the CPU's (`colmap_rs_matcher_backends`).
+`rlx_matching_cost_breakdown` times the pieces. `colmap_rs_stage_timings`
 times extraction, matching and mapping on a 36-view survey.
 
 ## Verification

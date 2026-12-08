@@ -32,6 +32,9 @@ OPTIONS:
   --mode <MODE>       verbatim (keeps fillers, repetitions) | clean (default verbatim)
   --max-length <N>    prompt + generated tokens per 35 s chunk (default 512)
   --device <NAME>     cpu | metal | mlx | cuda | rocm | gpu | vulkan (default cpu)
+  --encoder-device <NAME>
+                      run the encoder elsewhere (default: mlx when --device metal
+                      and this build has MLX — faster there; else --device)
   -h, --help          show this help
 ";
 
@@ -40,6 +43,7 @@ fn main() -> Result<()> {
     let mut weights: Option<PathBuf> = None;
     let mut wav: Option<PathBuf> = None;
     let mut device = "cpu".to_string();
+    let mut encoder_device: Option<String> = None;
     let mut opts = TranscribeOptions::default();
     let mut i = 0;
     while i < args.len() {
@@ -47,6 +51,7 @@ fn main() -> Result<()> {
             "--weights" => weights = Some(req(&args, &mut i)?.into()),
             "--wav" => wav = Some(req(&args, &mut i)?.into()),
             "--device" => device = req(&args, &mut i)?,
+            "--encoder-device" => encoder_device = Some(req(&args, &mut i)?),
             "--language" => opts.language = Some(req(&args, &mut i)?),
             "--mode" => opts.mode = req(&args, &mut i)?,
             "--max-length" => opts.max_length = req(&args, &mut i)?.parse()?,
@@ -70,6 +75,9 @@ fn main() -> Result<()> {
 
     let t0 = std::time::Instant::now();
     let mut model = CohereAsr::open(&weights, device)?;
+    if let Some(d) = encoder_device {
+        model.set_encoder_device(parse_standard_device("cohere-asr", &d)?)?;
+    }
     eprintln!("[rlx-cohere-asr] loaded in {:.2?}", t0.elapsed());
     let t1 = std::time::Instant::now();
     let text = model.transcribe(&pcm, &opts)?;
@@ -77,8 +85,9 @@ fn main() -> Result<()> {
     let dt = t1.elapsed().as_secs_f64();
     println!("{text}");
     eprintln!(
-        "[rlx-cohere-asr] {secs:.2}s audio in {dt:.2}s ({:.1}× real time) on {device:?}",
-        secs / dt.max(1e-9)
+        "[rlx-cohere-asr] {secs:.2}s audio in {dt:.2}s ({:.1}× real time) on {device:?} (encoder {:?})",
+        secs / dt.max(1e-9),
+        model.encoder_device()
     );
     Ok(())
 }
