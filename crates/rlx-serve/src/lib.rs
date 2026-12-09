@@ -22,8 +22,11 @@ pub use backend::{ModelBackend, RegistryBackend, SingleBackend};
 pub use batch::{
     BatchRunner, BatchedEngine, ContinuousBatcher, FusedBatchRunner, RunnerBatchRunner,
 };
-pub use engine::{ChatToolCall, Engine, GenRequest, SingleEngine, StreamItem, host_drivable};
+pub use engine::{
+    ChatToolCall, Engine, GenRequest, SingleEngine, StreamItem, StreamMetrics, host_drivable,
+};
 
+use axum::extract::DefaultBodyLimit;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -31,6 +34,10 @@ use axum::{Json, Router};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tower_http::cors::CorsLayer;
+
+/// Maximum HTTP request body size (`64 MiB`) so
+/// 32K–128K prompts and large JSON payloads clear Axum's 2 MiB default.
+pub const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 
 /// Shared server state handed to every route. Holds a [`ModelBackend`] so one
 /// server can route requests across several models by their `model` field.
@@ -58,6 +65,7 @@ pub fn build_router_backend(backend: Arc<dyn ModelBackend>, default_max_tokens: 
         .route("/v1/models", get(routes::models))
         .route("/v1/chat/completions", post(routes::chat_completions))
         .route("/v1/completions", post(routes::completions))
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(CorsLayer::permissive())
         .with_state(state)
 }
