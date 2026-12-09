@@ -271,3 +271,54 @@ fn resident_kv_matches_host_kv() {
     let e = rel_err(&res[res.len() - 1..], &r.logits[r.logits.len() - 1..]);
     assert!(e < TOL, "resident K/V vs reference: {e}");
 }
+
+#[test]
+fn skip_logits_intermediate_prefill_matches_full_feed() {
+    use rlx_inkling::inkling2::flow::{ChunkShape, build_chunk_graph};
+
+    let dir = fixture("inkling2_tiny");
+    let src = Inkling2Source::open(&dir).unwrap();
+    let cfg = model(&dir, opts()).cfg;
+    assert!(
+        build_chunk_graph(
+            &cfg,
+            &src,
+            ChunkShape {
+                t: 4,
+                cap_swa: cfg.window,
+                cap_full: 32,
+                all_logits: true,
+                skip_logits: true,
+            },
+        )
+        .is_err()
+    );
+    let cg = build_chunk_graph(
+        &cfg,
+        &src,
+        ChunkShape {
+            t: 4,
+            cap_swa: cfg.window,
+            cap_full: 32,
+            all_logits: false,
+            skip_logits: true,
+        },
+    )
+    .unwrap();
+    assert_eq!(cg.layout.logit_rows, 0);
+    assert!(
+        !cg.graph
+            .nodes()
+            .iter()
+            .any(|n| matches!(&n.op, rlx_ir::Op::Param { name } if name.starts_with("output.")))
+    );
+
+    let r = reference(&dir);
+    let full = model(&dir, opts()).feed(&r.ids).unwrap();
+    let skipped = model(&dir, opts()).feed_prompt_only(&r.ids, &[]).unwrap();
+    let e = rel_err(&[skipped], &[full]);
+    assert!(
+        e < 1e-6,
+        "skip_logits multi-chunk prefill differs from full feed: {e}"
+    );
+}

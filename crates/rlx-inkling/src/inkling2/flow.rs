@@ -114,6 +114,9 @@ pub struct ChunkShape {
     pub cap_full: usize,
     /// Logits for every row (tests) instead of the row at `last_idx`.
     pub all_logits: bool,
+    /// Omit the final residual mix / norm / unembedding head (for intermediate
+    /// prefill chunks whose logits are discarded).
+    pub skip_logits: bool,
 }
 
 impl ChunkShape {
@@ -167,7 +170,13 @@ pub struct ChunkLayout {
 
 impl ChunkLayout {
     pub fn new(cfg: &Inkling2Config, shape: ChunkShape) -> Self {
-        let logit_rows = if shape.all_logits { shape.t } else { 1 };
+        let logit_rows = if shape.skip_logits {
+            0
+        } else if shape.all_logits {
+            shape.t
+        } else {
+            1
+        };
         let mut off = logit_rows * cfg.unpadded_vocab;
         let (mut row, mut new_row) = (0, 0);
         let mut slots = Vec::new();
@@ -890,6 +899,9 @@ pub fn build_chunk_graph(
     if shape.t == 0 || shape.cap_swa == 0 || shape.cap_full == 0 {
         bail!("inkling2: chunk sizes must be positive, got {shape:?}");
     }
+    if shape.skip_logits && shape.all_logits {
+        bail!("inkling2: skip_logits is incompatible with all_logits");
+    }
     let (t, d) = (shape.t, cfg.hidden);
     let layout = ChunkLayout::new(cfg, shape);
     let mut b = Builder {
@@ -910,7 +922,7 @@ pub fn build_chunk_graph(
     b.declare(RAW_INPUT, &[t, 1]);
     b.declare(TAU_INPUT, &[t, 1]);
     b.declare(TAIL_INPUT, &[cfg.conv_k - 1]);
-    if !shape.all_logits {
+    if !shape.all_logits && !shape.skip_logits {
         b.declare(LAST_INPUT, &[1]);
     }
     for kind in [Kind::Swa, Kind::Full] {
@@ -974,22 +986,25 @@ pub fn build_chunk_graph(
         i += lp.core();
     }
 
-    let q = b.w("output_res_query.weight", false)?;
-    let m = b.mix(&blocks, &cur, &q);
-    let mut hfin = b.pick(&m, 0);
-    if !shape.all_logits {
-        let last = b.input(LAST_INPUT)?;
-        hfin = rlx_expr!(hfin.gather(last, 0));
-    }
-    let hfin = b.rms_w("output_norm.weight", &hfin)?;
-    let mut logits = b.lin("output.weight", &hfin)?;
-    if cfg.logit_softcap > 0.0 {
-        logits = b.softcap(&logits, cfg.logit_softcap);
-    }
-    let logits = logits.narrow(1, 0, cfg.unpadded_vocab);
     let tail = b.input(TAIL_INPUT)?;
     let flat = |x: &Tensor| x.reshape([1, dims(x).iter().product::<usize>() as i64]);
-    let mut parts = vec![flat(&logits)];
+    let mut parts: Vec<Tensor> = Vec::new();
+    if !shape.skip_logits {
+        let q = b.w("output_res_query.weight", false)?;
+        let m = b.mix(&blocks, &cur, &q);
+        let mut hfin = b.pick(&m, 0);
+        if !shape.all_logits {
+            let last = b.input(LAST_INPUT)?;
+            hfin = rlx_expr!(hfin.gather(last, 0));
+        }
+        let hfin = b.rms_w("output_norm.weight", &hfin)?;
+        let mut logits = b.lin("output.weight", &hfin)?;
+        if cfg.logit_softcap > 0.0 {
+            logits = b.softcap(&logits, cfg.logit_softcap);
+        }
+        let logits = logits.narrow(1, 0, cfg.unpadded_vocab);
+        parts.push(flat(&logits));
+    }
     let (mut new_k, mut new_v) = (Vec::new(), Vec::new());
     for s in &layout.slots {
         let r = rows

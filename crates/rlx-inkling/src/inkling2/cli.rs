@@ -40,13 +40,14 @@ use crate::chat::{ReasoningEffort, format_chat_with_images};
 use crate::inkling2::session::{Inkling2Model, Inkling2Options};
 use crate::inkling2::vision::{Image, VisionSource, VisionTower, expand_image_tokens};
 use anyhow::{Context, Result, anyhow, bail};
+use rlx_runtime::Device;
 use std::io::Write;
 use std::path::PathBuf;
 use std::time::Instant;
 
 const USAGE: &str = "usage: rlx-inkling2 --weights PATH (--prompt TEXT | --prompt-ids IDS) \
      [--tokenizer tokenizer.json] [--system TEXT] [--effort E] [--raw] [--image PNG]… \
-     [--mmproj GGUF] [--max-tokens N] [--ctx N] [--passes N] [--device D] [--timing]";
+     [--mmproj GGUF] [--max-tokens N] [--ctx N] [--prefill-chunk N] [--passes N] [--device D] [--timing]";
 
 pub fn run(args: &[String]) -> Result<()> {
     let mut weights: Option<PathBuf> = None;
@@ -56,6 +57,7 @@ pub fn run(args: &[String]) -> Result<()> {
     let mut effort = ReasoningEffort::High;
     let (mut raw, mut timing) = (false, false);
     let mut max_tokens = 64usize;
+    let mut chunk_override: Option<usize> = None;
     let mut opts = Inkling2Options::default();
     let mut it = args.iter();
     while let Some(a) = it.next() {
@@ -85,6 +87,7 @@ pub fn run(args: &[String]) -> Result<()> {
             "--max-tokens" => max_tokens = val()?.parse()?,
             "--ctx" => opts.context = val()?.parse()?,
             "--passes" => opts.passes = Some(val()?.parse()?),
+            "--prefill-chunk" => chunk_override = Some(val()?.parse::<usize>()?.max(1)),
             "--device" => opts.device = rlx_cli::parse_device(&val()?)?,
             "--timing" => timing = true,
             "-h" | "--help" => {
@@ -95,6 +98,12 @@ pub fn run(args: &[String]) -> Result<()> {
         }
     }
     let weights = weights.ok_or_else(|| anyhow!("--weights is required\n{USAGE}"))?;
+    opts.prefill_chunk =
+        chunk_override.unwrap_or(if matches!(opts.device, Device::Cuda | Device::Metal) {
+            512
+        } else {
+            32
+        });
     let tok = tokenizer.as_deref();
     if !images.is_empty() && (raw || ids.is_some()) {
         bail!("--image needs a chat --prompt (not --raw / --prompt-ids)");
@@ -141,7 +150,11 @@ pub fn run(args: &[String]) -> Result<()> {
     };
     let t_vision = t_vision.elapsed();
     let t1 = Instant::now();
-    let mut logits = model.feed_with_images(&ids, &features)?;
+    let mut logits = if max_tokens <= 1 {
+        model.feed_prompt_only(&ids, &features)?
+    } else {
+        model.feed_with_images(&ids, &features)?
+    };
     let t_prefill = t1.elapsed();
     let t2 = Instant::now();
     let (mut out, mut shown) = (Vec::new(), String::new());

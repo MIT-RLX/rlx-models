@@ -119,8 +119,17 @@ impl LmRunner for Inkling2Runner {
 
 /// Runner options from the generic registry's build options.
 pub fn options(opts: &rlx_core::lm_registry::LmBuildOptions) -> Inkling2Options {
+    let device = opts.device_or_auto();
     let mut o = Inkling2Options {
-        device: opts.device_or_auto(),
+        device,
+        prefill_chunk: if matches!(
+            device,
+            rlx_runtime::Device::Cuda | rlx_runtime::Device::Metal
+        ) {
+            512
+        } else {
+            32
+        },
         ..Inkling2Options::default()
     };
     if let Some(n) = opts.max_seq {

@@ -182,6 +182,7 @@ impl Inkling2Model {
                 cap_swa: cfg.window.min(opts.context),
                 cap_full: opts.context,
                 all_logits: false,
+                skip_logits: false,
             },
         );
         let resident_ok =
@@ -301,6 +302,7 @@ impl Inkling2Model {
             cap_swa: self.cap(Kind::Swa),
             cap_full: self.cap(Kind::Full),
             all_logits,
+            skip_logits: false,
         }
     }
 
@@ -440,7 +442,7 @@ impl Inkling2Model {
             (TAU_INPUT, &tau),
             (TAIL_INPUT, &tail),
         ];
-        if !shape.all_logits {
+        if !shape.all_logits && !shape.skip_logits {
             inputs.push((LAST_INPUT, &last));
         }
         for (n, d) in &tables {
@@ -534,6 +536,21 @@ impl Inkling2Model {
     /// (`cfg.image_token`) takes the next `hidden` values of `image_rows`, in
     /// order (`VisionTower::encode` output, images concatenated).
     pub fn feed_with_images(&mut self, ids: &[u32], image_rows: &[f32]) -> Result<Vec<f32>> {
+        self.feed_with_images_opts(ids, image_rows, false)
+    }
+
+    /// Feed `ids` in chunks, omitting the final norm and LM head on
+    /// intermediate prefill chunks whose logits are discarded.
+    pub fn feed_prompt_only(&mut self, ids: &[u32], image_rows: &[f32]) -> Result<Vec<f32>> {
+        self.feed_with_images_opts(ids, image_rows, true)
+    }
+
+    fn feed_with_images_opts(
+        &mut self,
+        ids: &[u32],
+        image_rows: &[f32],
+        skip_intermediate_logits: bool,
+    ) -> Result<Vec<f32>> {
         let mut images = ImageRows::new(image_rows, self.cfg.hidden)?;
         let mut last = Vec::new();
         let chunk = self.opts.prefill_chunk.max(1);
@@ -545,7 +562,11 @@ impl Inkling2Model {
                 rest.len().min(chunk)
             };
             let t = if take == 1 { 1 } else { chunk };
-            let shape = self.shape(t, false);
+            let is_last = rest.len() == take;
+            let mut shape = self.shape(t, false);
+            if skip_intermediate_logits && !is_last {
+                shape.skip_logits = true;
+            }
             last = self.run_chunk(&rest[..take], &mut images, shape)?;
             rest = &rest[take..];
         }
