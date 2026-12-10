@@ -297,29 +297,52 @@ impl Inkling2Source {
     pub fn embed_rows(&self, ids: &[u32]) -> Result<Vec<f32>> {
         let d = self.cfg.hidden;
         let mut out = Vec::with_capacity(ids.len() * d);
-        for &id in ids {
-            let id = id as usize;
-            if id >= self.cfg.vocab {
-                bail!(
-                    "inkling2: token id {id} past the vocabulary ({})",
-                    self.cfg.vocab
-                );
-            }
-            match &self.backing {
-                Backing::Gguf { file, .. } => {
-                    let t = file
-                        .get(EMBED_KEY)
-                        .ok_or_else(|| anyhow!("inkling2: no `{EMBED_KEY}`"))?;
-                    let row = rlx_gguf::bytes_for_public(t.dtype, d)
-                        .ok_or_else(|| anyhow!("inkling2: embedding rows not block-aligned"))?;
-                    let all = file.tensor_bytes(t)?;
-                    let bytes = &all[id * row..(id + 1) * row];
-                    out.extend(rlx_gguf::dequant_typed(t.dtype, bytes, d, EMBED_KEY)?);
+        let mut seen: std::collections::HashMap<usize, usize> =
+            std::collections::HashMap::with_capacity(ids.len().min(64));
+        match &self.backing {
+            Backing::Gguf { file, .. } => {
+                let t = file
+                    .get(EMBED_KEY)
+                    .ok_or_else(|| anyhow!("inkling2: no `{EMBED_KEY}`"))?;
+                let row = rlx_gguf::bytes_for_public(t.dtype, d)
+                    .ok_or_else(|| anyhow!("inkling2: embedding rows not block-aligned"))?;
+                let all = file.tensor_bytes(t)?;
+                for &id in ids {
+                    let id = id as usize;
+                    if id >= self.cfg.vocab {
+                        bail!(
+                            "inkling2: token id {id} past the vocabulary ({})",
+                            self.cfg.vocab
+                        );
+                    }
+                    if let Some(&off) = seen.get(&id) {
+                        out.extend_from_within(off..off + d);
+                    } else {
+                        let off = out.len();
+                        let bytes = &all[id * row..(id + 1) * row];
+                        out.extend(rlx_gguf::dequant_typed(t.dtype, bytes, d, EMBED_KEY)?);
+                        seen.insert(id, off);
+                    }
                 }
-                Backing::Hf { ck } => {
-                    let rows =
-                        ck.load_tensor_rows_f32("model.llm.embed.weight", &[id as u32], d)?;
-                    out.extend(rows.into_iter().flatten());
+            }
+            Backing::Hf { ck } => {
+                for &id in ids {
+                    let id = id as usize;
+                    if id >= self.cfg.vocab {
+                        bail!(
+                            "inkling2: token id {id} past the vocabulary ({})",
+                            self.cfg.vocab
+                        );
+                    }
+                    if let Some(&off) = seen.get(&id) {
+                        out.extend_from_within(off..off + d);
+                    } else {
+                        let off = out.len();
+                        let rows =
+                            ck.load_tensor_rows_f32("model.llm.embed.weight", &[id as u32], d)?;
+                        out.extend(rows.into_iter().flatten());
+                        seen.insert(id, off);
+                    }
                 }
             }
         }

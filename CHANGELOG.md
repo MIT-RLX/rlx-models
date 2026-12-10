@@ -4,6 +4,13 @@
 
 ### Added
 
+- `rlx-inkling`: Inkling-2-Mini `skip_logits` prefill path, `--prefill-chunk`
+  flag (512 default on CUDA/Metal), and `embed_rows` deduplication cache:
+  - `ChunkShape::skip_logits` and `Inkling2Model::feed_prompt_only` omit
+    `output_res_query` / `output_norm` / `output.weight` on intermediate prefill
+    chunks whose logits are discarded.
+  - `--prefill-chunk` CLI flag (`rlx-inkling2`) and `512` default on CUDA/Metal.
+  - Within-call token-id cache in `Inkling2Source::embed_rows` for GGUF/HF.
 - `rlx-serve`: 64 MiB request body cap, `stream_options.include_usage`
   (`usage.prompt_tokens_details.cached_tokens`), and `timings` telemetry
   (`StreamMetrics` / `StreamItem::Metrics`): raises Axum's default 2 MiB body
