@@ -175,7 +175,7 @@ impl StudyConfig {
             input: self.input(),
             classes: GROUP,
             prefix: "study".into(),
-            window: None,
+            ..Default::default()
         }
     }
 }
@@ -348,6 +348,8 @@ impl Study {
             k_max: o.k_max,
             detached: o.detached,
             clip: o.clip,
+            weight_decay: 0.01,
+            label_smoothing: 0.0,
             seed: o.seed,
             device: o.device,
         };

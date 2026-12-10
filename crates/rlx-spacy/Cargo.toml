@@ -15,6 +15,11 @@ anyhow = { workspace = true }
 fancy-regex = "0.14"
 rmpv = "1"
 serde_json = { workspace = true }
+# Japanese: SudachiPy 0.7.0's own analyser (sudachi.rs, pure Rust), at its release tag
+sudachi = { git = "https://github.com/WorksApplications/sudachi.rs", tag = "v0.7.0", optional = true }
+
+[features]
+ja = ["dep:sudachi"]
 
 [dev-dependencies]
 serde_json = { workspace = true, features = ["float_roundtrip"] }

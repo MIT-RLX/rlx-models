@@ -427,6 +427,27 @@ pub struct Tok2Vec {
     lexeme_norm: HashMap<u64, String>,
     base_norms: HashMap<String, String>,
     pub width: usize,
+    /// `MultiHashEmbed.attrs`, in order (English / French: NORM PREFIX SUFFIX SHAPE SPACY
+    /// IS_SPACE; Chinese / Japanese drop SPACY).
+    pub attrs: Vec<String>,
+    /// The static vectors' width.
+    vdim: usize,
+}
+
+/// `[components.tok2vec.model.embed] attrs` of a pipeline's `config.cfg`.
+fn embed_attrs(model_dir: &Path) -> Result<Vec<String>> {
+    let cfg = std::fs::read_to_string(model_dir.join("config.cfg"))?;
+    let mut in_embed = false;
+    for line in cfg.lines() {
+        let l = line.trim();
+        if l.starts_with('[') {
+            in_embed = l == "[components.tok2vec.model.embed]";
+        } else if in_embed && l.starts_with("attrs") {
+            let list = l.split_once('=').context("attrs")?.1;
+            return Ok(serde_json::from_str(list.trim())?);
+        }
+    }
+    bail!("{}: no [components.tok2vec.model.embed] attrs", model_dir.display())
 }
 
 /// `spacy.lang.norm_exceptions.BASE_NORMS` (spaCy 3.8.14), dumped verbatim.
@@ -453,8 +474,9 @@ impl Tok2Vec {
                 _ => {}
             }
         }
-        if embeds.len() != 6 || maxouts.len() != 5 || lns.len() != 5 || static_w.is_empty() {
-            bail!("unexpected tok2vec layout");
+        let attrs = embed_attrs(model_dir)?;
+        if embeds.len() != attrs.len() || maxouts.len() != 5 || lns.len() != 5 || static_w.is_empty() {
+            bail!("unexpected tok2vec layout: {} hash embeddings for {attrs:?}", embeds.len());
         }
         let mut ml: Vec<(Maxout, LayerNorm)> = maxouts.into_iter().zip(lns).collect();
         let reduce = ml.remove(0);
@@ -479,6 +501,7 @@ impl Tok2Vec {
             .iter()
             .map(|(k, v)| (k.as_u64().unwrap(), v.as_u64().unwrap() as usize))
             .collect();
+        let static_w_len = static_w.len();
         let lk = std::fs::read(model_dir.join("vocab/lookups.bin"))?;
         let lv = rmpv::decode::read_value(&mut lk.as_slice())?;
         let mut lexeme_norm = HashMap::new();
@@ -505,6 +528,8 @@ impl Tok2Vec {
             lexeme_norm,
             base_norms,
             width: 96,
+            vdim: static_w_len / 96,
+            attrs,
         })
     }
 
@@ -519,23 +544,25 @@ impl Tok2Vec {
         s.to_lowercase()
     }
 
-    /// `doc.to_array([NORM, PREFIX, SUFFIX, SHAPE, SPACY, IS_SPACE])`.
-    pub fn features(&self, toks: &[Token]) -> Vec<[u64; 6]> {
+    /// `doc.to_array(attrs)` (e.g. `[NORM, PREFIX, SUFFIX, SHAPE, SPACY, IS_SPACE]`).
+    pub fn features(&self, toks: &[Token]) -> Vec<Vec<u64>> {
         toks.iter()
             .map(|t| {
-                let norm = t.norm.clone().unwrap_or_else(|| self.lex_norm(&t.text));
                 let cs: Vec<char> = t.text.chars().collect();
-                let prefix: String = cs.iter().take(1).collect();
-                let suffix: String = cs[cs.len().saturating_sub(3)..].iter().collect();
-                let is_space = !cs.is_empty() && cs.iter().all(|&c| py_isspace(c));
-                [
-                    hash_string(&norm),
-                    hash_string(&prefix),
-                    hash_string(&suffix),
-                    hash_string(&word_shape(&t.text)),
-                    t.whitespace as u64,
-                    is_space as u64,
-                ]
+                self.attrs
+                    .iter()
+                    .map(|a| match a.as_str() {
+                        "NORM" => hash_string(&t.norm.clone().unwrap_or_else(|| self.lex_norm(&t.text))),
+                        "ORTH" => hash_string(&t.text),
+                        "LOWER" => hash_string(&t.text.to_lowercase()),
+                        "PREFIX" => hash_string(&cs.iter().take(1).collect::<String>()),
+                        "SUFFIX" => hash_string(&cs[cs.len().saturating_sub(3)..].iter().collect::<String>()),
+                        "SHAPE" => hash_string(&word_shape(&t.text)),
+                        "SPACY" => t.whitespace as u64,
+                        "IS_SPACE" => (!cs.is_empty() && cs.iter().all(|&c| py_isspace(c))) as u64,
+                        other => panic!("tok2vec attribute {other} is not ported"),
+                    })
+                    .collect()
             })
             .collect()
     }
@@ -545,7 +572,8 @@ impl Tok2Vec {
         let feats = self.features(toks);
         let w = self.width;
         let mut out = Vec::with_capacity(toks.len() * w);
-        let mut cat = vec![0f32; 7 * w];
+        let na = self.attrs.len();
+        let mut cat = vec![0f32; (na + 1) * w];
         for (t, f) in toks.iter().zip(&feats) {
             for (c, (e, nv, seed)) in self.embeds.iter().enumerate() {
                 let keys = thinc_hash(f[c], *seed);
@@ -558,10 +586,10 @@ impl Tok2Vec {
                     }
                 }
             }
-            let dst = &mut cat[6 * w..7 * w];
+            let dst = &mut cat[na * w..(na + 1) * w];
             match self.key2row.get(&hash_string(&t.text)) {
                 Some(&r) => {
-                    let v = &self.vectors[r * 300..(r + 1) * 300];
+                    let v = &self.vectors[r * self.vdim..(r + 1) * self.vdim];
                     dot_rows(v, &self.static_w, dst);
                 }
                 None => dst.iter_mut().for_each(|x| *x = 0.0),

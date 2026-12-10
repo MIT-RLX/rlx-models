@@ -503,40 +503,48 @@ impl<'a> W2vBuilder<'a> {
             .linear_fused(flat, v_w, v_b, None, Shape::new(&[rows, h], self.f));
         let v = self.reshape(v, vec![batch as i64, seq as i64, h as i64]);
 
-        // Relative-key score bias: einsum("bhld,lrd->bhlr", Q, P) / sqrt(d)
+        // Relative-key score bias: einsum("bhld,lrd->bhlr", Q, P) / sqrt(d), with
+        // P[l, r] = E[clamp(r - l) + left]. Materialising P (`[seq, seq, dh]`) and the
+        // product (`[b, nh, seq, seq, dh]`) costs 2.3 + 36.8 GB per layer on a 60 s chunk;
+        // instead Q · Extᵀ over every distance r - l ∈ [-(seq-1), seq-1] (`[.., seq, 2seq-1]`)
+        // and the Transformer-XL skew (flatten, offset, re-stride) picks column r - l + seq-1.
         let q_heads = self.reshape_bhsd(q, batch, seq, nh, dh);
         let (dist_w, _) = self
             .weights
             .take(&format!("{prefix}.distance_embedding.weight"), false)?;
-        let pos_emb = build_relative_position_table(
+        let n_dist = 2 * seq - 1;
+        let ext_t = build_relative_distance_table_t(
             &dist_w,
             seq,
             cfg.left_max_position_embeddings,
             cfg.right_max_position_embeddings,
             dh,
         );
-        let pos_name = format!("{prefix}.rel_pos");
-        let pos_id = self.register_param(
-            &pos_name,
-            pos_emb,
-            Shape::new(&[1, 1, seq, seq, dh], self.f),
+        let ext_id = self.register_param(
+            &format!("{prefix}.rel_pos_t"),
+            ext_t,
+            Shape::new(&[dh, n_dist], self.f),
         );
         let scale = 1.0f32 / (dh as f32).sqrt();
-        let q_exp = self.reshape(
-            q_heads,
-            vec![batch as i64, nh as i64, seq as i64, 1, dh as i64],
+        let bh = batch * nh;
+        let q_rows = self.reshape(q_heads, vec![(bh * seq) as i64, dh as i64]);
+        let q_dist = self.hir.mir(
+            Op::MatMul,
+            vec![q_rows, ext_id],
+            Shape::new(&[bh * seq, n_dist], self.f),
         );
-        let pos_broadcast = self.reshape(pos_id, vec![1, 1, seq as i64, seq as i64, dh as i64]);
-        let rel_prod = self.mul(
-            q_exp,
-            pos_broadcast,
-            Shape::new(&[batch, nh, seq, seq, dh], self.f),
+        // row l of [seq, 2seq-1], from column seq-1-l: flat (seq-1) + l·(2seq-2) + r
+        let flat = self.reshape(q_dist, vec![bh as i64, (seq * n_dist) as i64]);
+        let skewed = self.narrow(
+            flat,
+            1,
+            seq - 1,
+            seq * (n_dist - 1),
+            Shape::new(&[bh, seq * (n_dist - 1)], self.f),
         );
-        let rel_scores = self.sum(
-            rel_prod,
-            vec![4],
-            Shape::new(&[batch, nh, seq, seq], self.f),
-        );
+        let skewed = self.reshape(skewed, vec![bh as i64, seq as i64, (n_dist - 1) as i64]);
+        let rel_scores = self.narrow(skewed, 2, 0, seq, Shape::new(&[bh, seq, seq], self.f));
+        let rel_scores = self.reshape(rel_scores, vec![batch as i64, nh as i64, seq as i64, seq as i64]);
         let rel_scaled = self.mul_scalar(&format!("{prefix}.rel_scale"), rel_scores, scale);
 
         let total_bias = self.add(
@@ -759,6 +767,7 @@ impl<'a> W2vBuilder<'a> {
         self.hir.mir(Op::Binary(BinaryOp::Mul), vec![a, b], shape)
     }
 
+    #[allow(dead_code)]
     fn sum(&mut self, x: HirNodeId, axes: Vec<usize>, shape: Shape) -> HirNodeId {
         self.hir.mir(
             Op::Reduce {
@@ -851,7 +860,9 @@ fn validate_cfg(cfg: &Wav2Vec2BertConfig) -> Result<()> {
     Ok(())
 }
 
-fn build_relative_position_table(
+/// `[dh, 2seq-1]`: column j is the distance embedding of r - l = j - (seq-1), clamped
+/// to `[-left, right]` as HF's `distance_embedding(clamp(r - l) + left)`.
+fn build_relative_distance_table_t(
     dist_emb: &[f32],
     seq: usize,
     left: usize,
@@ -860,17 +871,46 @@ fn build_relative_position_table(
 ) -> Vec<f32> {
     let num_pos = left + right + 1;
     debug_assert_eq!(dist_emb.len(), num_pos * dh);
-    let mut out = vec![0f32; seq * seq * dh];
-    for l in 0..seq {
-        for r in 0..seq {
-            let dist = (r as i64 - l as i64).clamp(-(left as i64), right as i64);
-            let idx = (dist + left as i64) as usize;
-            let dst = (l * seq + r) * dh;
-            let src = idx * dh;
-            out[dst..dst + dh].copy_from_slice(&dist_emb[src..src + dh]);
+    let n_dist = 2 * seq - 1;
+    let mut out = vec![0f32; dh * n_dist];
+    for j in 0..n_dist {
+        let dist = (j as i64 - (seq as i64 - 1)).clamp(-(left as i64), right as i64);
+        let src = (dist + left as i64) as usize * dh;
+        for d in 0..dh {
+            out[d * n_dist + j] = dist_emb[src + d];
         }
     }
     out
+}
+
+#[cfg(test)]
+mod skew_tests {
+    use super::*;
+
+    /// The skew (flat offset seq-1, stride 2seq-2) reads distance r - l at (l, r).
+    #[test]
+    fn skewed_distance_table_matches_dense() {
+        let (seq, left, right, dh) = (7, 3, 2, 2);
+        let emb: Vec<f32> = (0..(left + right + 1) * dh).map(|x| x as f32).collect();
+        let q: Vec<f32> = (0..seq * dh).map(|x| (x as f32 * 0.37).sin()).collect();
+        let ext = build_relative_distance_table_t(&emb, seq, left, right, dh);
+        let n_dist = 2 * seq - 1;
+        let mut q_dist = vec![0f32; seq * n_dist];
+        for l in 0..seq {
+            for j in 0..n_dist {
+                q_dist[l * n_dist + j] = (0..dh).map(|d| q[l * dh + d] * ext[d * n_dist + j]).sum();
+            }
+        }
+        for l in 0..seq {
+            for r in 0..seq {
+                let dist = (r as i64 - l as i64).clamp(-(left as i64), right as i64);
+                let e = &emb[(dist + left as i64) as usize * dh..][..dh];
+                let want: f32 = (0..dh).map(|d| q[l * dh + d] * e[d]).sum();
+                let got = q_dist[(seq - 1) + l * (n_dist - 1) + r];
+                assert_eq!(got, want, "l={l} r={r}");
+            }
+        }
+    }
 }
 
 fn pack_depthwise_conv_weight(weight: &[f32], k: usize, channels: usize) -> Vec<f32> {

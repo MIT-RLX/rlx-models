@@ -1,0 +1,12 @@
+{"timestamp":"2026-12-08T23:30:54.315104Z","level":"INFO","fields":{"message":"identity verification result","api_host":"https://api.gdsfactory.com/","phase":"verify_api_key","status":"no_key"},"target":"gfp::identity::service"}
+{"timestamp":"2026-12-08T23:30:54.334373Z","level":"INFO","fields":{"message":"watching","path":"/Users/Shared/rlx-models"},"target":"gfp::serve::tasks::file_watcher"}
+{"timestamp":"2026-12-08T23:30:54.334676Z","level":"INFO","fields":{"message":"nyanlib scheduler started","path":"/Users/Shared/rlx-models/build/models.nyanlib"},"target":"gfp::serve::tasks::nyanlib"}
+{"timestamp":"2026-12-08T23:30:54.334697Z","level":"INFO","fields":{"message":"nyanlib scheduler stage","stage":"WaitingForIndex"},"target":"gfp::serve::tasks::nyanlib"}
+{"timestamp":"2026-12-08T23:30:59.752558Z","level":"INFO","fields":{"message":"indexed files","count":287},"target":"gfp::factory::indexing::indexer"}
+{"timestamp":"2026-12-08T23:30:59.771847Z","level":"INFO","fields":{"message":"prepared completed-index PDK runtime specs","pdk_count":0,"dschematic_pdk_count":0,"elapsed_ms":14},"target":"gfp::serve::tasks::indexer_bridge"}
+{"timestamp":"2026-12-08T23:30:59.771913Z","level":"INFO","fields":{"message":"nyanlib scheduler stage","stage":"Dschematic"},"target":"gfp::serve::tasks::nyanlib"}
+{"timestamp":"2026-12-08T23:30:59.771947Z","level":"INFO","fields":{"message":"bulk dschematic pass complete","pdk_count":0,"elapsed_ms":0},"target":"gfp::serve::tasks::nyanlib"}
+{"timestamp":"2026-12-08T23:30:59.771969Z","level":"INFO","fields":{"message":"nyanlib scheduler stage","stage":"Finished"},"target":"gfp::serve::tasks::nyanlib"}
+{"timestamp":"2026-12-08T23:30:59.772181Z","level":"INFO","fields":{"message":"nyanlib generated","path":"/Users/Shared/rlx-models/build/models.nyanlib"},"target":"gfp::serve::tasks::nyanlib"}
+{"timestamp":"2026-12-08T23:30:59.866569Z","level":"INFO","fields":{"message":"apply_changes complete","n_changes":0},"target":"gfp::factory::indexing::incremental","span":{"n_events":1,"name":"apply_changes"},"spans":[{"n_events":1,"name":"apply_changes"}]}
+{"timestamp":"2026-12-08T23:30:59.903074Z","level":"DEBUG","fields":{"message":"enqueue_all received requests","n":0},"target":"gfp::factory::build"}
