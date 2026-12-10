@@ -5,7 +5,7 @@
 
 //! Axum handlers for the OpenAI-compatible endpoints.
 
-use crate::engine::{GenRequest, StreamItem};
+use crate::engine::{GenRequest, StreamItem, StreamMetrics};
 use crate::openai::*;
 use crate::sampling_map::to_sample_opts;
 use crate::{ApiError, AppState, gen_id, now_unix};
@@ -14,6 +14,7 @@ use axum::extract::State;
 use axum::response::sse::{Event, Sse};
 use axum::response::{IntoResponse, Response};
 use std::convert::Infallible;
+use std::time::Instant;
 use tokio_stream::wrappers::ReceiverStream;
 
 pub async fn health() -> &'static str {
@@ -39,20 +40,70 @@ pub async fn models(State(st): State<AppState>) -> Json<ModelList> {
     })
 }
 
-/// Build the SSE chunk event for one delta.
-fn chunk_event(id: &str, created: u64, model: &str, delta: Delta, finish: Option<String>) -> Event {
+/// Build an SSE chunk event with optional usage/timings metadata.
+fn chunk_event_full(
+    id: &str,
+    created: u64,
+    model: &str,
+    choices: Vec<ChatChunkChoice>,
+    usage: Option<Usage>,
+    timings: Option<Timings>,
+) -> Event {
     let chunk = ChatCompletionChunk {
         id: id.to_string(),
         object: "chat.completion.chunk",
         created,
         model: model.to_string(),
-        choices: vec![ChatChunkChoice {
+        choices,
+        usage,
+        timings,
+    };
+    Event::default().data(serde_json::to_string(&chunk).unwrap_or_default())
+}
+
+/// Build the SSE chunk event for one delta.
+fn chunk_event(id: &str, created: u64, model: &str, delta: Delta, finish: Option<String>) -> Event {
+    chunk_event_full(
+        id,
+        created,
+        model,
+        vec![ChatChunkChoice {
             index: 0,
             delta,
             finish_reason: finish,
         }],
+        None,
+        None,
+    )
+}
+
+fn build_timings(
+    metrics: Option<StreamMetrics>,
+    t_start: Instant,
+    t_first_tok: Option<Instant>,
+    t_done: Instant,
+    prompt_tokens: usize,
+    completion_tokens: usize,
+) -> (usize, Timings) {
+    let cached_tokens = metrics.map_or(0, |m| m.cached_tokens);
+    let (prompt_ms, predicted_ms, draft_n, draft_n_accepted) = match metrics {
+        Some(m) => (m.prompt_ms, m.predicted_ms, m.draft_n, m.draft_n_accepted),
+        None => {
+            let first = t_first_tok.unwrap_or(t_done);
+            let p_ms = first.duration_since(t_start).as_secs_f64() * 1000.0;
+            let d_ms = t_done.duration_since(first).as_secs_f64() * 1000.0;
+            (p_ms, d_ms, None, None)
+        }
     };
-    Event::default().data(serde_json::to_string(&chunk).unwrap_or_default())
+    let timings = Timings::from_durations(
+        prompt_tokens,
+        prompt_ms,
+        completion_tokens,
+        predicted_ms,
+        draft_n,
+        draft_n_accepted,
+    );
+    (cached_tokens, timings)
 }
 
 pub async fn chat_completions(
@@ -94,12 +145,17 @@ pub async fn chat_completions(
         .contains("<|sep|>")
         .then(|| rlx_text::kimi_k3::KimiStream::prompt_opens_think(&tail));
 
+    let include_usage = req.stream_options.as_ref().is_some_and(|o| o.include_usage);
+
     if req.stream {
         let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(64);
         let eng = engine.clone();
         tokio::task::spawn_blocking(move || {
             let id = gen_id("chatcmpl");
             let created = now_unix();
+            let t_start = Instant::now();
+            let mut t_first_tok: Option<Instant> = None;
+            let mut stream_metrics: Option<StreamMetrics> = None;
             let _ = tx.blocking_send(Ok(chunk_event(
                 &id,
                 created,
@@ -132,22 +188,44 @@ pub async fn chat_completions(
             };
             let mut emit = |item: StreamItem| -> bool {
                 match item {
-                    StreamItem::Token { text, .. } => match kimi.as_mut() {
-                        Some(k) => send_delta(k.push(&text)),
-                        None => tx
-                            .blocking_send(Ok(chunk_event(
-                                &id,
-                                created,
-                                &model,
-                                Delta {
-                                    content: Some(text),
-                                    ..Delta::default()
-                                },
-                                None,
-                            )))
-                            .is_ok(),
-                    },
-                    StreamItem::Done { finish_reason, .. } => {
+                    StreamItem::Token { text, .. } => {
+                        if t_first_tok.is_none() {
+                            t_first_tok = Some(Instant::now());
+                        }
+                        match kimi.as_mut() {
+                            Some(k) => send_delta(k.push(&text)),
+                            None => tx
+                                .blocking_send(Ok(chunk_event(
+                                    &id,
+                                    created,
+                                    &model,
+                                    Delta {
+                                        content: Some(text),
+                                        ..Delta::default()
+                                    },
+                                    None,
+                                )))
+                                .is_ok(),
+                        }
+                    }
+                    StreamItem::Metrics(m) => {
+                        stream_metrics = Some(m);
+                        true
+                    }
+                    StreamItem::Done {
+                        finish_reason,
+                        prompt_tokens,
+                        completion_tokens,
+                    } => {
+                        let t_done = Instant::now();
+                        let (cached_tokens, timings) = build_timings(
+                            stream_metrics,
+                            t_start,
+                            t_first_tok,
+                            t_done,
+                            prompt_tokens,
+                            completion_tokens,
+                        );
                         let mut finish = finish_reason.as_str().to_string();
                         if let Some(k) = kimi.take() {
                             let (d, calls) = k.finish();
@@ -175,13 +253,36 @@ pub async fn chat_completions(
                                 finish = "tool_calls".into();
                             }
                         }
-                        let _ = tx.blocking_send(Ok(chunk_event(
-                            &id,
-                            created,
-                            &model,
-                            Delta::default(),
-                            Some(finish),
-                        )));
+                        if include_usage {
+                            let _ = tx.blocking_send(Ok(chunk_event(
+                                &id,
+                                created,
+                                &model,
+                                Delta::default(),
+                                Some(finish),
+                            )));
+                            let _ = tx.blocking_send(Ok(chunk_event_full(
+                                &id,
+                                created,
+                                &model,
+                                Vec::new(),
+                                Some(Usage::new(prompt_tokens, completion_tokens, cached_tokens)),
+                                Some(timings),
+                            )));
+                        } else {
+                            let _ = tx.blocking_send(Ok(chunk_event_full(
+                                &id,
+                                created,
+                                &model,
+                                vec![ChatChunkChoice {
+                                    index: 0,
+                                    delta: Delta::default(),
+                                    finish_reason: Some(finish),
+                                }],
+                                None,
+                                Some(timings),
+                            )));
+                        }
                         let _ = tx.blocking_send(Ok(Event::default().data("[DONE]")));
                         true
                     }
@@ -200,13 +301,18 @@ pub async fn chat_completions(
 
     // Non-streaming: collect on a blocking worker, then assemble.
     let eng = engine.clone();
-    let items = tokio::task::spawn_blocking(move || {
+    let t_start = Instant::now();
+    let (items, t_first_tok, t_done) = tokio::task::spawn_blocking(move || {
         let mut v = Vec::new();
+        let mut first_tok: Option<Instant> = None;
         eng.run(&genreq, &mut |it| {
+            if matches!(it, StreamItem::Token { .. }) && first_tok.is_none() {
+                first_tok = Some(Instant::now());
+            }
             v.push(it);
             true
         });
-        v
+        (v, first_tok, Instant::now())
     })
     .await
     .map_err(|e| ApiError::internal(format!("join: {e}")))?;
@@ -214,11 +320,9 @@ pub async fn chat_completions(
     let mut content = String::new();
     let mut lp_content = Vec::new();
     let mut finish = "stop".to_string();
-    let mut usage = Usage {
-        prompt_tokens: 0,
-        completion_tokens: 0,
-        total_tokens: 0,
-    };
+    let mut stream_metrics: Option<StreamMetrics> = None;
+    let mut prompt_tokens = 0usize;
+    let mut completion_tokens = 0usize;
     for it in items {
         match it {
             StreamItem::Token { text, logprob, .. } => {
@@ -227,21 +331,28 @@ pub async fn chat_completions(
                 }
                 content.push_str(&text);
             }
+            StreamItem::Metrics(m) => stream_metrics = Some(m),
             StreamItem::Done {
                 finish_reason,
-                prompt_tokens,
-                completion_tokens,
+                prompt_tokens: pt,
+                completion_tokens: ct,
             } => {
                 finish = finish_reason.as_str().to_string();
-                usage = Usage {
-                    prompt_tokens,
-                    completion_tokens,
-                    total_tokens: prompt_tokens + completion_tokens,
-                };
+                prompt_tokens = pt;
+                completion_tokens = ct;
             }
             StreamItem::Error(e) => return Err(ApiError::internal(e)),
         }
     }
+    let (cached_tokens, timings) = build_timings(
+        stream_metrics,
+        t_start,
+        t_first_tok,
+        t_done,
+        prompt_tokens,
+        completion_tokens,
+    );
+    let usage = Usage::new(prompt_tokens, completion_tokens, cached_tokens);
     let logprobs = want_lp.map(|_| LogprobsBlock {
         content: lp_content,
     });
@@ -290,6 +401,7 @@ pub async fn chat_completions(
             logprobs,
         }],
         usage,
+        timings: Some(timings),
     })
     .into_response())
 }
@@ -335,25 +447,19 @@ pub async fn completions(
 
     let mut text = String::new();
     let mut finish = "stop".to_string();
-    let mut usage = Usage {
-        prompt_tokens: 0,
-        completion_tokens: 0,
-        total_tokens: 0,
-    };
+    let mut cached_tokens = 0usize;
+    let mut usage = Usage::new(0, 0, 0);
     for it in items {
         match it {
             StreamItem::Token { text: t, .. } => text.push_str(&t),
+            StreamItem::Metrics(m) => cached_tokens = m.cached_tokens,
             StreamItem::Done {
                 finish_reason,
                 prompt_tokens,
                 completion_tokens,
             } => {
                 finish = finish_reason.as_str().to_string();
-                usage = Usage {
-                    prompt_tokens,
-                    completion_tokens,
-                    total_tokens: prompt_tokens + completion_tokens,
-                };
+                usage = Usage::new(prompt_tokens, completion_tokens, cached_tokens);
             }
             StreamItem::Error(e) => return Err(ApiError::internal(e)),
         }

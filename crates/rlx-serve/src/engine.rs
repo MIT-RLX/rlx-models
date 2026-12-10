@@ -60,6 +60,17 @@ pub struct TokenLogprob {
     pub top: Vec<(u32, f32)>,
 }
 
+/// Timing, prefix-cache, and speculative-decoding telemetry emitted by an
+/// [`Engine`] ahead of [`StreamItem::Done`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct StreamMetrics {
+    pub cached_tokens: usize,
+    pub prompt_ms: f64,
+    pub predicted_ms: f64,
+    pub draft_n: Option<usize>,
+    pub draft_n_accepted: Option<usize>,
+}
+
 /// One item in the generation stream.
 #[derive(Debug, Clone)]
 pub enum StreamItem {
@@ -68,6 +79,7 @@ pub enum StreamItem {
         text: String,
         logprob: Option<TokenLogprob>,
     },
+    Metrics(StreamMetrics),
     Done {
         finish_reason: FinishReason,
         prompt_tokens: usize,
@@ -454,12 +466,14 @@ impl Engine for SingleEngine {
     fn run(&self, req: &GenRequest, emit: &mut dyn FnMut(StreamItem) -> bool) {
         let mut runner = self.runner.lock().expect("runner mutex poisoned");
 
+        let t_prefill_start = std::time::Instant::now();
         // Prefill, reusing the longest cached prefix of this prompt if any.
         let reuse = self.cache.as_ref().and_then(|c| {
             c.lock()
                 .expect("cache mutex poisoned")
                 .longest_prefix(&req.prompt_ids)
         });
+        let cached_tokens = reuse.as_ref().map_or(0, |(p, _)| *p);
         let prefill = match reuse {
             Some((p, entry)) if p > 0 => {
                 let snap = SessionSnapshot {
@@ -477,6 +491,7 @@ impl Engine for SingleEngine {
                 return;
             }
         };
+        let prompt_ms = t_prefill_start.elapsed().as_secs_f64() * 1000.0;
 
         // Snapshot the prompt-only KV (cache covers exactly the prompt now)
         // so future requests sharing this prefix can skip its prefill.
@@ -488,9 +503,31 @@ impl Engine for SingleEngine {
                 .insert(snap.tokens, snap.kv);
         }
 
+        let t_decode_start = std::time::Instant::now();
         let mut detok = StreamingDetokenizer::new(&self.tokenizer, true);
         let mut detok_fn = |tok: u32| detok.push(tok);
-        if let Err(e) = decode_loop(runner.as_mut(), req, logits, &mut detok_fn, emit) {
+        let mut emit_with_metrics = |item: StreamItem| -> bool {
+            if matches!(item, StreamItem::Done { .. }) {
+                let predicted_ms = t_decode_start.elapsed().as_secs_f64() * 1000.0;
+                if !emit(StreamItem::Metrics(StreamMetrics {
+                    cached_tokens,
+                    prompt_ms,
+                    predicted_ms,
+                    draft_n: None,
+                    draft_n_accepted: None,
+                })) {
+                    return false;
+                }
+            }
+            emit(item)
+        };
+        if let Err(e) = decode_loop(
+            runner.as_mut(),
+            req,
+            logits,
+            &mut detok_fn,
+            &mut emit_with_metrics,
+        ) {
             emit(StreamItem::Error(e.to_string()));
         }
     }
@@ -545,6 +582,7 @@ mod tests {
                     ids.push(id);
                     text.push_str(&t);
                 }
+                StreamItem::Metrics(_) => {}
                 StreamItem::Done { finish_reason, .. } => reason = finish_reason,
                 StreamItem::Error(e) => panic!("{e}"),
             }
@@ -701,5 +739,98 @@ mod tests {
         assert!(lp.logprob <= 0.0);
         assert_eq!(lp.top.len(), 3);
         assert_eq!(lp.top[0].0, 5); // argmax is the one-hot token
+    }
+
+    #[test]
+    fn single_engine_prompt_cache_emits_cached_tokens_and_timings() {
+        struct CachedMockLm {
+            vocab: usize,
+            tokens: Vec<u32>,
+        }
+        impl CachedMockLm {
+            fn onehot(&self, tok: u32) -> Vec<f32> {
+                let mut v = vec![0.0; self.vocab];
+                v[tok as usize] = 10.0;
+                v
+            }
+        }
+        impl LmRunner for CachedMockLm {
+            fn family(&self) -> &'static str {
+                "cached-mock"
+            }
+            fn vocab_size(&self) -> usize {
+                self.vocab
+            }
+            fn predict_logits(&mut self, _p: &[u32]) -> Result<Vec<f32>> {
+                Ok(vec![0.0; self.vocab])
+            }
+            fn prefill_logits(&mut self, p: &[u32]) -> Result<Vec<f32>> {
+                self.tokens = p.to_vec();
+                Ok(self.onehot(5))
+            }
+            fn prefill_logits_reusing(
+                &mut self,
+                p: &[u32],
+                _snap: &SessionSnapshot,
+                _reuse: usize,
+            ) -> Result<Vec<f32>> {
+                self.tokens = p.to_vec();
+                Ok(self.onehot(6))
+            }
+            fn decode_logits(&mut self, t: u32) -> Result<Vec<f32>> {
+                self.tokens.push(t);
+                Ok(self.onehot(7))
+            }
+            fn export_session(&self) -> Option<SessionSnapshot> {
+                Some(SessionSnapshot {
+                    kv: rlx_runtime::kv_cache::LayerKvCache {
+                        past_len: self.tokens.len(),
+                        layers_k: vec![vec![0.0; self.tokens.len() * 4]],
+                        layers_v: vec![vec![0.0; self.tokens.len() * 4]],
+                        layers_kv_base: vec![0],
+                    },
+                    tokens: self.tokens.clone(),
+                })
+            }
+            fn restore_session(&mut self, snap: &SessionSnapshot) -> bool {
+                self.tokens = snap.tokens.clone();
+                true
+            }
+        }
+
+        let tok = TokenizerHandle::from_raw(tokenizers::Tokenizer::new(
+            tokenizers::models::wordlevel::WordLevel::default(),
+        ));
+        let engine = SingleEngine::new(
+            Box::new(CachedMockLm {
+                vocab: 16,
+                tokens: vec![],
+            }),
+            tok,
+            None,
+            vec![],
+            "cached-mock".into(),
+        )
+        .with_prompt_cache(1024 * 1024);
+
+        let run_once = |prompt: Vec<u32>| -> StreamMetrics {
+            let mut r = req(2);
+            r.prompt_ids = prompt;
+            let mut got = None;
+            engine.run(&r, &mut |item| {
+                if let StreamItem::Metrics(m) = item {
+                    got = Some(m);
+                }
+                true
+            });
+            got.expect("StreamItem::Metrics emitted")
+        };
+
+        let m1 = run_once(vec![1, 2, 3, 4]);
+        assert_eq!(m1.cached_tokens, 0);
+        let m2 = run_once(vec![1, 2, 3, 4, 8]);
+        assert_eq!(m2.cached_tokens, 4);
+        assert!(m2.prompt_ms >= 0.0);
+        assert!(m2.predicted_ms >= 0.0);
     }
 }

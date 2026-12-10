@@ -767,6 +767,7 @@ mod tests {
                 match it {
                     StreamItem::Token { id, .. } => ids.push(id),
                     StreamItem::Done { finish_reason, .. } => reason = Some(finish_reason),
+                    StreamItem::Metrics(_) => {}
                     StreamItem::Error(e) => panic!("{e}"),
                 }
             }
@@ -869,6 +870,7 @@ mod tests {
                 match it {
                     StreamItem::Token { id, .. } => ids.push(id),
                     StreamItem::Done { finish_reason, .. } => reason = Some(finish_reason),
+                    StreamItem::Metrics(_) => {}
                     StreamItem::Error(e) => panic!("{e}"),
                 }
             }

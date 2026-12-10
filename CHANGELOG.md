@@ -11,6 +11,13 @@
     chunks whose logits are discarded.
   - `--prefill-chunk` CLI flag (`rlx-inkling2`) and `512` default on CUDA/Metal.
   - Within-call token-id cache in `Inkling2Source::embed_rows` for GGUF/HF.
+- `rlx-serve`: 64 MiB request body cap, `stream_options.include_usage`
+  (`usage.prompt_tokens_details.cached_tokens`), and `timings` telemetry
+  (`StreamMetrics` / `StreamItem::Metrics`): raises Axum's default 2 MiB body
+  limit to `MAX_BODY_BYTES = 64 MiB` for 32K–128K prompts, propagates
+  `SingleEngine` prefix-cache hits and prefill/decode timings into OpenAI
+  chat/completions responses and SSE chunks (with `draft_n` / `draft_n_accepted`
+  fields), and adds HTTP smoke tests (`crates/rlx-serve/tests/http_smoke.rs`).
 - `rlx-unlimited-svg`: `baidu/Unlimited-SVG` — redraws an image as an editable
   SVG on the `rlx-unlimited-ocr` stack (full causal attention, one 2048 view,
   `<image> SVG:`, greedy, 30 000 tokens, alpha onto white). Against the
