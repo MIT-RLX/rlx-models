@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 use kitten_tts_mini_rlx::GraphOptions;
 use kitten_tts_mini_rlx::bundle_compile::{

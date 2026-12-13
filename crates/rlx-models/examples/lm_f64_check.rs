@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -88,8 +88,10 @@ fn logits_f64(lm: &rlx_tune::lm::TrainableLm, ids: &[u32]) -> Vec<f64> {
     let (bytes, dt) = cg.run_typed(&refs).remove(0);
     assert_eq!(dt, DType::F64);
     bytes
-        .chunks_exact(8)
-        .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| f64::from_le_bytes(*c))
         .collect()
 }
 
@@ -151,8 +153,10 @@ fn main() -> Result<()> {
         .collect::<Result<_, _>>()?;
     if std::env::var("RUNNER").is_ok() {
         let reference: Vec<f64> = std::fs::read(args.get(2).context("reference")?)?
-            .chunks_exact(8)
-            .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|c| f64::from_le_bytes(*c))
             .collect();
         let vocab = reference.len() / ids.len();
         let formats: Vec<Option<NumberFormat>> = match std::env::var("RUNNER").as_deref() {
@@ -192,8 +196,10 @@ fn main() -> Result<()> {
     println!("f32 vs f64: max|Δ| {d:.3e} at {at:?}, argmax differs at {flips}/{n} positions");
     if let Some(path) = args.get(2) {
         let reference: Vec<f64> = std::fs::read(path)?
-            .chunks_exact(8)
-            .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|c| f64::from_le_bytes(*c))
             .collect();
         anyhow::ensure!(
             reference.len() == l32.len(),

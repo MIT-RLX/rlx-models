@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! The RLX graph against ONNX Runtime running the same YuNet export, with Pollen's
 //! `face_detector.py` decode: every head output, and the faces. Needs `YUNET_MODEL` (the .onnx,

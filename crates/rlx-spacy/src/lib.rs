@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -18,10 +18,10 @@
 //! tokenizer, the `tok2vec` embedding (hash embeddings + static vectors,
 //! maxout window CNN) and the transition-based dependency parser.
 
-pub mod parser;
-pub mod tok2vec;
 #[cfg(feature = "ja")]
 pub mod ja;
+pub mod parser;
+pub mod tok2vec;
 pub mod tokenizer;
 pub mod zh;
 
@@ -58,7 +58,10 @@ impl AnyTokenizer {
             if l.starts_with('[') {
                 section = l;
             } else if section == "[nlp.tokenizer]" && l.starts_with("@tokenizers") {
-                kind = l.split_once('=').map(|(_, v)| v.trim().trim_matches('"').to_string()).unwrap_or_default();
+                kind = l
+                    .split_once('=')
+                    .map(|(_, v)| v.trim().trim_matches('"').to_string())
+                    .unwrap_or_default();
             }
         }
         match kind.as_str() {
@@ -67,7 +70,9 @@ impl AnyTokenizer {
             #[cfg(feature = "ja")]
             "spacy.ja.JapaneseTokenizer" => {
                 let (Some(r), Some(d)) = (&paths.sudachi_resources, &paths.sudachi_dict) else {
-                    anyhow::bail!("a Japanese pipeline needs SudachiPy's resources directory and sudachidict_core's system.dic");
+                    anyhow::bail!(
+                        "a Japanese pipeline needs SudachiPy's resources directory and sudachidict_core's system.dic"
+                    );
                 };
                 Ok(Self::Ja(ja::Sudachi::load(r, d)?))
             }

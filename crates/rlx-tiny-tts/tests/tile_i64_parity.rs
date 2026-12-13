@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Regression: `Tile` (and any `Concat`) of an **i64** tensor. The CPU `Concat`
 //! thunk only special-cased F64 for the 8-byte copy path; every other dtype
 //! (including I64) went through the f32 4-byte path, copying only the first half

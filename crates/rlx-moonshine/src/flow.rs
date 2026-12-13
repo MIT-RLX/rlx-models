@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Graph assembly: encoder and decoder as separate [`BuiltModel`]s.
 
 use crate::builder::MoonshineBuilder;

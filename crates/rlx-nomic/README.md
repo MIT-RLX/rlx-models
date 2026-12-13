@@ -43,4 +43,4 @@ To actually embed text, use [`rlx-embed`](../rlx-embed) (mean-pooling, L2-normal
 
 ## License
 
-GPL-3.0-only. © 2026 Eugene Hauptmann, Nataliya Kosmyna.
+GPL-3.0-only. © 2026 RLX contributors.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Dump an OpenCLIP (BioCLIP-2 / ViT-L-14) reference for rlx parity tests.
 #

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // NVIDIA NanoCodec (nvidia/nemo-nano-codec-22khz-*) decode weights: a Group-FSQ
 // dequantizer (pure host arithmetic) + a CausalHiFiGAN decoder. Weight-norm is

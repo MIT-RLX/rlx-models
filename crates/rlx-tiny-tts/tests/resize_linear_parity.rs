@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Regression: an ONNX linear `Resize` (half_pixel) over a 1-D length axis
 //! lowers to a native 2-gather interpolation matching onnxruntime — the op the
 //! Kokoro (ISTFTNet) NSF m_source needs. Fixture committed; no Python at test time.

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -21,7 +21,7 @@ mod compile_support;
 mod cuda_tests {
     use rlx_models::weight_map::WeightMap;
     use rlx_models::{Llama32Config, build_llama32_graph_sized_last_logits};
-    use rlx_runtime::{Device, Session};
+    use rlx_runtime::Device;
     use std::collections::HashMap;
 
     fn tiny_cfg() -> Llama32Config {
@@ -127,8 +127,7 @@ mod cuda_tests {
             super::compile_support::compile_llama32_prefill(device, graph, params.clone());
 
         let ids = vec![1.0f32, 2.0, 3.0, 4.0];
-        let last_token_idx = vec![3.0f32];
-        let outs = compiled.run(&[("input_ids", &ids), ("last_token_idx", &last_token_idx)]);
+        let outs = compiled.run(&[("input_ids", &ids)]);
         outs[0].clone()
     }
 

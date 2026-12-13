@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! DPDFNet weights, read straight out of Ceva's ONNX exports (`onnx/*.onnx` on the Hub) with
 //! the protobuf reader — no ONNX Runtime.

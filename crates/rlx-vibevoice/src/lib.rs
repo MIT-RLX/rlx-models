@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // VibeVoice (microsoft/VibeVoice-1.5B) — the acoustic σ-VAE tokenizer decoder
 // (continuous-latent, 7.5 Hz) ported to rlx-runtime graphs running natively and

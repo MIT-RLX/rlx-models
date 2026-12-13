@@ -106,4 +106,4 @@ Real-weights parity (downloads `sentence-transformers/all-MiniLM-L6-v2`, CPU vs 
 
 ## License
 
-GPL-3.0-only. © 2026 Eugene Hauptmann, Nataliya Kosmyna.
+GPL-3.0-only. © 2026 RLX contributors.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Split the monolithic piper VITS ONNX into two fixed-shape subgraphs for the
 # native (ort-free) RLX runner, plus a raw dump of the StochasticDurationPredictor

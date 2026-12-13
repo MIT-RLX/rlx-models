@@ -21,6 +21,20 @@ upstream has published versions that rlx-models never did.
    assume: a new upstream crate reintroduces this class instantly.
    **Re-checked 2026-12-07:** `rlx-mcu` is on the index at 0.2.20; `rlx-runtime`,
    `rlx-ir`, `rlx-cpu`, `rlx-opscope` and `rlx-torch-ckpt` still stop at 0.2.19.
+   **Re-checked 2026-12-12** (`check-publishable.py --release`): 34 pinned
+   upstream crates still stop at 0.2.19 or earlier, and `rlx-quantc` (pinned by
+   `rlx-quantc-lm`) is not on the index at all. Upstream 0.2.20 must also carry
+   three `../rlx` fixes this workspace's decode paths rely on (they sit under
+   `../rlx` CHANGELOG [Unreleased] → Fixed, after its 0.2.20 heading — fold them
+   in or ship 0.2.21 and bump the pins):
+   - `rlx-runtime` `io_check`: a `KvAppend` cache behind layout-only ops (the
+     f64 `Cast`, double-single reshape + zero-`lo` concat) still takes its
+     filled rows — without it every f64 `prefill_logits` → `decode_logits` loop
+     panics on its first step;
+   - `rlx-mlx`: short input leaves (a KV cache's spare row) are zero-padded —
+     without it the Qwen3 runner cannot decode on MLX at all;
+   - `rlx-runtime` double-single runs feed non-paired inputs in their declared
+     dtype (MLX refused I32 token ids labelled F32).
    `rlx-dpdfnet` additionally needs these `../rlx` changes in that release:
    - `Op::DynQuantMatMul` and `rlx_ir::ops::linalg::dyn_quant_matmul_with`, with
      the rlx-cpu NEON/SME2 kernels and the `LowerDynQuantMatMul` fusion pass;
@@ -37,6 +51,12 @@ upstream has published versions that rlx-models never did.
    CPU without it. It should carry MLX keeping half matmul weights
    (`prepare_f32_exec_graph_keeping_half_matmul_weights_mlx`) too: without it
    `rlx-cohere-asr`'s MLX encoder is correct but keeps f32 arrays.
+   It must also carry rlx-cpu's GGUF matmul routing (`gguf_route.rs`): before
+   it, a Q4_K decode GEMV that fell back to the packed kernel — a thrashing f32
+   dequant cache, a BLAS-less build, a MoE expert — quantized its activation to
+   Q8_K, so `rlx-qwen4exp` on CPU drifted to 3e-2 of the transformers reference
+   (Qwen4-35B-A3B Ora 2.6bpw, 64 GB Mac) instead of 1.7e-5. Check with
+   `just test-qwen4-parity … cpu` with no `RLX_Q4K_*` setting.
    It must also carry the rlx-metal weight-pack fix for nested concats
    (`backend/weight_packs.rs`: `Concat(router, Concat(shared_gate, shared_up))`
    left the shared expert's columns zero). Without it `rlx-unlimited-svg`,
@@ -72,10 +92,11 @@ just lint-all           # fmt + clippy -D warnings + catalog + publish preflight
 just release-preflight  # the above, plus the two preconditions (needs network)
 ```
 
-- `cargo fmt --all -- --check` and `clippy --workspace --all-targets -- -D
+- `cargo fmt -- --check` (workspace members; `--all` also walks path deps
+  outside the repo, e.g. `../colmap-rs`) and `clippy --workspace --all-targets -- -D
   warnings` drift badly between releases (155 files and 26 warnings in the
   0.2.16 cycle). Most are machine-applicable: `cargo clippy --fix
-  --allow-dirty -p <crate> --all-targets --no-deps`, then `cargo fmt --all`.
+  --allow-dirty -p <crate> --all-targets --no-deps`, then `cargo fmt`.
   **Run clippy's fixer before fmt** — `--fix` reintroduces formatting drift.
 - `scripts/check-models-catalog.py` — MODELS.md claims to be generated from
   each crate's `Cargo.toml`; it is not, and it goes stale every release.

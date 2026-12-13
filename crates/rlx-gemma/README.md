@@ -12,6 +12,8 @@ Vulkan), no Python.
 | Gemma 2 (`9b`, `27b`) | ✅ | Pre/post FFN RMS norms, attention soft-cap, logit soft-cap, alternating sliding-window mask. |
 | Gemma 3 (`1b`–`27b`) | ✅ | Stride-6 sliding-window pattern (5 sliding + 1 full causal). |
 | Gemma 4 (`E2B`, `E4B`, `12B` unified) | ✅ LM, ⚠️ multimodal | See below. |
+| Gemma 4 26B-A4B (MoE; also MedGemma 2 26B-A4B) | ✅ unpacked, ❌ packed | 128 experts, top 8. The dense `mlp` and the routed experts run side by side (`rlx_flow::blocks::MoeFfnStage`); the packed builders refuse MoE configs rather than skip the experts. Unpacked means f32 experts (~100 GB for 26B). |
+| MedGemma 2 (`E4B`, `26B-A4B`) | ✅ (as Gemma 4) | Same tensors and metadata as the Gemma 4 releases; `tests/medgemma2_contract.rs`. |
 | Gemma 4 12B Coder GGUF ([Composer/Fable fine-tune](https://huggingface.co/yuxinlu1/gemma-4-12B-coder-fable5-composer2.5-v1-GGUF)) | ✅ packed GGUF | Thinking chat template; `just fetch-gemma4-12b-coder-gguf`. |
 
 ### Gemma 4 unified (`google/gemma-4-12B`)
@@ -26,9 +28,16 @@ projected directly into the LM embedding space. This crate implements:
 - **Split RoPE.** Sliding layers run plain RoPE at `theta=10_000`. Full-attention
   layers run **proportional RoPE** with `partial_rotary_factor=0.25` at
   `theta=1_000_000`. Both prefill (static) and decode (static + dynamic) paths
-  emit two RoPE tables and dispatch per layer.
-- **`attention_k_eq_v`.** The V projection is aliased to K (pre-RoPE), so V
-  matmul and `v_proj.weight` load are skipped at runtime.
+  emit two RoPE tables and dispatch per layer. Proportional RoPE rotates pairs
+  `(j, j + head_dim/2)` across the whole head (HF `rotate_half`) with zero
+  frequencies past `partial_rotary_factor · head_dim / 2`, so those layers run
+  `Op::Rope` with `n_rot = head_dim` on the zero-tailed table
+  (`rope::kernel_n_rot`) — `n_rot < head_dim` would pair `(j, j + n_rot/2)`.
+  Checked against transformers' `Gemma4TextModel` by `just test-odesa-parity`.
+- **`attention_k_eq_v`.** On full-attention layers only (HF
+  `use_alternative_attention = attention_k_eq_v && !is_sliding`), V is
+  aliased to K (pre-RoPE) and those layers ship no `v_proj`; sliding layers
+  keep their own (`GemmaConfig::layer_k_eq_v`).
 - **`final_logit_softcapping=30.0`** wired through the existing `LogitSoftcap`
   stage.
 - **Unified token vocab** (`vocab_size=262_144`) with `image_token_id=258_880`,

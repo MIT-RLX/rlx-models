@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // DAC encoder/decoder as rlx-runtime HIR graphs. The convolutional networks
 // (which are the bulk of the compute) run natively on every rlx backend

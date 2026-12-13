@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // EnCodec (facebook/encodec_24khz) — encoder ported to rlx-runtime graphs
 // running natively on every backend; the LSTM bottleneck + euclidean RVQ run on

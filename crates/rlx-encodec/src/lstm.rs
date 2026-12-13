@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Host LSTM for EnCodec's bottleneck. Runs on the CPU (tiny: latent rate, e.g.
 // 75 Hz) — the heavy conv stacks run on the chosen rlx backend. Matches

@@ -1,9 +1,93 @@
 # Changelog
 
-## Unreleased
+## 0.2.20 — 244 model families, upstream rlx 0.2.20 (unreleased: set the date when it publishes)
 
 ### Added
 
+- `rlx-odesa`: [SperoAI/odesa-1-pro](https://huggingface.co/SperoAI/odesa-1-pro)
+  speech to text — Whisper-large-v3 encoder (rlx-whisper) on whole 30 s
+  windows, a two-layer projector, Gemma-4-26B-A4B (rlx-gemma) over the spliced
+  audio rows. Parity against transformers' `WhisperEncoder`,
+  `Gemma4TextModel` and `WhisperFeatureExtractor` on a tiny random checkpoint
+  with every switch of the real config (`just test-odesa-parity`): audio rows
+  1e-5, logits 1.3e-5, greedy decode identical, CPU and Metal. The real
+  checkpoint is not run: it is read to f32 (~110 GB).
+- `rlx-wemm`: WeMM-Embedding-Omni dense checkpoints (0.9B / 3B / 5B / 9B)
+  as text embedders on rlx-qwen35: the final-norm hidden state at the
+  `<embedding>` token, pooled in bf16 at the Matryoshka widths. Against
+  transformers' `Qwen3_5TextModel` on the real 0.9B: hidden rows within
+  3.1e-5, pooled cosine > 0.9999. Image, video and audio inputs are not wired.
+- `rlx-molmo3`: Molmo3 4B / 8B text prompts on rlx-qwen3 — its LM is Qwen3
+  in OLMo's layout (`att_proj` = q‖k‖v, `ff_proj` = up‖gate, embedding split
+  in two). Logits within 4.4e-7 of transformers' `Molmo3ForConditionalGeneration`
+  (tiny, release layout); the real 8B manifest is consumed exactly. Images,
+  video and pointing are not wired.
+- `rlx-magenta-rt`: Magenta RealTime 3 — MusicCoCa (text / audio style →
+  12 tokens; weights read from the release's TFLite files, ≤ 3.4e-6 vs LiteRT,
+  tokens equal), the SpectroStream codec (codes 480/480 vs Google's MLX code)
+  and the 2.3 B depthformer, whole clip (≤ 2e-6) and streamed per 40 ms frame
+  with 50-frame K/V caches (≤ 2.5e-6 teacher-forced over 70 frames). Text →
+  music and role-conditioned accompaniment (`examples/accompany.rs`); outputs
+  score 0.63–0.82 against their own prompt in MusicCoCa vs ≤ 0.18 against
+  another.
+- `rlx-zaya`: ZAYA1-8B / ZAYA1.5-8B-Diffusion (autoregressive path — the
+  release states its diffusion drafting samples the same distribution).
+  CCA attention, residual scaling, top-1 + skip MoE on `GroupedMatMul`;
+  logits within 2.8e-7 (CPU) / 1.8e-7 (Metal) of transformers'
+  `ZayaForCausalLM`, through prompt and cached steps.
+- `rlx-flung`: FLUNG (`black-forest-labs/flung-8b`), a flow-map text diffusion
+  model: the DiT denoiser as one graph per past-capacity bucket (fixed-size
+  K/V inputs + key mask) and the release's semi-autoregressive block sampler.
+  Within 3e-7 of a torch transcription of the release code; a whole tiny-model
+  generation is token-identical when replaying the reference's Gaussian draws
+  (`Noise` trait).
+- `rlx-voltron`: Voltron Mini (LFM3-1.7B + six domain-gated n-gram memory
+  modules) on `rlx_lfm3_audio::Lfm3Lm::open_hf` + the new `LmExtension` hook;
+  real-weight logits within 5e-6 of a torch transcription.
+- `rlx-inkling`: `inkling2::majorana::materialize` decodes Majorana 1
+  (Inkling-2-Mini at 1.716 bpw: trellis code, Hadamard 12/20, DCT9) to a stock
+  Inkling-2-Mini checkpoint (`just majorana-materialize`).
+- `rlx-gemma`: `GemmaGenerator::prefill_embeds_get_last_logits`.
+
+- `rlx-taa`: learned temporal anti-aliasing for threers. A small U-Net
+  steers a TAA resolve per pixel — the blend, the history's clip width and
+  a 3×3 reconstruction filter — trained on-policy on rendered sequences
+  (threers' `examples/aa_dataset.rs`): each frame's history is the network's
+  own output warped, the loss error against a supersampled reference plus a
+  flicker term. On held-out CAD parts it has 32% less error and 28% less
+  flicker than threers' hand-written resolve. `heads` + `compose` is the
+  network (`tests/compose.rs`), so only the heads are exported —
+  `rlx-taa export`, then rlx's `rlx-bake shader --dynamic` — and the renderer
+  resolves in one pass. Needs rlx's `ResizeNearest2x` VJP.
+  Variants (`--lite`, `--dilate`, `--full-kernel`, `--flicker`, `--width`,
+  `--quarter`, `--no-kernel`, `--unroll`), each judged in threers' gallery;
+  the shipped one is lite, dilated, with a full-resolution filter branch
+  whose weights `export` writes to `.compose` for the renderer's resolve
+  shader (`compose_full_kernel`, held to the network by `tests/compose.rs`).
+  `UnrollTrainer` trains through several frames of the network's own
+  history with a differentiable warp. Weights format `RLXTAA02` records the
+  variant.
+- `rlx-qwen4exp`: [`oracomputing/Qwen4-35B-A3B-Ora-GGUF`](https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF)
+  (2.6bpw / 3.5bpw). Same tensors, shapes and metadata as Unsloth's release
+  and the same n-gram table file (same sha256); the new part is the quant mix
+  (IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S / IQ4_XS per layer), which all
+  stays packed. Whole-model parity against transformers' `qwen4_moe` code on
+  the same GGUF: worst relative L2 of the logits 1.5e-5 (2.6bpw) and 1.2e-5
+  (3.5bpw) on Metal, 1.7e-5 on CPU, top-1 identical at every position.
+  - `scripts/qwen4exp_reference.py`: the reference — transformers modules on
+    weights dequantized by gguf-py, inverting llama.cpp's
+    `conversion/qwen4exp.py`, one layer resident (~11 GB); prints the closest
+    router decisions so a top-8 near-tie is not mistaken for a mismatch.
+  - `examples/qwen4_logits.rs`: per-position logits dump; `just test-qwen4-parity`
+    runs both and compares.
+  - `tests/packed_real.rs` (packed == dequantized on range-fetched subsets,
+    every quant type each file uses) and both Ora manifests in
+    `tests/qwen4_35b_a3b_contract.rs`.
+  - `just fetch-qwen4-ora [2.6bpw|3.5bpw]` (shard 1 only; links an existing
+    Unsloth table), `just fetch-qwen4-ora-subset`, `just test-qwen4-ora-packed`.
+    `scripts/qwen4exp_subset.py` takes `--stem` and IQ2_XS.
+  - Peak memory, whole model: 27.9 GB (2.6bpw) / 33.6 GB (3.5bpw) on Metal,
+    ~38 GB on CPU.
 - `rlx-inkling`: Inkling-2-Mini `skip_logits` prefill path, `--prefill-chunk`
   flag (512 default on CUDA/Metal), and `embed_rows` deduplication cache:
   - `ChunkShape::skip_logits` and `Inkling2Model::feed_prompt_only` omit
@@ -391,6 +475,63 @@
 
 ### Fixed
 
+- A fresh clone (and CI) could not load the workspace: `rlx-orthoslam`'s
+  optional `colmap-rs` dependency was a path to a sibling `../colmap-rs`
+  checkout, and cargo reads every path dependency's manifest, optional or not
+  (`cargo metadata` failed; `cargo publish` rejects it too). colmap-rs is not
+  published yet, so the dependency line is now commented out and the
+  in-process engine sits behind `--cfg rlx_colmap_rs` (see the crate README);
+  `--engine colmap-rs` with colmap-rs's binary is unchanged. The workspace
+  `fmt` gate (`cargo fmt --all`) also walked that path into other repos; it now
+  checks workspace members only.
+- Rustdoc (`-D warnings`): broken intra-doc links in `rlx-loopmap`, and
+  private-item links and `<name>` read as HTML in `rlx-wakeword(-core)`.
+- `rlx-qwen3` on Metal: the runner's automatic F16-resident weights (a decode
+  speedup meant for quantized GGUF) no longer apply under a number format
+  (`--number-format`, `RLX_NUMBER_FORMAT`). They overrode the requested
+  numerics: an f32 Qwen3-0.6B served at ~1e-2 from its float64 reference in
+  both f32 and f64 (prefill 8e-2); under f64 it is now 1.7e-6, as on CPU and
+  MLX. Without a number format the default is unchanged
+  (`RLX_QWEN3_F16_WEIGHTS=0` opts out).
+- DeepSeek-V4.1 speculative decoding: the DSpark draft rings were out of step
+  with the drafts. Seeding put the prompt's last position in the ring and the
+  first draft added it again (dropping the oldest), and a round that committed
+  `m > 1` tokens added only one ring row, so the next draft panicked on a short
+  window input. Seeding now stops one position short, the committed positions
+  join the rings after each round (`build_v41_dspark_seed_at`), and a short
+  ring is an error rather than a panic.
+- `rlx-gemma` / upstream `rlx-flow`, Gemma 4 — all silent (finite, wrong
+  logits), found against transformers' `Gemma4TextModel`:
+  - full-attention layers with proportional RoPE (every Gemma 4) rotated
+    pairs `(j, j + n_rot/2)` inside the leading `n_rot` dims; HF rotates
+    `(j, j + head_dim/2)` across the head with zero tail frequencies. Those
+    layers now rotate the full head on the zero-tailed table (flow and packed
+    builders, prefill and decode). This also changes GGUF Gemma 4, whose
+    `rope_freqs` maps to the same partial factor;
+  - the MoE layers (26B-A4B and its fine-tunes) ran the dense MLP only — the
+    composed layer was a stub; now `MoeFfnStage` (router on the residual,
+    `pre_feedforward_layernorm_2`, `post_feedforward_layernorm_1/2`);
+  - `attention_k_eq_v` was applied to sliding layers too (they ship `v_proj`);
+  - HF configs: `top_k_experts` / `moe_intermediate_size` were ignored, a
+    config marked only `gemma4_text` was read as Gemma 1, and `num_experts`
+    turned MoE on without `enable_moe_block`;
+  - a stack with no sliding layer used the sliding RoPE table on full layers.
+  The packed builders now refuse MoE checkpoints instead of skipping experts.
+- `rlx-qwen35`, HF Qwen3.5-MoE: `expert_weights_scale` was read from
+  `router_aux_loss_coef` (0.001); the fused `gate_up` bank was split after the
+  per-expert permute; MoE text configs without `intermediate_size` failed.
+- `rlx-ling`: FP8 checkpoints loaded raw E4M3 values (`weight_scale_inv`
+  ignored); `text_config` wrappers (Ling 3.2) are unwrapped.
+
+- `rlx-models-core`: `gguf_split_siblings` matched split parts by
+  `split.count` alone and kept the first file of each `split.no` in directory
+  order, so with two quants of one model in one directory, opening one quant
+  could load the other's shards — silently (Qwen4 Ora 3.5bpw ran 2.6bpw
+  weights). Parts are now matched by file stem, and the path passed in always
+  stands for its own `split.no`.
+- `rlx-qwen4exp` on CPU needs upstream rlx's `gguf_route` change (0.2.20): before
+  it, decode drifted to 3e-2 of the reference once the f32 dequant cache started
+  thrashing. See `docs/releasing.md`.
 - `rlx-unlimited-ocr` (also `rlx-jina-ocr`): DeepEncoder's position-embedding
   resize is PyTorch's antialiased bicubic (was plain bicubic — wrong for 640
   tiles and 2048 views); page preprocessing is Pillow's, bit for bit (rounding

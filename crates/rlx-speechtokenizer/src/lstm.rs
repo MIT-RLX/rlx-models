@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Host LSTM (uni + bidirectional) for SpeechTokenizer's SLSTM bottlenecks.
 // PyTorch gate order (i,f,g,o); SLSTM adds a skip (`y + x`, with `x` repeated to

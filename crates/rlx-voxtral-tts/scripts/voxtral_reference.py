@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 # SPDX-License-Identifier: GPL-3.0
 """Voxtral-4B-TTS reference in plain PyTorch (CPU, f32), transcribed from
 vLLM-Omni's `voxtral_tts_audio_generation.py` / `voxtral_tts_audio_tokenizer.py`

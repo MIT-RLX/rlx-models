@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Decode throughput for NVIDIA NanoCodec (Group-FSQ) across every compiled rlx
 // backend.

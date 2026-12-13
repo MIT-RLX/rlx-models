@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! An exported DAC decoder package, opened by rlx alone, decodes what
 //! `DacCodec::decode_codes` does from real weights (`RLX_DAC_DIR`, or the

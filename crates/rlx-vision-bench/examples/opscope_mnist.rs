@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // SPDX-License-Identifier: MIT OR Apache-2.0
 
 //! Run the **rlx-opscope** harness on the **real** rlx-vision-bench MNIST model

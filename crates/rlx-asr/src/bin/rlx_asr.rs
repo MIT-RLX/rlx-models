@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+// Copyright (C) 2026 RLX contributors. GPLv3.
 
 //! `rlx-asr` CLI — transcribe WAV (`weights/asr/model.gguf`).
 //!

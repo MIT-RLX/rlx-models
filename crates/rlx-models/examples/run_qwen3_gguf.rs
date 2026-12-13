@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Run a Qwen3 model from a llama.cpp `.gguf` file (Q4_K_M / Q5_K_M /
 // Q6_K supported out of the box). The runner auto-detects the

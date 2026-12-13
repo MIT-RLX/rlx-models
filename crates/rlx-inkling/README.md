@@ -152,6 +152,32 @@ patch at once, so a 1920 × 1080 photo (1296 tiles, 5185 patches) needs
 ≈ 1.7 GB of attention scores; llama.cpp caps an image at 4096 tiles. K/V state lives on the host and is copied into every run, which is
 simple but costs bandwidth at long contexts.
 
+### Majorana 1 (1.716 bits per weight)
+
+[`SyzygyResearch/Majorana-1`](https://huggingface.co/SyzygyResearch/Majorana-1) is Inkling-2-Mini's
+26 B text parameters in 5.6 GB (`inkling_packed_v1`). `inkling2::majorana::materialize` decodes it into
+the stock checkpoint this crate runs — experts as MXFP8, everything else BF16, no vision tower or MTP
+block — transcribing `decode.py materialize` (read, not run):
+
+```bash
+just fetch-majorana                    # 5.6 GB → weights/lm/majorana-1
+just majorana-materialize              # → weights/lm/majorana-1-decoded (27 GB, ~3 min, 11 GB peak)
+just features=metal inkling2 --weights weights/lm/majorana-1-decoded --prompt "…" --device metal
+```
+
+The format is a trellis code: each 16 × 16 tile is a bit stream read as overlapping 16-bit states,
+each state indexes a computed codebook (1- or 4-wide), tiles along an anti-diagonal share a gain, and
+incoherence processing is undone — randomized Hadamard transforms (radix 2, 12 or 20) with stored signs
+on both sides. The embedding adds an orthonormal DCT across 9 blocks; the head is row-sorted with
+per-row and per-group scales.
+
+Checked against the **base model's own weights** (range-fetched): attention projections cos 0.996, the
+embedding and head 0.97–0.98, and the experts' fidelity rises with the rate each was given — layer 20
+`down`: 1.00 bpw 0.82, 1.50 bpw 0.91, 2.50 bpw 0.976, 3 bpw 0.989 — the signature of a correct decode
+(a wrong head order or rotation gives ~0 everywhere). Primitives are unit-tested (Hadamard and DCT
+orthogonality, state windows vs bit reads, the E4M3 encoder vs its definition over every tie). The
+decoded model reasons and answers correctly on Metal.
+
 ## Inkling 1 status
 
 Scaffold + synthetic text forward + **header-only** shape probes. Inkling-Small's

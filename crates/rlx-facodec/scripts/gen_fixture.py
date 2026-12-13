@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Generate a decoder-only parity fixture for FACodec (amphion/naturalspeech3_facodec).
 # Feeds a random latent emb [1,256,T] + speaker embedding [1,256] straight into

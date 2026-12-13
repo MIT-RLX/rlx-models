@@ -63,6 +63,16 @@ decoding. Quantized projections stay packed (`DequantMatMul`), the tied LM head
 included; the Q6_K token table stays packed on the host and decodes rows on
 demand.
 
+## LFM3 text models (HF safetensors)
+
+`Lfm3Lm::open_hf` runs an LFM3 text model (`Lfm3ForCausalLM`, e.g. `LiquidAI/LFM3-1.7B` and
+fine-tunes) from its HF directory on the same trunk: `hf::HfLfm3Loader` serves the trunk's llama.cpp
+names from the HF tensors (`embedding_norm` is the final norm; the conv's `[C, 1, K]` is squeezed).
+An `LmExtension` can add work after chosen layers with its own inputs and carried state —
+`rlx-voltron`'s n-gram memory is one. `tests/hf_text_lm.rs` checks logits at every position against a
+torch transcription (`just test-voltron-parity`, ≤ 2e-6 relative); `tests/hf_lfm3_contract.rs` checks
+`voltron-1.2-mini`'s tensor list both ways.
+
 ## Parity
 
 `scripts/lfm3_audio_reference.py` is a float32 torch port of the released

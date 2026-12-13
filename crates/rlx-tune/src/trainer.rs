@@ -1,5 +1,5 @@
 // RLX models — fine-tuning.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
@@ -853,6 +853,14 @@ pub struct Trainer<'c> {
     muon: Option<MuonGroup>,
     step: usize,
     tp: Option<TpNorm<'c>>,
+    /// Forward outputs after the loss: the backward graph emits them between
+    /// the loss and the gradients (`[loss, aux…, grads…]`).
+    n_aux: usize,
+    /// The aux outputs of the last micro-batch.
+    aux: Vec<Vec<f32>>,
+    /// Independent models stacked on every trainable param's leading axis
+    /// ([`Self::stacked_members`]); the gradient clip is per member.
+    members: usize,
 }
 
 /// How [`Trainer::tensor_parallel`] completes the gradient norm.
@@ -878,6 +886,7 @@ impl<'c> Trainer<'c> {
             prepare_qat(forward, wrt, cfg.qat, cfg.qat_forward_rewritten)?;
         let wrt = &wrt[..];
         let wrt_ids: Vec<NodeId> = wrt.iter().map(|s| s.node).collect();
+        let n_aux = forward.outputs.len().saturating_sub(1);
         let backward = grad_with_loss(&forward, &wrt_ids);
         let mut compiled = Session::new(cfg.device).compile_with(backward, &options);
 
@@ -978,7 +987,46 @@ impl<'c> Trainer<'c> {
             muon,
             step: 0,
             tp: None,
+            n_aux,
+            aux: Vec::new(),
+            members: 1,
         })
+    }
+
+    /// Train `members` independent models at once: every trainable param
+    /// holds them stacked on its leading axis (e.g. a graph from
+    /// `rlx_autodiff::vmap_params` whose loss is the members' losses summed),
+    /// so AdamW already updates each member's slice on its own and only the
+    /// gradient-norm clip has to change: each member's norm is clipped alone,
+    /// as if it trained by itself. Plain single-process step only.
+    pub fn stacked_members(&mut self, members: usize) -> Result<()> {
+        if self.comm.is_some()
+            || self.sharded
+            || self.overlap_dp
+            || self.muon.is_some()
+            || self.tp.is_some()
+        {
+            bail!(
+                "stacked members train with the plain single-process optimizer step: \
+                 no data/tensor parallelism, optimizer-state sharding or Muon"
+            );
+        }
+        for (slot, &(_, len)) in self.wrt.iter().zip(&self.layout) {
+            if members == 0 || len % members != 0 {
+                bail!(
+                    "{} ({len} values) does not stack {members} members",
+                    slot.name
+                );
+            }
+        }
+        self.members = members;
+        Ok(())
+    }
+
+    /// The forward graph's outputs after the loss, from the last step's last
+    /// micro-batch (e.g. each stacked member's own loss).
+    pub fn aux(&self) -> &[Vec<f32>] {
+        &self.aux
     }
 
     /// Train one rank of a tensor-parallel model: `sharded` says which
@@ -1041,8 +1089,10 @@ impl<'c> Trainer<'c> {
                 bail!("backward graph produced no loss output");
             }
             loss_sum += outs[0][0];
+            let n_aux = self.n_aux;
+            self.aux = outs.iter().skip(1).take(n_aux).cloned().collect();
             for (i, &(off, len)) in self.layout.iter().enumerate() {
-                let g = outs.get(1 + i).map(Vec::as_slice).unwrap_or(&[]);
+                let g = outs.get(1 + n_aux + i).map(Vec::as_slice).unwrap_or(&[]);
                 let n = len.min(g.len());
                 for (dst, &gv) in self.gbucket[off..off + n].iter_mut().zip(&g[..n]) {
                     *dst += gv;
@@ -1145,7 +1195,26 @@ impl<'c> Trainer<'c> {
             let comm_ms = t_comm.elapsed().as_secs_f64() * 1e3;
             // The reduced gradient is identical on every rank, so the global
             // norm (and clip scale) match without any extra communication.
-            if let Some(max) = self.cfg.max_grad_norm {
+            if let (Some(max), true) = (self.cfg.max_grad_norm, self.members > 1) {
+                let r = self.members;
+                for m in 0..r {
+                    let member = |&(off, len): &(usize, usize)| {
+                        let per = len / r;
+                        off + m * per..off + (m + 1) * per
+                    };
+                    let ss: f32 = self
+                        .layout
+                        .iter()
+                        .map(|l| self.gbucket[member(l)].iter().map(|g| g * g).sum::<f32>())
+                        .sum();
+                    let s = clip_scale(ss, max);
+                    if s != 1.0 {
+                        for l in &self.layout {
+                            self.gbucket[member(l)].iter_mut().for_each(|g| *g *= s);
+                        }
+                    }
+                }
+            } else if let Some(max) = self.cfg.max_grad_norm {
                 let ss = match &self.tp {
                     Some(tp) => {
                         let (mut part, mut whole) = (0f32, 0f32);
@@ -1347,12 +1416,41 @@ impl<'c> Trainer<'c> {
                 self.pbucket[off..off + n].copy_from_slice(&vals[..n]);
             }
         }
-        let mut m_full = vec![0.0f32; self.padded_len];
-        let mut v_full = vec![0.0f32; self.padded_len];
-        let nm = self.real_len.min(ck.m.len());
-        let nv = self.real_len.min(ck.v.len());
-        m_full[..nm].copy_from_slice(&ck.m[..nm]);
-        v_full[..nv].copy_from_slice(&ck.v[..nv]);
+        // Start from this trainer's own moments (a sharded one from zeros:
+        // gathering its shards would be a collective).
+        let (mut m_full, mut v_full) = if self.sharded {
+            (Vec::new(), Vec::new())
+        } else {
+            (self.opt.m.clone(), self.opt.v.clone())
+        };
+        m_full.resize(self.padded_len, 0.0);
+        v_full.resize(self.padded_len, 0.0);
+        // The moments are in the checkpoint's own `wrt` order. Move them by
+        // param name: a trainer over a different param set (e.g. a looped
+        // model's one-pass graph, which lacks the fusion params) has a
+        // different bucket layout, and copying by position hands each param
+        // another's moments. A param the checkpoint lacks keeps its own.
+        let src_len: usize = ck.params.iter().map(|(_, v)| v.len()).sum();
+        if ck.m.len() == src_len && ck.v.len() == src_len {
+            let mut src: HashMap<&str, (usize, usize)> = HashMap::new();
+            let mut off = 0;
+            for (name, vals) in &ck.params {
+                src.insert(name.as_str(), (off, vals.len()));
+                off += vals.len();
+            }
+            for (slot, &(off, len)) in self.wrt.iter().zip(&self.layout) {
+                if let Some(&(so, sl)) = src.get(slot.name.as_str()) {
+                    let n = len.min(sl);
+                    m_full[off..off + n].copy_from_slice(&ck.m[so..so + n]);
+                    v_full[off..off + n].copy_from_slice(&ck.v[so..so + n]);
+                }
+            }
+        } else {
+            let nm = self.real_len.min(ck.m.len());
+            let nv = self.real_len.min(ck.v.len());
+            m_full[..nm].copy_from_slice(&ck.m[..nm]);
+            v_full[..nv].copy_from_slice(&ck.v[..nv]);
+        }
         if self.sharded {
             self.opt.m = self.extract_shard(&m_full);
             self.opt.v = self.extract_shard(&v_full);
@@ -1836,6 +1934,56 @@ mod tests {
             last < first * 0.02,
             "training did not reduce loss: {first} -> {last}"
         );
+    }
+
+    /// A checkpoint restored into a trainer over a different param set (an
+    /// extra param sorting in the middle) moves each Adam moment to its own
+    /// param, and the extra param keeps the target trainer's state.
+    #[test]
+    fn restore_moves_moments_by_param_name() {
+        let f = DType::F32;
+        let build = |names: &[(&str, usize)]| {
+            let mut g = Graph::new("sum_of_dots");
+            let mut wrt = Vec::new();
+            let mut terms = Vec::new();
+            for &(name, n) in names {
+                let p = g.param(name, Shape::new(&[n], f));
+                let x = g.input(format!("x_{name}"), Shape::new(&[n], f));
+                let d = g.mul(p, x);
+                terms.push(g.sum(d, vec![0], true));
+                wrt.push(ParamSlot {
+                    name: name.into(),
+                    node: p,
+                });
+            }
+            let mut loss = terms[0];
+            for &t in &terms[1..] {
+                loss = g.add(loss, t);
+            }
+            g.set_outputs(vec![loss]);
+            let params: HashMap<String, Vec<f32>> = names
+                .iter()
+                .map(|&(n, len)| (n.to_string(), pseudo(len, len as u32)))
+                .collect();
+            let feeds: Vec<(String, Vec<f32>)> = names
+                .iter()
+                .enumerate()
+                .map(|(i, &(n, len))| (format!("x_{n}"), pseudo(len, 10 + i as u32)))
+                .collect();
+            let t = Trainer::new(g, &wrt, &params, 10, None, &DpConfig::new(0.1)).unwrap();
+            (t, feeds)
+        };
+        let (mut small, feeds) = build(&[("a", 2), ("c", 3)]);
+        small.step(&mut |_, _| feeds.clone()).unwrap();
+        let ck = small.checkpoint();
+        let (mut big, feeds_big) = build(&[("a", 2), ("b", 4), ("c", 3)]);
+        big.step(&mut |_, _| feeds_big.clone()).unwrap();
+        let b_m = big.opt.m[2..6].to_vec();
+        big.restore(&ck);
+        assert_eq!(big.opt.m[0..2], small.opt.m[0..2], "a");
+        assert_eq!(big.opt.m[6..9], small.opt.m[2..5], "c");
+        assert_eq!(big.opt.v[6..9], small.opt.v[2..5], "c");
+        assert_eq!(big.opt.m[2..6], b_m[..], "b keeps its own");
     }
 
     #[test]

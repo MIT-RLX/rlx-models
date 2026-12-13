@@ -124,6 +124,15 @@ Two memory caveats, both pre-dating Pestle:
   `RLX_QWEN35_HOST_EMBED=1` does **not** help here — it moves the gather, not
   the LM-head slab above.
 
+### HF fine-tunes (Lumine2, Sico-GUI-4B, cadence-9b, Sage-Evolve-35B)
+
+Fine-tunes of the Qwen3.5 releases load from their HF directories unchanged;
+`tests/hf_checkpoints_contract.rs` checks four published checkpoints both ways
+(every key the loader takes exists, every trunk tensor is read). The MoE one,
+`internlm/Sage-Evolve-35B` (Qwen3.5-35B-A3B), is read through the fused
+`experts.gate_up_proj` / `down_proj` banks; dense f32 experts make it a ~140 GB
+load, so on smaller machines use a packed GGUF.
+
 ### Qwen3.8-27B
 
 `unsloth/Qwen3.8-27B-GGUF` ships the **same `qwen35` architecture as Qwen3.6-27B** — identical `qwen35.*` metadata, an identical 866-tensor layout (same names *and* dtypes) and a byte-identical tokenizer — so it loads through this crate unchanged (`just fetch-qwen38-27b`). Validated on Q3_K_S: text generation coherent and factually correct on **CPU and Metal (token-identical to each other)**, `--verify-selftest` prefill↔decode PASS (maxdiff 2e-5, per-layer KV divergence ~1e-6), chat `--fast` answers cleanly and stops on `<|im_end|>`, and the `--mmproj` vision path captions correctly.

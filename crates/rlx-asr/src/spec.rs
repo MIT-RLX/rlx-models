@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+// Copyright (C) 2026 RLX contributors. GPLv3.
 
 //! Fixed streaming Conformer ASR dimensions (80-mel → 6× subsample → CTC/AED).
 

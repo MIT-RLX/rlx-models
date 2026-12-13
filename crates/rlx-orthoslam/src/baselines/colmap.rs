@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -485,7 +485,7 @@ pub enum Engine {
     /// The Rust port at `colmap-rs` (its `colmap` binary): features,
     /// matching and the mapper; no fixed-pose triangulation or dense MVS yet.
     ColmapRs,
-    /// The same port linked as a library (feature `colmap-rs`), in-process.
+    /// The same port linked as a library (`--cfg rlx_colmap_rs`, see the README), in-process.
     ColmapRsLibrary,
 }
 
@@ -1072,7 +1072,7 @@ pub fn write_ply(path: &Path, cloud: &Cloud) -> Result<()> {
 /// colmap-rs linked in-process (`--engine colmap-rs` with feature
 /// `colmap-rs`): COLMAP's steps with the benchmark's settings, the result
 /// read through its plain-array `SparseModel`.
-#[cfg(feature = "colmap-rs")]
+#[cfg(rlx_colmap_rs)]
 mod library {
     use std::path::Path;
 
@@ -1184,7 +1184,7 @@ mod library {
 }
 
 /// Without the `colmap-rs` feature the library engine is unavailable.
-#[cfg(not(feature = "colmap-rs"))]
+#[cfg(not(rlx_colmap_rs))]
 mod library {
     use std::path::Path;
 

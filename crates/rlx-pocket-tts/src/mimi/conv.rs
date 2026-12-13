@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // Licensed under GNU GPL v3. See top-level LICENSE.
 
 //! Conv1d/ConvTranspose1d helpers specific to the Mimi codec. The core

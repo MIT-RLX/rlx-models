@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! An exported DPDFNet package, opened by rlx alone, enhances audio as `DpdfNet::enhance`
 //! does — every one of Ceva's eight exports on disk, f32 and INT8, at several lengths (one

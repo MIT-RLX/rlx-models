@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -33,7 +33,7 @@ pub mod metal_nn;
 pub mod odometry;
 pub mod orbslam3;
 pub mod orthotrack;
-#[cfg(feature = "colmap-rs")]
+#[cfg(rlx_colmap_rs)]
 pub mod rlx_matcher;
 pub mod rng;
 pub mod sift;

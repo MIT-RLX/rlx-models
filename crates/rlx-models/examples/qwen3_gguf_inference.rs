@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // End-to-end Qwen3-from-GGUF: take a Q4_K_M GGUF, build the qwen3
 // graph via the HF↔GGUF name mapper, run prefill, and report the

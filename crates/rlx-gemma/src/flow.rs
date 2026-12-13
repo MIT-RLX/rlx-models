@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -545,13 +545,15 @@ impl<'a> GemmaFlow<'a> {
             .map(|i| PerLayerAttn {
                 head_dim: cfg.layer_head_dim(i),
                 num_kv_heads: cfg.layer_num_kv_heads(i),
-                n_rot: cfg.layer_n_rot(i),
+                n_rot: crate::rope::kernel_n_rot(cfg, i, global_rope.is_some()),
                 rope_table: if cfg.is_full_attention_layer(i) && global_rope.is_some() {
                     Some("global".to_string())
                 } else {
                     None
                 },
-                k_eq_v: cfg.attention_k_eq_v,
+                // Only full-attention layers alias V to K (HF
+                // `use_alternative_attention`); sliding layers ship `v_proj`.
+                k_eq_v: cfg.layer_k_eq_v(i),
             })
             .collect();
         flow = flow.repeat_layers(num_layers, {
@@ -863,13 +865,15 @@ impl<'a> GemmaFlow<'a> {
             .map(|i| PerLayerAttn {
                 head_dim: cfg.layer_head_dim(i),
                 num_kv_heads: cfg.layer_num_kv_heads(i),
-                n_rot: cfg.layer_n_rot(i),
+                n_rot: crate::rope::kernel_n_rot(cfg, i, secondary_rope_active),
                 rope_table: if cfg.is_full_attention_layer(i) && secondary_rope_active {
                     Some("global".to_string())
                 } else {
                     None
                 },
-                k_eq_v: cfg.attention_k_eq_v,
+                // Only full-attention layers alias V to K (HF
+                // `use_alternative_attention`); sliding layers ship `v_proj`.
+                k_eq_v: cfg.layer_k_eq_v(i),
             })
             .collect();
         // PLAN.md M2 — Gemma 4 MoE (`gemma4-26b-a4b`) decode-side dispatch.

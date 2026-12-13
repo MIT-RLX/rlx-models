@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Host-side residual VQ for EnCodec (plain euclidean nearest-neighbor, no
 // normalization). `codebook_dim == hidden_size`, so there are no in/out

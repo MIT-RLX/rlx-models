@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // End-to-end VibeVoice-ASR-BitNet runner: audio → two ConvNeXt VAE encoders →
 // element-wise-summed speech features → fused into the Qwen2.5 prompt → BitNet

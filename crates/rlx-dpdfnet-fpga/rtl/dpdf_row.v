@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Row engine: `rlx_dpdfnet_core::net::row`, bit for bit. One output of a requantized
 // matrix row: y = sat16(round((bias + w·x) · mul · 2^-shift)), optional ReLU.

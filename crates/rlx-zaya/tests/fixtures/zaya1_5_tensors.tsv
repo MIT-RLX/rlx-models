@@ -1,0 +1,1286 @@
+diffusion_markov_head.w1	[262272, 256]	BF16
+diffusion_markov_head.w2	[256, 262272]	BF16
+diffusion_output_layer.weight	[262272, 2048]	BF16
+model.embed_tokens.weight	[262272, 2048]	BF16
+model.input_hidden_states_bias	[2048]	BF16
+model.input_hidden_states_scale	[2048]	BF16
+model.layers.0.input_layernorm.weight	[2048]	BF16
+model.layers.0.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.0.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.0.mlp.gate.balancing_biases	[17]	F32
+model.layers.0.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.0.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.0.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.0.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.0.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.0.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.0.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.0.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.0.post_attention_layernorm.weight	[2048]	BF16
+model.layers.0.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.0.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.0.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.0.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.0.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.0.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.0.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.0.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.0.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.0.self_attn.qk_norm.temp	[2]	BF16
+model.layers.0.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.0.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.0.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.0.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.0.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.0.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.0.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.0.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.1.input_layernorm.weight	[2048]	BF16
+model.layers.1.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.1.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.1.mlp.gate.balancing_biases	[17]	F32
+model.layers.1.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.1.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.1.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.1.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.1.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.1.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.1.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.1.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.1.mlp.gate.router_states_scale	[256]	BF16
+model.layers.1.post_attention_layernorm.weight	[2048]	BF16
+model.layers.1.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.1.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.1.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.1.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.1.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.1.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.1.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.1.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.1.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.1.self_attn.qk_norm.temp	[2]	BF16
+model.layers.1.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.1.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.1.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.1.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.1.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.1.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.1.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.1.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.10.input_layernorm.weight	[2048]	BF16
+model.layers.10.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.10.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.10.mlp.gate.balancing_biases	[17]	F32
+model.layers.10.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.10.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.10.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.10.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.10.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.10.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.10.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.10.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.10.mlp.gate.router_states_scale	[256]	BF16
+model.layers.10.post_attention_layernorm.weight	[2048]	BF16
+model.layers.10.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.10.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.10.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.10.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.10.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.10.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.10.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.10.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.10.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.10.self_attn.qk_norm.temp	[2]	BF16
+model.layers.10.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.10.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.10.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.10.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.10.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.10.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.10.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.10.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.11.input_layernorm.weight	[2048]	BF16
+model.layers.11.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.11.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.11.mlp.gate.balancing_biases	[17]	F32
+model.layers.11.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.11.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.11.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.11.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.11.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.11.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.11.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.11.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.11.mlp.gate.router_states_scale	[256]	BF16
+model.layers.11.post_attention_layernorm.weight	[2048]	BF16
+model.layers.11.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.11.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.11.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.11.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.11.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.11.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.11.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.11.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.11.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.11.self_attn.qk_norm.temp	[2]	BF16
+model.layers.11.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.11.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.11.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.11.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.11.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.11.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.11.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.11.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.12.input_layernorm.weight	[2048]	BF16
+model.layers.12.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.12.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.12.mlp.gate.balancing_biases	[17]	F32
+model.layers.12.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.12.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.12.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.12.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.12.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.12.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.12.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.12.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.12.mlp.gate.router_states_scale	[256]	BF16
+model.layers.12.post_attention_layernorm.weight	[2048]	BF16
+model.layers.12.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.12.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.12.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.12.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.12.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.12.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.12.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.12.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.12.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.12.self_attn.qk_norm.temp	[2]	BF16
+model.layers.12.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.12.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.12.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.12.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.12.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.12.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.12.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.12.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.13.input_layernorm.weight	[2048]	BF16
+model.layers.13.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.13.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.13.mlp.gate.balancing_biases	[17]	F32
+model.layers.13.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.13.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.13.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.13.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.13.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.13.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.13.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.13.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.13.mlp.gate.router_states_scale	[256]	BF16
+model.layers.13.post_attention_layernorm.weight	[2048]	BF16
+model.layers.13.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.13.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.13.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.13.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.13.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.13.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.13.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.13.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.13.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.13.self_attn.qk_norm.temp	[2]	BF16
+model.layers.13.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.13.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.13.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.13.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.13.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.13.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.13.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.13.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.14.input_layernorm.weight	[2048]	BF16
+model.layers.14.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.14.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.14.mlp.gate.balancing_biases	[17]	F32
+model.layers.14.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.14.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.14.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.14.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.14.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.14.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.14.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.14.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.14.mlp.gate.router_states_scale	[256]	BF16
+model.layers.14.post_attention_layernorm.weight	[2048]	BF16
+model.layers.14.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.14.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.14.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.14.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.14.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.14.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.14.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.14.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.14.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.14.self_attn.qk_norm.temp	[2]	BF16
+model.layers.14.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.14.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.14.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.14.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.14.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.14.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.14.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.14.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.15.input_layernorm.weight	[2048]	BF16
+model.layers.15.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.15.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.15.mlp.gate.balancing_biases	[17]	F32
+model.layers.15.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.15.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.15.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.15.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.15.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.15.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.15.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.15.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.15.mlp.gate.router_states_scale	[256]	BF16
+model.layers.15.post_attention_layernorm.weight	[2048]	BF16
+model.layers.15.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.15.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.15.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.15.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.15.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.15.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.15.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.15.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.15.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.15.self_attn.qk_norm.temp	[2]	BF16
+model.layers.15.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.15.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.15.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.15.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.15.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.15.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.15.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.15.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.16.input_layernorm.weight	[2048]	BF16
+model.layers.16.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.16.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.16.mlp.gate.balancing_biases	[17]	F32
+model.layers.16.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.16.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.16.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.16.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.16.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.16.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.16.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.16.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.16.mlp.gate.router_states_scale	[256]	BF16
+model.layers.16.post_attention_layernorm.weight	[2048]	BF16
+model.layers.16.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.16.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.16.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.16.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.16.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.16.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.16.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.16.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.16.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.16.self_attn.qk_norm.temp	[2]	BF16
+model.layers.16.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.16.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.16.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.16.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.16.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.16.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.16.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.16.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.17.input_layernorm.weight	[2048]	BF16
+model.layers.17.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.17.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.17.mlp.gate.balancing_biases	[17]	F32
+model.layers.17.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.17.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.17.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.17.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.17.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.17.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.17.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.17.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.17.mlp.gate.router_states_scale	[256]	BF16
+model.layers.17.post_attention_layernorm.weight	[2048]	BF16
+model.layers.17.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.17.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.17.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.17.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.17.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.17.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.17.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.17.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.17.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.17.self_attn.qk_norm.temp	[2]	BF16
+model.layers.17.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.17.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.17.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.17.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.17.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.17.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.17.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.17.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.18.input_layernorm.weight	[2048]	BF16
+model.layers.18.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.18.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.18.mlp.gate.balancing_biases	[17]	F32
+model.layers.18.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.18.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.18.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.18.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.18.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.18.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.18.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.18.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.18.mlp.gate.router_states_scale	[256]	BF16
+model.layers.18.post_attention_layernorm.weight	[2048]	BF16
+model.layers.18.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.18.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.18.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.18.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.18.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.18.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.18.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.18.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.18.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.18.self_attn.qk_norm.temp	[2]	BF16
+model.layers.18.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.18.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.18.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.18.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.18.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.18.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.18.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.18.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.19.input_layernorm.weight	[2048]	BF16
+model.layers.19.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.19.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.19.mlp.gate.balancing_biases	[17]	F32
+model.layers.19.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.19.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.19.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.19.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.19.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.19.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.19.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.19.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.19.mlp.gate.router_states_scale	[256]	BF16
+model.layers.19.post_attention_layernorm.weight	[2048]	BF16
+model.layers.19.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.19.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.19.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.19.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.19.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.19.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.19.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.19.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.19.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.19.self_attn.qk_norm.temp	[2]	BF16
+model.layers.19.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.19.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.19.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.19.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.19.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.19.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.19.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.19.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.2.input_layernorm.weight	[2048]	BF16
+model.layers.2.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.2.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.2.mlp.gate.balancing_biases	[17]	F32
+model.layers.2.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.2.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.2.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.2.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.2.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.2.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.2.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.2.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.2.mlp.gate.router_states_scale	[256]	BF16
+model.layers.2.post_attention_layernorm.weight	[2048]	BF16
+model.layers.2.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.2.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.2.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.2.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.2.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.2.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.2.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.2.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.2.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.2.self_attn.qk_norm.temp	[2]	BF16
+model.layers.2.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.2.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.2.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.2.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.2.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.2.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.2.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.2.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.20.input_layernorm.weight	[2048]	BF16
+model.layers.20.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.20.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.20.mlp.gate.balancing_biases	[17]	F32
+model.layers.20.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.20.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.20.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.20.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.20.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.20.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.20.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.20.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.20.mlp.gate.router_states_scale	[256]	BF16
+model.layers.20.post_attention_layernorm.weight	[2048]	BF16
+model.layers.20.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.20.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.20.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.20.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.20.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.20.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.20.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.20.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.20.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.20.self_attn.qk_norm.temp	[2]	BF16
+model.layers.20.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.20.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.20.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.20.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.20.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.20.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.20.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.20.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.21.input_layernorm.weight	[2048]	BF16
+model.layers.21.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.21.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.21.mlp.gate.balancing_biases	[17]	F32
+model.layers.21.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.21.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.21.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.21.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.21.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.21.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.21.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.21.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.21.mlp.gate.router_states_scale	[256]	BF16
+model.layers.21.post_attention_layernorm.weight	[2048]	BF16
+model.layers.21.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.21.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.21.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.21.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.21.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.21.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.21.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.21.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.21.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.21.self_attn.qk_norm.temp	[2]	BF16
+model.layers.21.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.21.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.21.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.21.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.21.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.21.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.21.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.21.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.22.input_layernorm.weight	[2048]	BF16
+model.layers.22.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.22.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.22.mlp.gate.balancing_biases	[17]	F32
+model.layers.22.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.22.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.22.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.22.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.22.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.22.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.22.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.22.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.22.mlp.gate.router_states_scale	[256]	BF16
+model.layers.22.post_attention_layernorm.weight	[2048]	BF16
+model.layers.22.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.22.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.22.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.22.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.22.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.22.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.22.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.22.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.22.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.22.self_attn.qk_norm.temp	[2]	BF16
+model.layers.22.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.22.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.22.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.22.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.22.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.22.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.22.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.22.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.23.input_layernorm.weight	[2048]	BF16
+model.layers.23.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.23.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.23.mlp.gate.balancing_biases	[17]	F32
+model.layers.23.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.23.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.23.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.23.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.23.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.23.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.23.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.23.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.23.mlp.gate.router_states_scale	[256]	BF16
+model.layers.23.post_attention_layernorm.weight	[2048]	BF16
+model.layers.23.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.23.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.23.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.23.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.23.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.23.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.23.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.23.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.23.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.23.self_attn.qk_norm.temp	[2]	BF16
+model.layers.23.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.23.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.23.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.23.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.23.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.23.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.23.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.23.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.24.input_layernorm.weight	[2048]	BF16
+model.layers.24.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.24.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.24.mlp.gate.balancing_biases	[17]	F32
+model.layers.24.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.24.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.24.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.24.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.24.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.24.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.24.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.24.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.24.mlp.gate.router_states_scale	[256]	BF16
+model.layers.24.post_attention_layernorm.weight	[2048]	BF16
+model.layers.24.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.24.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.24.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.24.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.24.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.24.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.24.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.24.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.24.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.24.self_attn.qk_norm.temp	[2]	BF16
+model.layers.24.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.24.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.24.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.24.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.24.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.24.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.24.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.24.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.25.input_layernorm.weight	[2048]	BF16
+model.layers.25.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.25.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.25.mlp.gate.balancing_biases	[17]	F32
+model.layers.25.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.25.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.25.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.25.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.25.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.25.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.25.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.25.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.25.mlp.gate.router_states_scale	[256]	BF16
+model.layers.25.post_attention_layernorm.weight	[2048]	BF16
+model.layers.25.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.25.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.25.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.25.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.25.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.25.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.25.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.25.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.25.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.25.self_attn.qk_norm.temp	[2]	BF16
+model.layers.25.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.25.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.25.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.25.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.25.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.25.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.25.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.25.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.26.input_layernorm.weight	[2048]	BF16
+model.layers.26.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.26.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.26.mlp.gate.balancing_biases	[17]	F32
+model.layers.26.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.26.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.26.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.26.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.26.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.26.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.26.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.26.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.26.mlp.gate.router_states_scale	[256]	BF16
+model.layers.26.post_attention_layernorm.weight	[2048]	BF16
+model.layers.26.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.26.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.26.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.26.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.26.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.26.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.26.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.26.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.26.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.26.self_attn.qk_norm.temp	[2]	BF16
+model.layers.26.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.26.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.26.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.26.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.26.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.26.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.26.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.26.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.27.input_layernorm.weight	[2048]	BF16
+model.layers.27.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.27.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.27.mlp.gate.balancing_biases	[17]	F32
+model.layers.27.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.27.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.27.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.27.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.27.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.27.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.27.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.27.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.27.mlp.gate.router_states_scale	[256]	BF16
+model.layers.27.post_attention_layernorm.weight	[2048]	BF16
+model.layers.27.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.27.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.27.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.27.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.27.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.27.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.27.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.27.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.27.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.27.self_attn.qk_norm.temp	[2]	BF16
+model.layers.27.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.27.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.27.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.27.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.27.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.27.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.27.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.27.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.28.input_layernorm.weight	[2048]	BF16
+model.layers.28.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.28.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.28.mlp.gate.balancing_biases	[17]	F32
+model.layers.28.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.28.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.28.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.28.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.28.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.28.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.28.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.28.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.28.mlp.gate.router_states_scale	[256]	BF16
+model.layers.28.post_attention_layernorm.weight	[2048]	BF16
+model.layers.28.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.28.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.28.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.28.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.28.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.28.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.28.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.28.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.28.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.28.self_attn.qk_norm.temp	[2]	BF16
+model.layers.28.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.28.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.28.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.28.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.28.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.28.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.28.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.28.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.29.input_layernorm.weight	[2048]	BF16
+model.layers.29.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.29.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.29.mlp.gate.balancing_biases	[17]	F32
+model.layers.29.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.29.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.29.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.29.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.29.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.29.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.29.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.29.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.29.mlp.gate.router_states_scale	[256]	BF16
+model.layers.29.post_attention_layernorm.weight	[2048]	BF16
+model.layers.29.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.29.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.29.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.29.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.29.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.29.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.29.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.29.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.29.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.29.self_attn.qk_norm.temp	[2]	BF16
+model.layers.29.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.29.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.29.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.29.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.29.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.29.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.29.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.29.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.3.input_layernorm.weight	[2048]	BF16
+model.layers.3.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.3.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.3.mlp.gate.balancing_biases	[17]	F32
+model.layers.3.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.3.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.3.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.3.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.3.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.3.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.3.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.3.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.3.mlp.gate.router_states_scale	[256]	BF16
+model.layers.3.post_attention_layernorm.weight	[2048]	BF16
+model.layers.3.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.3.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.3.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.3.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.3.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.3.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.3.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.3.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.3.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.3.self_attn.qk_norm.temp	[2]	BF16
+model.layers.3.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.3.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.3.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.3.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.3.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.3.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.3.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.3.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.30.input_layernorm.weight	[2048]	BF16
+model.layers.30.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.30.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.30.mlp.gate.balancing_biases	[17]	F32
+model.layers.30.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.30.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.30.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.30.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.30.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.30.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.30.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.30.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.30.mlp.gate.router_states_scale	[256]	BF16
+model.layers.30.post_attention_layernorm.weight	[2048]	BF16
+model.layers.30.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.30.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.30.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.30.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.30.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.30.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.30.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.30.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.30.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.30.self_attn.qk_norm.temp	[2]	BF16
+model.layers.30.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.30.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.30.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.30.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.30.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.30.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.30.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.30.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.31.input_layernorm.weight	[2048]	BF16
+model.layers.31.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.31.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.31.mlp.gate.balancing_biases	[17]	F32
+model.layers.31.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.31.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.31.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.31.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.31.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.31.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.31.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.31.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.31.mlp.gate.router_states_scale	[256]	BF16
+model.layers.31.post_attention_layernorm.weight	[2048]	BF16
+model.layers.31.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.31.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.31.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.31.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.31.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.31.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.31.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.31.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.31.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.31.self_attn.qk_norm.temp	[2]	BF16
+model.layers.31.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.31.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.31.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.31.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.31.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.31.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.31.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.31.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.32.input_layernorm.weight	[2048]	BF16
+model.layers.32.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.32.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.32.mlp.gate.balancing_biases	[17]	F32
+model.layers.32.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.32.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.32.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.32.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.32.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.32.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.32.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.32.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.32.mlp.gate.router_states_scale	[256]	BF16
+model.layers.32.post_attention_layernorm.weight	[2048]	BF16
+model.layers.32.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.32.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.32.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.32.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.32.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.32.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.32.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.32.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.32.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.32.self_attn.qk_norm.temp	[2]	BF16
+model.layers.32.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.32.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.32.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.32.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.32.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.32.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.32.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.32.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.33.input_layernorm.weight	[2048]	BF16
+model.layers.33.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.33.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.33.mlp.gate.balancing_biases	[17]	F32
+model.layers.33.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.33.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.33.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.33.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.33.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.33.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.33.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.33.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.33.mlp.gate.router_states_scale	[256]	BF16
+model.layers.33.post_attention_layernorm.weight	[2048]	BF16
+model.layers.33.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.33.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.33.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.33.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.33.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.33.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.33.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.33.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.33.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.33.self_attn.qk_norm.temp	[2]	BF16
+model.layers.33.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.33.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.33.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.33.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.33.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.33.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.33.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.33.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.34.input_layernorm.weight	[2048]	BF16
+model.layers.34.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.34.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.34.mlp.gate.balancing_biases	[17]	F32
+model.layers.34.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.34.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.34.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.34.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.34.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.34.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.34.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.34.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.34.mlp.gate.router_states_scale	[256]	BF16
+model.layers.34.post_attention_layernorm.weight	[2048]	BF16
+model.layers.34.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.34.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.34.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.34.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.34.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.34.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.34.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.34.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.34.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.34.self_attn.qk_norm.temp	[2]	BF16
+model.layers.34.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.34.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.34.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.34.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.34.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.34.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.34.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.34.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.35.input_layernorm.weight	[2048]	BF16
+model.layers.35.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.35.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.35.mlp.gate.balancing_biases	[17]	F32
+model.layers.35.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.35.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.35.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.35.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.35.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.35.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.35.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.35.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.35.mlp.gate.router_states_scale	[256]	BF16
+model.layers.35.post_attention_layernorm.weight	[2048]	BF16
+model.layers.35.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.35.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.35.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.35.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.35.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.35.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.35.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.35.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.35.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.35.self_attn.qk_norm.temp	[2]	BF16
+model.layers.35.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.35.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.35.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.35.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.35.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.35.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.35.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.35.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.36.input_layernorm.weight	[2048]	BF16
+model.layers.36.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.36.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.36.mlp.gate.balancing_biases	[17]	F32
+model.layers.36.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.36.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.36.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.36.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.36.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.36.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.36.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.36.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.36.mlp.gate.router_states_scale	[256]	BF16
+model.layers.36.post_attention_layernorm.weight	[2048]	BF16
+model.layers.36.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.36.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.36.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.36.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.36.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.36.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.36.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.36.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.36.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.36.self_attn.qk_norm.temp	[2]	BF16
+model.layers.36.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.36.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.36.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.36.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.36.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.36.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.36.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.36.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.37.input_layernorm.weight	[2048]	BF16
+model.layers.37.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.37.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.37.mlp.gate.balancing_biases	[17]	F32
+model.layers.37.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.37.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.37.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.37.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.37.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.37.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.37.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.37.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.37.mlp.gate.router_states_scale	[256]	BF16
+model.layers.37.post_attention_layernorm.weight	[2048]	BF16
+model.layers.37.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.37.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.37.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.37.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.37.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.37.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.37.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.37.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.37.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.37.self_attn.qk_norm.temp	[2]	BF16
+model.layers.37.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.37.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.37.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.37.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.37.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.37.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.37.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.37.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.38.input_layernorm.weight	[2048]	BF16
+model.layers.38.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.38.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.38.mlp.gate.balancing_biases	[17]	F32
+model.layers.38.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.38.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.38.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.38.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.38.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.38.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.38.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.38.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.38.mlp.gate.router_states_scale	[256]	BF16
+model.layers.38.post_attention_layernorm.weight	[2048]	BF16
+model.layers.38.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.38.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.38.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.38.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.38.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.38.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.38.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.38.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.38.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.38.self_attn.qk_norm.temp	[2]	BF16
+model.layers.38.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.38.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.38.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.38.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.38.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.38.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.38.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.38.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.39.input_layernorm.weight	[2048]	BF16
+model.layers.39.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.39.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.39.mlp.gate.balancing_biases	[17]	F32
+model.layers.39.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.39.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.39.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.39.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.39.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.39.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.39.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.39.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.39.mlp.gate.router_states_scale	[256]	BF16
+model.layers.39.post_attention_layernorm.weight	[2048]	BF16
+model.layers.39.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.39.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.39.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.39.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.39.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.39.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.39.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.39.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.39.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.39.self_attn.qk_norm.temp	[2]	BF16
+model.layers.39.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.39.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.39.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.39.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.39.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.39.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.39.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.39.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.4.input_layernorm.weight	[2048]	BF16
+model.layers.4.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.4.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.4.mlp.gate.balancing_biases	[17]	F32
+model.layers.4.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.4.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.4.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.4.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.4.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.4.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.4.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.4.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.4.mlp.gate.router_states_scale	[256]	BF16
+model.layers.4.post_attention_layernorm.weight	[2048]	BF16
+model.layers.4.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.4.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.4.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.4.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.4.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.4.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.4.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.4.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.4.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.4.self_attn.qk_norm.temp	[2]	BF16
+model.layers.4.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.4.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.4.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.4.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.4.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.4.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.4.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.4.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.5.input_layernorm.weight	[2048]	BF16
+model.layers.5.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.5.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.5.mlp.gate.balancing_biases	[17]	F32
+model.layers.5.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.5.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.5.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.5.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.5.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.5.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.5.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.5.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.5.mlp.gate.router_states_scale	[256]	BF16
+model.layers.5.post_attention_layernorm.weight	[2048]	BF16
+model.layers.5.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.5.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.5.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.5.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.5.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.5.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.5.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.5.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.5.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.5.self_attn.qk_norm.temp	[2]	BF16
+model.layers.5.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.5.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.5.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.5.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.5.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.5.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.5.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.5.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.6.input_layernorm.weight	[2048]	BF16
+model.layers.6.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.6.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.6.mlp.gate.balancing_biases	[17]	F32
+model.layers.6.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.6.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.6.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.6.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.6.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.6.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.6.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.6.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.6.mlp.gate.router_states_scale	[256]	BF16
+model.layers.6.post_attention_layernorm.weight	[2048]	BF16
+model.layers.6.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.6.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.6.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.6.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.6.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.6.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.6.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.6.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.6.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.6.self_attn.qk_norm.temp	[2]	BF16
+model.layers.6.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.6.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.6.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.6.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.6.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.6.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.6.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.6.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.7.input_layernorm.weight	[2048]	BF16
+model.layers.7.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.7.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.7.mlp.gate.balancing_biases	[17]	F32
+model.layers.7.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.7.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.7.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.7.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.7.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.7.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.7.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.7.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.7.mlp.gate.router_states_scale	[256]	BF16
+model.layers.7.post_attention_layernorm.weight	[2048]	BF16
+model.layers.7.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.7.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.7.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.7.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.7.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.7.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.7.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.7.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.7.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.7.self_attn.qk_norm.temp	[2]	BF16
+model.layers.7.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.7.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.7.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.7.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.7.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.7.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.7.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.7.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.8.input_layernorm.weight	[2048]	BF16
+model.layers.8.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.8.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.8.mlp.gate.balancing_biases	[17]	F32
+model.layers.8.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.8.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.8.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.8.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.8.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.8.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.8.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.8.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.8.mlp.gate.router_states_scale	[256]	BF16
+model.layers.8.post_attention_layernorm.weight	[2048]	BF16
+model.layers.8.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.8.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.8.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.8.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.8.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.8.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.8.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.8.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.8.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.8.self_attn.qk_norm.temp	[2]	BF16
+model.layers.8.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.8.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.8.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.8.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.8.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.8.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.8.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.8.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.layers.9.input_layernorm.weight	[2048]	BF16
+model.layers.9.mlp.experts.down_proj	[16, 2048, 2048]	BF16
+model.layers.9.mlp.experts.gate_up_proj	[16, 4096, 2048]	BF16
+model.layers.9.mlp.gate.balancing_biases	[17]	F32
+model.layers.9.mlp.gate.down_proj.bias	[256]	BF16
+model.layers.9.mlp.gate.down_proj.weight	[256, 2048]	BF16
+model.layers.9.mlp.gate.router_mlp.fc1.bias	[256]	BF16
+model.layers.9.mlp.gate.router_mlp.fc1.weight	[256, 256]	BF16
+model.layers.9.mlp.gate.router_mlp.fc2.bias	[256]	BF16
+model.layers.9.mlp.gate.router_mlp.fc2.weight	[256, 256]	BF16
+model.layers.9.mlp.gate.router_mlp.norm.weight	[256]	BF16
+model.layers.9.mlp.gate.router_mlp.out_proj.weight	[17, 256]	BF16
+model.layers.9.mlp.gate.router_states_scale	[256]	BF16
+model.layers.9.post_attention_layernorm.weight	[2048]	BF16
+model.layers.9.post_attention_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.9.post_attention_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.9.post_attention_residual_scale.residual_bias	[2048]	BF16
+model.layers.9.post_attention_residual_scale.residual_scale	[2048]	BF16
+model.layers.9.post_mlp_residual_scale.hidden_states_bias	[2048]	BF16
+model.layers.9.post_mlp_residual_scale.hidden_states_scale	[2048]	BF16
+model.layers.9.post_mlp_residual_scale.residual_bias	[2048]	BF16
+model.layers.9.post_mlp_residual_scale.residual_scale	[2048]	BF16
+model.layers.9.self_attn.o_proj.weight	[2048, 1024]	BF16
+model.layers.9.self_attn.qk_norm.temp	[2]	BF16
+model.layers.9.self_attn.qkv_proj.conv_qk_depthwise.bias	[1280]	BF16
+model.layers.9.self_attn.qkv_proj.conv_qk_depthwise.weight	[1280, 1, 2]	BF16
+model.layers.9.self_attn.qkv_proj.conv_qk_grouped.bias	[1280]	BF16
+model.layers.9.self_attn.qkv_proj.conv_qk_grouped.weight	[1280, 128, 2]	BF16
+model.layers.9.self_attn.qkv_proj.k_proj.weight	[256, 2048]	BF16
+model.layers.9.self_attn.qkv_proj.q_proj.weight	[1024, 2048]	BF16
+model.layers.9.self_attn.qkv_proj.v_proj_current.weight	[128, 2048]	BF16
+model.layers.9.self_attn.qkv_proj.v_proj_delayed.weight	[128, 2048]	BF16
+model.norm.weight	[2048]	BF16

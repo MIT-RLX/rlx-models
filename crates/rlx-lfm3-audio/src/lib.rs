@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -56,7 +56,9 @@ pub mod cli;
 pub mod config;
 pub mod diag;
 pub mod graph;
+pub mod hf;
 pub mod istft;
+pub mod lm;
 pub mod mel;
 pub mod model;
 pub mod prompt;
@@ -69,7 +71,9 @@ pub mod wav;
 
 pub use config::{Lfm3AudioConfig, SpeechSampling, Tokens};
 pub use diag::{footprint, set_timing};
+pub use hf::{HfLfm3Config, HfLfm3Loader};
 pub use istft::{Istft, istft};
+pub use lm::{Lfm3Lm, LmExtension};
 pub use model::{GenerateOptions, Generated, Lfm3Audio, Mode, RevealOrder, Segment, resolve};
 pub use rlx_core::weight_storage::WeightStorage;
 pub use sampling::{Rng, Sampling};

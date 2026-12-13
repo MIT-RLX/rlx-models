@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // SPDX-License-Identifier: Apache-2.0
 
 //! Example: Generate audio using compiled RLX IR graphs (multi-backend support).

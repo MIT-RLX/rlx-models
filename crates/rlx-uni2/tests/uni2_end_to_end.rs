@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // End-to-end smoke test: write a tiny UNI2-shaped checkpoint as
 // safetensors, load it through `Uni2Runner`, and run a forward pass.

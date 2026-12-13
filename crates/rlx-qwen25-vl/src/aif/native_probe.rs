@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Native AIF probe — Eq. 2 prefill dynamics from LM weights + prefill hidden,
 // without Python or HF `output_attentions`.

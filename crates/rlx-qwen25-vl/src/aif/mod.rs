@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Adaptive Information Flow (AIF) — Liu et al., CVPR 2026.
 // https://arxiv.org/abs/2604.15809

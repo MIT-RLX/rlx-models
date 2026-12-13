@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Regression: ONNX `Floor`/`Ceil` lower as `round(x) ∓ (round(x) ≷ x)`. The
 //! `Compare` term is a *bool* tensor — before the cast fix it was read as f32
 //! (a `0x01` byte → denormal ~1e-45), so the ±1 correction vanished and both ops

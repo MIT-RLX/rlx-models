@@ -1,0 +1,28 @@
+[package]
+name = "rlx-voltron"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Voltron Mini (LFM3 text model + domain-gated conditional n-gram memory) for RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-lfm3-audio = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-torch-ckpt = { workspace = true }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rlx-lfm3-audio = { workspace = true }
+tokenizers = { workspace = true, features = ["onig"] }

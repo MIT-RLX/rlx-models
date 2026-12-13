@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -396,6 +396,10 @@ pub mod jina_ocr {
 #[cfg(feature = "unlimited-svg")]
 pub mod unlimited_svg {
     pub use rlx_unlimited_svg::*;
+}
+#[cfg(feature = "qwen-svg")]
+pub mod qwen_svg {
+    pub use rlx_qwen_svg::*;
 }
 
 #[cfg(feature = "unlimited-ocr")]

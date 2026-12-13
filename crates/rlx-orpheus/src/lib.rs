@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Orpheus TTS — Llama-3B speech LM (GGUF) + SNAC 24 kHz neural codec decoder.
 //

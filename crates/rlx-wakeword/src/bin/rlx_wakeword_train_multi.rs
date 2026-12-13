@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Train several wake phrases as ONE network (one output per phrase) and write a bundle that
 //! `WakewordBundle::load_dir` runs as a single streaming forward per hop.

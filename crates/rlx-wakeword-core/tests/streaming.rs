@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Streaming scores equal full-window scores, bit for bit: at every hop of a long stream, a
 //! fresh network scoring just that window (a full forward) gives the same probabilities as

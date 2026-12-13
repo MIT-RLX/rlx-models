@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // EnCodec weights (flat row-major f32) loaded from a folded-weight_norm
 // safetensors export keyed by the HuggingFace `EncodecModel` names.

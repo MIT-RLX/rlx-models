@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Cross-backend parity sweep: run the same GGUF + prompt on every available
 //! rlx backend (CPU / Metal / MLX / wgpu-Gpu / CUDA / ROCm) and report the

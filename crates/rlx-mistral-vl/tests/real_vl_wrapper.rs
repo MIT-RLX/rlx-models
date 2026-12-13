@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! End-to-end through the REAL `MistralVlRunner` wrapper (the shipping path used
 //! by `auto_runner_with_mmproj` / skill-llm `try_mistral_vl_runner`): build with

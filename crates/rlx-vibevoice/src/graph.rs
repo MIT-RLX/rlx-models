@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // VibeVoice acoustic σ-VAE decoder as an rlx-runtime graph running natively on
 // every backend: causal stem conv → 7 ConvNeXt stages interleaved with 6 causal

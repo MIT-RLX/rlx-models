@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // Licensed under GNU GPL v3. See top-level LICENSE.
 
 //! Mimi codec — decoder path used by Pocket TTS.

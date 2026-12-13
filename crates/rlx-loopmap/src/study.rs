@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -349,6 +349,7 @@ impl Study {
             detached: o.detached,
             clip: o.clip,
             weight_decay: 0.01,
+            loss_over_passes: false,
             label_smoothing: 0.0,
             seed: o.seed,
             device: o.device,

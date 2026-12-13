@@ -1,5 +1,5 @@
 // RLX models — guardrails: context compaction.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SPDX-License-Identifier: GPL-3.0-only
 

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Per-backend sizing for Nanbeige Looped Transformers.
 // `num_loops > 1` multiplies KV slots (`kv_layers = physical * loops`) while

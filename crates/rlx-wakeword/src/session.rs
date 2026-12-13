@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Streaming wakeword session: 16 kHz mono PCM → [`WakeEvent`] at hop cadence.
 //!
@@ -340,9 +340,9 @@ impl WakewordSession {
         }
     }
 
-    /// The highest score `phrase_id` had over the last [`SCORE_HISTORY`] scored hops (`None`
+    /// The highest score `phrase_id` had over the last `SCORE_HISTORY` scored hops (`None`
     /// for an unknown phrase). With several phrases, a detection whose rival scored higher
-    /// just before or after it is most likely the rival ("Hey <name>" vs "Bye <name>").
+    /// just before or after it is most likely the rival ("Hey \<name\>" vs "Bye \<name\>").
     pub fn peak_score(&self, phrase_id: &str) -> Option<f32> {
         self.heads
             .iter()

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -23,7 +23,7 @@ mod support;
 fn vjepa2_tiny_pipeline_matches_cpu_on_rocm() {
     use rlx_runtime::Device;
 
-    if !rlx_rocm::is_available() {
+    if !rlx_runtime::is_available(Device::Rocm) {
         eprintln!("skip: ROCm not available");
         return;
     }

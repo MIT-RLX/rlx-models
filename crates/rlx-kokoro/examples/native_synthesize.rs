@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! Native (ort-free) Kokoro synthesis: text → 24 kHz WAV through the graph-split
 //! RLX path. Requires the split bundle under `<model>/onnx/rlx-split/` (produce

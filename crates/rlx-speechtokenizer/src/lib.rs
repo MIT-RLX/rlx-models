@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SpeechTokenizer (fnlp/SpeechTokenizer) — SEANet+RVQ speech codec ported to
 // rlx-runtime graphs running natively on every backend. Conv stacks run on the

@@ -119,13 +119,15 @@ optimization run in Rust; the upstream systems run as installed programs:
 ([colmap-rs](../../../colmap-rs)) instead of COLMAP: feature extraction,
 exhaustive matching and the mapper, with the benchmark's settings (fixed
 PINHOLE intrinsics, one camera, 8192 features). Built with
-`--features colmap-rs` it runs in-process, through colmap-rs's library and its
+colmap-rs linked in (below) it runs in-process, through colmap-rs's library and its
 plain-array `SparseModel`; otherwise `--colmap PATH` names colmap-rs's binary.
 Fixed-pose triangulation, dense MVS and vocabulary-tree loop detection
 (flights over 300 views) are not in colmap-rs yet and stop with a message;
-they need `--engine colmap`. The feature is a path dependency on a sibling
-`../colmap-rs` checkout (colmap-rs is not published yet), so it is off by
-default. On the rendered flight of `tests/baseline_registration.rs` both
+they need `--engine colmap`. colmap-rs is not published yet and a path
+dependency on a sibling checkout would stop every other clone from loading
+the workspace, so linking it in is a local step: with `../colmap-rs` next to
+this repo, uncomment the `colmap_rs` line in this crate's `Cargo.toml` and
+build with `RUSTFLAGS="--cfg rlx_colmap_rs"`. On the rendered flight of `tests/baseline_registration.rs` both
 engines register all 7 views (746 points, 0.055 px), within 0.23 m and 0.38°
 of the flown poses after a similarity, in about 1 s (in-process: five of five
 runs; binary: with `COLMAP_RS_BIN`).

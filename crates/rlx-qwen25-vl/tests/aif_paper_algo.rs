@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 use rlx_qwen25_vl::{
     AifConfig, AifProbe, VisionKeySpan, compute_mu, compute_token_entropies, distribution_entropy,

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Regression: ONNX `Pad` with `mode='reflect'`. The importer only handled
 //! `constant` (zero) and `edge` (replicate); reflect fell through to zero-pad,
 //! which corrupts every reflect-padded frontend — e.g. Kokoro's ISTFTNet source

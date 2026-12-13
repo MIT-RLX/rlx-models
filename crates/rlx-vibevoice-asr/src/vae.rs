@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // The ConvNeXt VAE encoder as an rlx-runtime graph (runs natively on every
 // backend). It is the mirror of the rlx-vibevoice decoder: causal strided

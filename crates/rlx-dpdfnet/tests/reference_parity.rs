@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Parity vs Ceva's export run frame by frame in ONNX Runtime, from the fixtures
 //! `scripts/dpdfnet_reference.py` writes. Skips without them.

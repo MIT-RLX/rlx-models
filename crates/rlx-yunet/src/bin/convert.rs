@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! `rlx-yunet-convert MODEL.onnx OUT.safetensors`: a YuNet ONNX export's weights, checked
 //! against the architecture, for [`rlx_yunet::YuNet::load`].

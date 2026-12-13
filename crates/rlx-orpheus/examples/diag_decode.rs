@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! Diagnostic: generate the same utterance under several decode configs from a
 //! single loaded backbone, write a WAV per config for external Whisper checks.

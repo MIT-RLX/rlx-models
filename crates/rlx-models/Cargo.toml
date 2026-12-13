@@ -104,6 +104,7 @@ rlx-locateanything = { workspace = true, optional = true }
 rlx-jina-ocr = { workspace = true, optional = true }
 rlx-unlimited-ocr = { workspace = true, optional = true }
 rlx-unlimited-svg = { workspace = true, optional = true }
+rlx-qwen-svg = { workspace = true, optional = true }
 rlx-voxtral-tts = { workspace = true, optional = true }
 rlx-ocr = { workspace = true, optional = true }
 rlx-asr = { workspace = true, optional = true }
@@ -334,6 +335,7 @@ locateanything = ["dep:rlx-locateanything"]
 jina-ocr = ["dep:rlx-jina-ocr"]
 unlimited-ocr = ["dep:rlx-unlimited-ocr"]
 unlimited-svg = ["dep:rlx-unlimited-svg"]
+qwen-svg = ["dep:rlx-qwen-svg"]
 diarize = ["dep:rlx-diarize", "dep:rlx-wespeaker", "rlx-diarize/wespeaker"]
 whisper = ["dep:rlx-whisper"]
 siglip2 = ["dep:rlx-siglip2"]
@@ -629,6 +631,7 @@ vision-models = [
     "jina-ocr",
     "unlimited-ocr",
     "unlimited-svg",
+    "qwen-svg",
     "flux1",
     "flux2",
     "flux3",

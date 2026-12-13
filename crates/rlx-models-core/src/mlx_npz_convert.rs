@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // GPLv3 — see the workspace license header.
 
 //! One-shot converter for **legacy mlx-examples Llama** checkpoints

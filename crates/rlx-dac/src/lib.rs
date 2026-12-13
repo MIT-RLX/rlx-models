@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Descript Audio Codec (DAC) — native Rust encode/decode for
 // https://github.com/descriptinc/descript-audio-codec

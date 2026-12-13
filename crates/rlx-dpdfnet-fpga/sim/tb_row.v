@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Runs `rows.hex` (`cargo run -p rlx-dpdfnet --example fpga_vectors`) through `dpdf_row`
 // back to back and compares every result with the core's. Prints mismatches and cycles.

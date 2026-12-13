@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -602,8 +602,8 @@ fn colmap_rs_reconstructs_the_rendered_flight() {
     });
 }
 
-/// The same with colmap-rs linked in-process (feature `colmap-rs`).
-#[cfg(feature = "colmap-rs")]
+/// The same with colmap-rs linked in-process (`--cfg rlx_colmap_rs`, see the README).
+#[cfg(rlx_colmap_rs)]
 #[test]
 fn colmap_rs_library_reconstructs_the_rendered_flight() {
     use rlx_orthoslam::baselines::colmap::{Colmap, Engine};
@@ -668,8 +668,8 @@ fn reconstructs_the_rendered_flight(cm: rlx_orthoslam::baselines::colmap::Colmap
 }
 
 /// Stage timings of colmap-rs in-process on a larger rendered survey (6x6
-/// views at 640x480). Run with `COLMAP_RS_PROFILE=1` and `--features colmap-rs`.
-#[cfg(feature = "colmap-rs")]
+/// views at 640x480). Run with `COLMAP_RS_PROFILE=1` and `--cfg rlx_colmap_rs`.
+#[cfg(rlx_colmap_rs)]
 #[test]
 fn colmap_rs_stage_timings() {
     use colmap_rs::controllers::feature::{
@@ -771,7 +771,7 @@ fn colmap_rs_stage_timings() {
 /// descriptors): colmap-rs's CPU GEMM against the RLX backend on
 /// `COLMAP_RS_DEVICE` (default `metal`), same nearest neighbours. Run with
 /// `COLMAP_RS_PROFILE=1` and `--features colmap-rs,metal`.
-#[cfg(feature = "colmap-rs")]
+#[cfg(rlx_colmap_rs)]
 #[test]
 fn colmap_rs_matcher_backends() {
     use colmap_rs::feature::matcher::{CpuSimilarity, SimilarityBackend};
@@ -835,7 +835,7 @@ fn colmap_rs_matcher_backends() {
 /// the GEMM alone, the full per-pair graph, and one image against a batch of
 /// `k` images in a single GEMM (top-k per image after a reshape). Run with
 /// `COLMAP_RS_PROFILE=1` and `--features colmap-rs,metal`.
-#[cfg(feature = "colmap-rs")]
+#[cfg(rlx_colmap_rs)]
 #[test]
 fn rlx_matching_cost_breakdown() {
     use rlx_ir::infer::GraphExt;

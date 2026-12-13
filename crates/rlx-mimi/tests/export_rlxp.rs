@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! An exported Mimi decoder package, opened by rlx alone, decodes what
 //! `MimiCodec::decode_codes` does from the real weights (`RLX_MIMI_DIR`, or

@@ -22,6 +22,8 @@ rlx-gguf = { workspace = true }
 rlx-ir = { workspace = true }
 rlx-runtime = { workspace = true }
 safetensors = { workspace = true }
+# f16 rounding in the Majorana 1 decoder (`inkling2/majorana.rs`).
+half = { workspace = true }
 rlx-tensor = { workspace = true, features = ["dsl"] }
 rlx-macros = { workspace = true }
 image = { workspace = true }

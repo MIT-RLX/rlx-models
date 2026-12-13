@@ -36,9 +36,12 @@ lz4_flex = "0.11"
 # prepared benchmark files (digests) and historical orthophoto downloads
 sha2 = "0.10"
 ureq = "2"
-# SfM in-process with the Rust COLMAP port (`--engine colmap-rs`). Local
-# only until colmap-rs is published: a sibling ../colmap-rs checkout.
-colmap_rs = { package = "colmap-rs", path = "../../../colmap-rs/crates/colmap", optional = true }
+# SfM in-process with the Rust COLMAP port (`--engine colmap-rs`). colmap-rs
+# is not published, and a path dependency on a sibling checkout keeps every
+# other clone (and CI) from loading the workspace at all, so it is not
+# declared here. To build it in locally, with ../colmap-rs next to this repo,
+# uncomment the next line and build with `RUSTFLAGS="--cfg rlx_colmap_rs"`:
+# colmap_rs = { package = "colmap-rs", path = "../../../colmap-rs/crates/colmap" }
 
 [[bin]]
 name = "rlx-orthoslam"
@@ -52,7 +55,6 @@ tempfile = "3"
 
 [features]
 default = []
-colmap-rs = ["dep:colmap_rs"]
 metal = ["rlx-runtime/metal", "dep:rlx-metal"]
 mlx = ["rlx-runtime/mlx"]
 cuda = ["rlx-runtime/cuda"]

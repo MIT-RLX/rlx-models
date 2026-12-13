@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // End-to-end qwen3 inference with PACKED GGUF weights: K-quant
 // matmul weights stay in the arena as raw bytes; the graph emits

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // DINOv2 (ViT-S/B/L @ patch 14) — end-to-end through the
 // `DinoV2Runner` builder. Resizes + normalizes the image to

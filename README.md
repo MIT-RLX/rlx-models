@@ -2,7 +2,7 @@
 
 Concrete model graph builders + weight loaders for RLX — the "what actually runs" layer.
 
-**[234 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
+**[244 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
 
 Standalone repo: [github.com/MIT-RLX/rlx-models](https://github.com/MIT-RLX/rlx-models). Clone next to [`rlx`](https://github.com/MIT-RLX/rlx):
 
@@ -51,13 +51,31 @@ Agent-oriented quick reference: [AGENTS.md](AGENTS.md).
 
 ## Model catalog
 
-This workspace ships **234 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
+This workspace ships **244 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
 
-- **43 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Laguna, Bonsai, TinyLlama, … plus two **diffusion LMs** (DiffusionGemma, LLaDA2) and speculative-decoding drafters (EAGLE3, DFlash).
-- **14 vision-language / omni** — Fara1.5, Qwen2.5-VL, Qwen3-VL, MiniCPM-V, Llama-3.2-Vision, Llama 4, Florence-2, LocateAnything, Kimi-K3, Nemotron-Omni, Inkling, …
-- **13 vision** encoders / detection / segmentation / matting — DINOv2 / v3, SigLIP 2, V-JEPA 2, SAM 1 / 2 / 3, Grounding DINO, BiRefNet, NeuralHash, YuNet face detection — plus **5 biomedical** (incl. Carbon DNA LMs), **6 embedding** (incl. EmbeddingGemma, jina-v5, DeBERTa-v2 / EdgeCoder), and **9 image / video / 3D generation** models (FLUX.1, FLUX.2, FLUX 3 Image Klein, Open Genmoji, TRELLIS.2, super-resolution, a Monte-Carlo render denoiser, Diamond Maps reward alignment, Adaptive FGD).
+- **48 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Qwen4-35B-A3B, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, Mistral Large 4, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Recursive Flint, ZAYA, Voltron Mini, Laguna, Bonsai, TinyLlama, NLLB-200, … plus three **diffusion LMs** (DiffusionGemma, LLaDA2, FLUNG flow-map) and speculative-decoding drafters (EAGLE3, DFlash).
+- **16 vision-language / omni** — Fara1.5, Qwen2.5-VL, Qwen3-VL, MiniCPM-V, Molmo3, Llama-3.2-Vision, Llama 4, Florence-2, LocateAnything, Kimi-K3, Nemotron-Omni, Inkling-2-Mini, LFM3-Audio, …
+- **16 vision** encoders / detection / segmentation / matting / 3D — DINOv2 / v3, SigLIP 2, V-JEPA 2, SAM 1 / 2 / 3, Grounding DINO, BiRefNet, Depth Pro 2, LoopMap structure-from-motion, OrthoSLAM aerial localization, NeuralHash, YuNet — plus **5 biomedical** (incl. Carbon DNA LMs), **7 embedding** (incl. EmbeddingGemma, jina-v5, WeMM-Embedding-Omni, DeBERTa-v2 / v3), and **12 image / video / 3D generation** models (FLUX.1, FLUX.2, FLUX 3 Image Klein, Open Genmoji, TRELLIS.2, DeepDream, super-resolution, learned TAA, a Monte-Carlo render denoiser, Diamond Maps reward alignment, Adaptive FGD, SVReg).
 - **3 time-series** forecasters — Google TimesFM-3, Mistral Timestral, plus a NARMA-10 / echo-state-network parity baseline.
-- **17 ASR** and **47 TTS / speech-LM** models, **11 neural audio codecs**, and **20 speech front-end / wake-word / DSP** crates (TEN-VAD down to bare-metal RISC-V and FPGA), plus voice conversion, music generation, source separation, OCR, and robotics (VLA).
+- **18 ASR** (incl. Cohere Transcribe 2 and Odesa-1 Pro) and **47 TTS / speech-LM** models, **13 neural audio codecs**, **4 music / audio generation** (incl. Magenta RealTime 3 live accompaniment), and **36 speech front-end / wake-word / DSP** crates (TEN-VAD and DPDFNet down to bare-metal RISC-V and FPGA), plus voice conversion, source separation, OCR, and robotics (VLA).
+
+### New in this release
+
+Each at parity with its reference implementation; details, numbers and how to reproduce them in the crate README.
+
+| Crate | Model |
+|---|---|
+| [`rlx-magenta-rt`](crates/rlx-magenta-rt/README.md) | Magenta RealTime 3: MusicCoCa style tokens (read from the release's TFLite files), SpectroStream codec, the 2.3 B depthformer streamed per 40 ms frame — text → music and role-conditioned accompaniment |
+| [`rlx-odesa`](crates/rlx-odesa/README.md) | Odesa-1 Pro speech-to-text (Whisper-large-v3 encoder + Gemma-4-26B-A4B) |
+| [`rlx-wemm`](crates/rlx-wemm/README.md) | WeMM-Embedding-Omni 0.9B–9B text embeddings |
+| [`rlx-molmo3`](crates/rlx-molmo3/README.md) | Molmo3 4B / 8B text prompts |
+| [`rlx-flung`](crates/rlx-flung/README.md) | FLUNG flow-map text diffusion (8B) |
+| [`rlx-zaya`](crates/rlx-zaya/README.md) | ZAYA1-8B / ZAYA1.5-8B-Diffusion (autoregressive) |
+| [`rlx-voltron`](crates/rlx-voltron/README.md) | Voltron Mini: LFM3-1.7B + conditional n-gram memory |
+| [`rlx-inkling`](crates/rlx-inkling/README.md) | Inkling-2-Mini(-Base) and Majorana-1 (1.716 bpw) |
+| [`rlx-orthoslam`](crates/rlx-orthoslam/README.md), [`rlx-taa`](crates/rlx-taa/README.md) | OrthoSLAM aerial localization; learned temporal anti-aliasing |
+
+Also fixed this cycle: four silent Gemma 4 errors (proportional RoPE pairing, `gemma4_text` configs, MoE gating, sliding/full RoPE tables), DeepSeek-V4.1 speculative decoding's draft window, f64 serving loops on every backend, and Qwen3 decoding on MLX — see [CHANGELOG.md](CHANGELOG.md).
 
 See **[MODELS.md](MODELS.md)** for the complete list — every model, its crate, a one-line description, and the backends it supports (CPU · Metal · MLX · CUDA · ROCm · wgpu · Vulkan).
 
@@ -80,7 +98,7 @@ rlx-models/
 
 ### Crates
 
-The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 234 families, with backends) see **[MODELS.md](MODELS.md)**.
+The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 244 families, with backends) see **[MODELS.md](MODELS.md)**.
 
 | Crate | Model / role |
 |---|---|
@@ -106,7 +124,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-sam-ir` | shared mask-decoder IR |
 | `rlx-qwen3` | Qwen3 LM |
 | `rlx-qwen35` | Qwen3.5 / 3.6 |
-| [`rlx-qwen4exp`](crates/rlx-qwen4exp/README.md) | Qwen3.8-Flash-Next (PLE + GDN/QSA + 512-expert MoE, decode, MTP, native ViT) |
+| [`rlx-qwen4exp`](crates/rlx-qwen4exp/README.md) | Qwen3.8-Flash-Next, Qwen4-35B-A3B incl. Ora 2.6/3.5bpw (PLE + GDN/QSA + MoE, decode, MTP, native ViT) |
 | [`rlx-s1`](crates/rlx-s1/README.md) | S1-mini by Superwhisper ([superwhisper/s1-mini](https://huggingface.co/superwhisper/s1-mini)); ASR transcript text normalization on a Qwen3-0.6B fine-tune — fillers, self-corrections, punctuation, spoken numbers/dates/currency/emails; token-identical to `transformers` greedy |
 | [`rlx-fara`](crates/rlx-fara/README.md) | Microsoft Fara1.5 CUA ([Fara1.5-4B](https://huggingface.co/microsoft/Fara1.5-4B) / [9B](https://huggingface.co/microsoft/Fara1.5-9B); Qwen3.5 multimodal) |
 | `rlx-llama32` | LLaMA 3.2 |
@@ -153,6 +171,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-locateanything` | NVIDIA LocateAnything-3B VLM (grounding) |
 | [`rlx-jina-ocr`](crates/rlx-jina-ocr/README.md) | Jina-OCR-v1 (DeepSeek-OCR DeepEncoder + MoE LM + FastMTP) |
 | [`rlx-unlimited-ocr`](crates/rlx-unlimited-ocr/README.md) | Baidu Unlimited-OCR VLM (SAM+CLIP DeepEncoder + MoE LM) |
+| [`rlx-qwen-svg`](crates/rlx-qwen-svg/README.md) | Qwen-SVG CodeAudio: decode / encode the MDCT `<audio>` track of Qwen-SVG documents (LM not released) |
 | [`rlx-unlimited-svg`](crates/rlx-unlimited-svg/README.md) | Baidu Unlimited-SVG: image → editable SVG (same DeepEncoder + MoE LM) |
 | [`rlx-ppocrv6`](crates/rlx-ppocrv6/README.md) | PP-OCRv6 tiny/small OCR — native HIR + safetensors (no runtime ONNX) |
 | [`rlx-asr`](crates/rlx-asr/README.md) | RLX streaming Conformer ASR (`weights/asr/model.rlxp`); facade `streaming-asr` |
@@ -340,7 +359,7 @@ just fetch-minicpm5-gguf Q4_K_M
 
 - **`qwen3`** — Qwen3 decoder LM (GQA, QK-norm, RoPE, SwiGLU, tied embeddings). Safetensors + GGUF; optional `qwen3.rlx.toml`. See [Qwen3](#qwen3).
 - **`qwen35`** — Qwen3.5 / 3.6 hybrid (gated DeltaNet + periodic attention + optional MTP). GGUF via `Qwen35Runner`; optional `qwen35.rlx.toml`. Parity: `examples/qwen35_compare.rs` with the llama.cpp reference script in `examples/`.
-- **`gemma`** — Gemma / Gemma 2 / 3 / 4 (GQA, RoPE, GeGLU, tied weights, Gemma2 softcap). Safetensors + GGUF; optional `gemma.rlx.toml`. See [crates/rlx-gemma/README.md](crates/rlx-gemma/README.md). CLI: `rlx-gemma` / `rlx-run gemma`. Parity: `just test-gemma-parity gemma2_synthetic`; backends: `just features=all-backends test-gemma-backends`. Also runs [`google/embeddinggemma-2`](https://huggingface.co/google/embeddinggemma-2) text + audio embeddings and the [null-space audio head](https://bruno-hays.github.io/posts/maeb-null-space-audio/), both at HF parity on CPU, Metal and MLX (`just test-embeddinggemma2-parity`); see [crates/rlx-gemma/README.md](crates/rlx-gemma/README.md#embeddinggemma-2-text--audio-and-the-null-space-audio-head).
+- **`gemma`** — Gemma / Gemma 2 / 3 / 4 (GQA, RoPE, GeGLU, tied weights, Gemma2 softcap). Safetensors + GGUF; optional `gemma.rlx.toml`. See [crates/rlx-gemma/README.md](crates/rlx-gemma/README.md). CLI: `rlx-gemma` / `rlx-run gemma`. Tests: `cargo test -p rlx-gemma --release -- gemma2` (synthetic Gemma 2), parity vs PyTorch `RLX_GEMMA_WEIGHTS=… RLX_GEMMA_CONFIG=… just test-gemma-parity`; backends: `just features=all-backends test-gemma-backends`. Also runs [`google/embeddinggemma-2`](https://huggingface.co/google/embeddinggemma-2) text + audio embeddings and the [null-space audio head](https://bruno-hays.github.io/posts/maeb-null-space-audio/), both at HF parity on CPU, Metal and MLX (`just test-embeddinggemma2-parity`); see [crates/rlx-gemma/README.md](crates/rlx-gemma/README.md#embeddinggemma-2-text--audio-and-the-null-space-audio-head).
 - **`bert`** — BERT graph builder (MiniLM, BGE, all-MiniLM-L6-v2).
 - **`nomic`** — NomicBERT (RoPE + SwiGLU).
 - **`vision`** — NomicVision-style encoders.
@@ -1255,7 +1274,7 @@ Asset helpers: [`rlx-assets`](crates/rlx-assets/README.md) (`native-pack` featur
 | `sam`, `sam2`, `sam3` | yes | yes (`sam` / `mobile-sam` / `sam2` F32 drain). **SAM3**: F32 drain or K-quant via fused CPU `gguf_matmul` (ViT, text, detector host+IR, seg cross-attn/mask/scoring, 1×1 inst/sem `DequantMatMul` IR); 3×3 pixel conv stays packed at load (one-time dequant cache on host, materialize for tier-1 IR compile) | **SAM1 ViT-H / SAM2**: no official Hub GGUF — [segment+anything](https://huggingface.co/models?library=gguf&search=segment+anything) (0), [sam2.1](https://huggingface.co/models?library=gguf&search=sam2.1) (0). **MobileSAM**: [mobilesam](https://huggingface.co/models?library=gguf&search=mobilesam) (2), e.g. [Acly/MobileSAM-GGUF](https://huggingface.co/Acly/MobileSAM-GGUF) (`mobile-sam`). **SAM3**: [sam3](https://huggingface.co/models?library=gguf&search=sam3) (1) — [rob-laz/sam3-gguf](https://huggingface.co/rob-laz/sam3-gguf) (`sam3`). Beware [TheBloke/SAM-GGUF](https://huggingface.co/TheBloke/SAM-GGUF) — 7B **chat LM** (`llama`), not Segment Anything. | production (encoder + mask path) |
 | `qwen3` | yes | yes (Q4_K_M / Q5_K_M / Q6_K) | **yes** — [qwen3](https://huggingface.co/models?library=gguf&search=qwen3) (many); e.g. `unsloth/Qwen3-*-GGUF` | top-1 vs HF (with weights) |
 | `qwen35` | — | yes | **yes** — same hub space; e.g. `Qwen/Qwen3.5-0.8B-Base`, `unsloth/Qwen3.5-0.8B-GGUF`, `unsloth/Qwen3.6-27B-MTP-GGUF`, `unsloth/Qwen3.8-27B-GGUF` (VLM: text GGUF + CLIP `mmproj-*.gguf`; hybrid gated-DeltaNet + periodic attention, MTP head; Q3_K_S text generation coherent on CPU/Metal, verified vs llama.cpp; `just fetch-qwen35-08b`, `just fetch-qwen36-27b`, `just fetch-qwen38-27b`). Qwen3.8-27B is the same `qwen35` arch as Qwen3.6-27B — identical metadata, 866-tensor layout and tokenizer; see [crates/rlx-qwen35/README.md](crates/rlx-qwen35/README.md#qwen38-27b). `Doses-AI/Pestle-27B-Ternary-GGUF` also loads here (`just fetch-pestle-27b`): Qwen3.6-27B with Pestle factorized ternary projections (`Q2_0` factor pairs + `G8_0` embed/lm_head + one dense BF16 block) — greedy-identical to the `mortar.cpp` reference on Metal; both schemes + the factorized graph verified on **all 7** backends | coherent vs llama.cpp (`QWEN35_GGUF_PATH` / `parity-llama`) |
-| `qwen4exp` | yes | yes (packed projections and expert banks; host-gathered PLE) | **yes** — e.g. [`unsloth/Qwen3.8-Flash-Next-GGUF`](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF), [`ggml-org/Qwen3.8-Flash-Next-GGUF`](https://huggingface.co/ggml-org/Qwen3.8-Flash-Next-GGUF) (`general.architecture = qwen4exp`; the 51 B-parameter `per_layer_token_embd` n-gram table is gathered host-side, never a graph param) | both block kinds **and decode-vs-prefill** on published weights via a 186 MB range-sliced subset (`just qwen4exp-real`); tensor manifest + orientations checked against the real 1224-tensor list for all 48 blocks; prefill / chunked prefill / decode / MTP / native ViT all run (the tower on 3 real mmproj blocks, and element-for-element against `rlx-qwen35`'s independent implementation); no end-to-end generation on the full 48-layer checkpoint |
+| `qwen4exp` | yes | yes (packed projections and expert banks; host-gathered PLE) | **yes** — e.g. [`unsloth/Qwen3.8-Flash-Next-GGUF`](https://huggingface.co/unsloth/Qwen3.8-Flash-Next-GGUF), [`ggml-org/Qwen3.8-Flash-Next-GGUF`](https://huggingface.co/ggml-org/Qwen3.8-Flash-Next-GGUF) (`general.architecture = qwen4exp`; the 51 B-parameter `per_layer_token_embd` n-gram table is gathered host-side, never a graph param) | both block kinds **and decode-vs-prefill** on published weights via a 186 MB range-sliced subset (`just qwen4exp-real`); tensor manifest + orientations checked against the real 1224-tensor list for all 48 blocks; prefill / chunked prefill / decode / MTP / native ViT all run (the tower on 3 real mmproj blocks, and element-for-element against `rlx-qwen35`'s independent implementation); no end-to-end generation on the full 48-layer checkpoint. **Qwen4-35B-A3B** ([`unsloth/Qwen4-35B-A3B-GGUF`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF), [`oracomputing/Qwen4-35B-A3B-Ora-GGUF`](https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF) 2.6/3.5bpw): whole-model logits vs transformers `qwen4_moe` ≤1.7e-5 on Metal and CPU (`just test-qwen4-parity`) |
 | `llama32` | yes | yes | **yes** — [llama-3.2](https://huggingface.co/models?library=gguf&search=llama-3.2) (~5k) | vs llama.cpp when `LLAMA32_GGUF_PATH` |
 | `minicpm5` | yes | yes (`llama`) | **yes** — [MiniCPM5-1B-GGUF](https://huggingface.co/openbmb/MiniCPM5-1B-GGUF) (Q4_K_M / Q8_0 / F16) | vs PyTorch (`minicpm5_parity`); `rlx-minicpm5` 0.2.6 on `rlx-llama32` 0.2.6; GGUF packed CPU/Metal |
 | `tinyllama` | yes | yes (`llama`) | **yes** — [TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF](https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF) (Q4_K_M / Q8_0 / Q6_K) | real-weight GGUF packed prefill vs CPU (`tinyllama_backend_gguf_check`); wraps `rlx-llama32` |

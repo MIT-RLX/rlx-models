@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // CLI for VibeVoice-ASR:
 //   BitNet:    --vae <vae.gguf> --lm <lm.gguf> --audio <in.wav>

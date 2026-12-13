@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // NanoCodec CausalHiFiGANDecoder as an rlx-runtime graph running natively on
 // every backend: pre-conv → 5× (half_snake → grouped causal transposed conv →

@@ -142,7 +142,11 @@ done
 
 echo "==> cargo fmt"
 if [ "$MODE" = workspace ]; then
-  cargo fmt --all -- --check
+  # Workspace members only. `--all` also walks path dependencies outside the
+  # repo (`rlx-orthoslam`'s optional sibling `../colmap-rs`, and through it
+  # `../threers`), so the gate failed on other projects' formatting and never
+  # reached clippy.
+  cargo fmt -- --check
 elif [ -n "$FILES" ]; then
   # shellcheck disable=SC2086
   rustfmt --edition 2024 --check $FILES

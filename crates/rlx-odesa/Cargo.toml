@@ -1,0 +1,38 @@
+[package]
+name = "rlx-odesa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Odesa-1 Pro speech-to-text (Whisper-large-v3 encoder + Gemma 4 26B-A4B) for RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+rlx-core = { workspace = true }
+rlx-gemma = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-whisper = { workspace = true }
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-gemma/metal", "rlx-whisper/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-gemma/mlx", "rlx-whisper/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-gemma/cuda", "rlx-whisper/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-gemma/rocm", "rlx-whisper/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-gemma/gpu", "rlx-whisper/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-gemma/vulkan", "rlx-whisper/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+apple-silicon = ["metal", "mlx"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokenizers = { workspace = true, features = ["onig"] }

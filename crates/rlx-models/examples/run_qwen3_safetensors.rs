@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Run a Qwen3 model from a HuggingFace `.safetensors` checkpoint via
 // the high-level `Qwen3Runner` builder. Streams tokens to stdout.

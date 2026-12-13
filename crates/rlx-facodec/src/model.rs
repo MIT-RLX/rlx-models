@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // FACodecDecoder (amphion/naturalspeech3_facodec) weights: a HiFi-GAN/BigVGAN
 // generator with anti-aliased SnakeBeta activations, plus timbre AdaIN

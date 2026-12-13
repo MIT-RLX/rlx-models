@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Detection time per frame: `bench WEIGHTS.safetensors [WIDTH HEIGHT] [cpu|metal]` (default
 //! 320×180, the Reachy tracker's size, padded to 320×192).

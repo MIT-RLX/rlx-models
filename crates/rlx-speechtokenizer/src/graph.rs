@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SpeechTokenizer SEANet conv stacks as rlx-runtime graphs (NON-causal reflect
 // padding). LSTM bottlenecks (encoder bidirectional, decoder unidirectional) +

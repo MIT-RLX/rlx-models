@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // EnCodec SEANet conv stacks as rlx-runtime graphs on the shared audio_ops_ir
 // foundation. The encoder is split around the host LSTM bottleneck: a pre-LSTM

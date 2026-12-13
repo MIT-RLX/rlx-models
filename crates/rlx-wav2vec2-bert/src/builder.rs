@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -544,7 +544,10 @@ impl<'a> W2vBuilder<'a> {
         );
         let skewed = self.reshape(skewed, vec![bh as i64, seq as i64, (n_dist - 1) as i64]);
         let rel_scores = self.narrow(skewed, 2, 0, seq, Shape::new(&[bh, seq, seq], self.f));
-        let rel_scores = self.reshape(rel_scores, vec![batch as i64, nh as i64, seq as i64, seq as i64]);
+        let rel_scores = self.reshape(
+            rel_scores,
+            vec![batch as i64, nh as i64, seq as i64, seq as i64],
+        );
         let rel_scaled = self.mul_scalar(&format!("{prefix}.rel_scale"), rel_scores, scale);
 
         let total_bias = self.add(
@@ -883,6 +886,26 @@ fn build_relative_distance_table_t(
     out
 }
 
+fn pack_depthwise_conv_weight(weight: &[f32], k: usize, channels: usize) -> Vec<f32> {
+    let mut out = vec![0f32; channels * k];
+    for c in 0..channels {
+        for ki in 0..k {
+            out[c * k + ki] = weight[c * k + ki];
+        }
+    }
+    out
+}
+
+fn transpose_conv1d_pw1(raw: &[f32], out_c: usize, in_c: usize) -> Vec<f32> {
+    let mut out = vec![0f32; in_c * out_c];
+    for oc in 0..out_c {
+        for ic in 0..in_c {
+            out[ic * out_c + oc] = raw[oc * in_c + ic];
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod skew_tests {
     use super::*;
@@ -911,24 +934,4 @@ mod skew_tests {
             }
         }
     }
-}
-
-fn pack_depthwise_conv_weight(weight: &[f32], k: usize, channels: usize) -> Vec<f32> {
-    let mut out = vec![0f32; channels * k];
-    for c in 0..channels {
-        for ki in 0..k {
-            out[c * k + ki] = weight[c * k + ki];
-        }
-    }
-    out
-}
-
-fn transpose_conv1d_pw1(raw: &[f32], out_c: usize, in_c: usize) -> Vec<f32> {
-    let mut out = vec![0f32; in_c * out_c];
-    for oc in 0..out_c {
-        for ic in 0..in_c {
-            out[ic * out_c + oc] = raw[oc * in_c + ic];
-        }
-    }
-    out
 }

@@ -1274,6 +1274,45 @@ fn speculative_acceptance_commits_the_right_prefix() {
             );
         }
 
+        // The rings must hold exactly the positions before the next draft's,
+        // as a fresh seed over the whole committed history builds them.
+        {
+            let mut fresh_cache = V41DecodeCache::new(&spec);
+            let (_, mh_all) = runner(&dir, MoeExecution::Resident)
+                .prefill_with_main_hidden_for_test(&history, &mut fresh_cache)
+                .expect("prefill over the history");
+            let mut fresh = SpeculativeDecoder::new(&spec, rlx_runtime::Device::Cpu).unwrap();
+            let mut l2 = StreamingLoader::open(&dir, 32).unwrap();
+            fresh
+                .seed(&mut l2, &mh_all, history.len())
+                .expect("fresh seed");
+            for (stage, (got, want)) in dec
+                .rings_for_test()
+                .iter()
+                .zip(fresh.rings_for_test())
+                .enumerate()
+            {
+                assert_eq!(
+                    got.len(),
+                    want.len(),
+                    "{label}: stage {stage} ring holds {} rows, a fresh seed {}",
+                    got.len() / spec.head_dim,
+                    want.len() / spec.head_dim
+                );
+                let d: f64 = got
+                    .iter()
+                    .zip(want)
+                    .map(|(a, b)| ((a - b) as f64).powi(2))
+                    .sum();
+                let n: f64 = want.iter().map(|b| (*b as f64).powi(2)).sum();
+                let rel = (d / n.max(1e-30)).sqrt();
+                assert!(
+                    rel < 1e-4,
+                    "{label}: stage {stage} ring differs from a fresh seed by {rel:.2e}"
+                );
+            }
+        }
+
         // and the cache must be left able to continue correctly
         let mut next = Vec::new();
         for _ in 0..2 {

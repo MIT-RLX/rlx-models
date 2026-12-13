@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Moonshine decoder: causal self-attn (RoPE) + cross-attn to encoder + SwiGLU MLP.
 
 use crate::builder::MoonshineBuilder;

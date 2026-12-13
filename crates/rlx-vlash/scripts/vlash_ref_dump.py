@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 # GPL-3.0-only (the rlx-vlash crate); VLASH itself is Apache-2.0.
 """Dump staged VLASH π₀ / π₀.₅ reference tensors for rlx-vlash CPU parity.
 

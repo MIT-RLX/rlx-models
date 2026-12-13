@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -1026,9 +1026,29 @@ fn take_mat(
 
 /// Expert 3-D tensors: try packed K-quant first (native GGML layout,
 /// expert dimension outermost). F32 fallback permutes to `[E, K, N]`.
+/// An expert bank's f32 values in stored order, checked against its GGML
+/// shape `[ne0, ne1, n_expert]`.
+///
+/// A GGUF reports that shape innermost-first; a safetensors checkpoint reports
+/// the same bytes row-major, `[n_expert, ne1, ne0]`. Both are accepted — the
+/// values are laid out identically, only the shape vector is reversed.
+fn take_expert_raw(loader: &mut dyn WeightLoader, key: &str, ggml: [usize; 3]) -> Result<Vec<f32>> {
+    let (data, shape) = loader
+        .take(key)
+        .with_context(|| format!("missing MoE tensor: {key}"))?;
+    let row_major = [ggml[2], ggml[1], ggml[0]];
+    if shape != ggml && shape != row_major {
+        return Err(anyhow!(
+            "MoE tensor {key}: shape {shape:?}, expected {ggml:?} (GGML) or {row_major:?} (row-major)"
+        ));
+    }
+    Ok(data)
+}
+
 fn take_expert_mat(
     loader: &mut dyn WeightLoader,
     key: &str,
+    ggml: [usize; 3],
     pack_via: Option<*mut GgufLoader>,
 ) -> Result<MatWeight> {
     if let Some(p) = pack_via {
@@ -1044,16 +1064,8 @@ fn take_expert_mat(
             });
         }
     }
-    let (data, shape) = loader
-        .take(key)
-        .with_context(|| format!("missing MoE tensor: {key}"))?;
-    if shape.len() != 3 {
-        return Err(anyhow!(
-            "MoE tensor {key}: expected rank-3 GGML shape, got {shape:?}"
-        ));
-    }
-    let n_expert = shape[2];
-    let permuted = permute_ggml_expert_to_grouped(&data, shape[0], shape[1], n_expert);
+    let data = take_expert_raw(loader, key, ggml)?;
+    let permuted = permute_ggml_expert_to_grouped(&data, ggml[0], ggml[1], ggml[2]);
     Ok(MatWeight::F32(permuted))
 }
 
@@ -1270,17 +1282,21 @@ fn load_moe_ffn(
     pack_via: Option<*mut GgufLoader>,
 ) -> Result<Qwen35MoeFfn> {
     let p = |suffix: &str| format!("blk.{il}.{suffix}");
+    let (n_embd, n_ff, n_expert) = (cfg.hidden_size, cfg.expert_ffn_dim(), cfg.num_experts);
     let router = take_mat(loader, &p("ffn_gate_inp.weight"), pack_via)?;
-    let down_exps = take_expert_mat(loader, &p("ffn_down_exps.weight"), pack_via)?;
+    let down_exps = take_expert_mat(
+        loader,
+        &p("ffn_down_exps.weight"),
+        [n_ff, n_embd, n_expert],
+        pack_via,
+    )?;
+    let in_out = [n_embd, n_ff, n_expert];
     let (gate_exps, up_exps) = match (
-        take_expert_mat(loader, &p("ffn_gate_exps.weight"), pack_via),
-        take_expert_mat(loader, &p("ffn_up_exps.weight"), pack_via),
+        take_expert_mat(loader, &p("ffn_gate_exps.weight"), in_out, pack_via),
+        take_expert_mat(loader, &p("ffn_up_exps.weight"), in_out, pack_via),
     ) {
         (Ok(g), Ok(u)) => (g, u),
-        _ => {
-            let fused = take_expert_mat(loader, &p("ffn_gate_up_exps.weight"), pack_via)?;
-            split_fused_gate_up_exps(fused, cfg)?
-        }
+        _ => take_fused_gate_up_exps(loader, &p("ffn_gate_up_exps.weight"), cfg)?,
     };
     Ok(Qwen35MoeFfn {
         router,
@@ -1294,36 +1310,30 @@ fn load_moe_ffn(
     })
 }
 
-/// Split fused `ffn_gate_up_exps` after permute: `[n_expert, 2*n_ff, n_embd]`.
-fn split_fused_gate_up_exps(
-    fused: MatWeight,
+/// The fused `ffn_gate_up_exps` bank (HF `mlp.experts.gate_up_proj`), split
+/// into the gate and up banks [`take_expert_mat`] would have returned.
+///
+/// The split has to happen *before* the per-expert permute. In stored order an
+/// expert is `[2·n_ff rows][n_embd]` with the gate rows first, so each half is
+/// contiguous; after the permute it is `[n_embd][2·n_ff]` and a contiguous
+/// half would cut the input dimension instead.
+fn take_fused_gate_up_exps(
+    loader: &mut dyn WeightLoader,
+    key: &str,
     cfg: &Qwen35Config,
 ) -> Result<(MatWeight, MatWeight)> {
-    let MatWeight::F32(data) = fused else {
-        return Err(anyhow!(
-            "fused gate_up_exps must be F32 after take_expert_mat"
-        ));
-    };
-    let n_ff = cfg.expert_ffn_dim();
-    let n_embd = cfg.hidden_size;
-    let n_expert = cfg.num_experts;
-    let expected = 2 * n_ff * n_embd * n_expert;
-    if data.len() != expected {
-        return Err(anyhow!(
-            "fused gate_up_exps: len {} != 2*{n_ff}*{n_embd}*{n_expert}",
-            data.len()
-        ));
-    }
-    let expert_slab = 2 * n_ff * n_embd;
+    let (n_embd, n_ff, n_expert) = (cfg.hidden_size, cfg.expert_ffn_dim(), cfg.num_experts);
+    let data = take_expert_raw(loader, key, [n_embd, 2 * n_ff, n_expert])?;
     let half = n_ff * n_embd;
     let mut gate = Vec::with_capacity(n_expert * half);
     let mut up = Vec::with_capacity(n_expert * half);
-    for e in 0..n_expert {
-        let base = e * expert_slab;
-        gate.extend_from_slice(&data[base..base + half]);
-        up.extend_from_slice(&data[base + half..base + expert_slab]);
+    for slab in data.chunks_exact(2 * half) {
+        gate.extend_from_slice(&slab[..half]);
+        up.extend_from_slice(&slab[half..]);
     }
-    Ok((MatWeight::F32(gate), MatWeight::F32(up)))
+    let grouped =
+        |d: &[f32]| MatWeight::F32(permute_ggml_expert_to_grouped(d, n_embd, n_ff, n_expert));
+    Ok((grouped(&gate), grouped(&up)))
 }
 
 fn load_linear_layer(
@@ -1716,5 +1726,122 @@ mod tests {
             msg.contains("blk.2.ssm_conv1d.weight"),
             "error message must point at the missing key: {msg}"
         );
+    }
+
+    fn f32s(m: &MatWeight) -> &[f32] {
+        match m {
+            MatWeight::F32(d) => d,
+            other => panic!("expected f32, got {other:?}"),
+        }
+    }
+
+    /// An HF Qwen3.5-MoE layer — fused `gate_up_proj`, row-major 3-D shapes,
+    /// `model.language_model.*` names — loads to exactly the banks the
+    /// llama.cpp layout (separate gate/up, GGML shapes) gives.
+    #[test]
+    fn hf_fused_expert_banks_load_like_the_gguf_layout() {
+        // Expert width != hidden, so a transposed expert matrix cannot pass
+        // for the right one.
+        let cfg = Qwen35Config {
+            expert_ffn_size: 12,
+            ..crate::synth::moe_cfg()
+        };
+        let (d, f, e) = (cfg.hidden_size, cfg.expert_ffn_dim(), cfg.num_experts);
+        assert_ne!(d, f);
+        // Distinct values everywhere, so any mis-slice changes the result.
+        let vals = |n: usize, base: f32| (0..n).map(|i| base + i as f32).collect::<Vec<f32>>();
+        let gate = vals(e * f * d, 0.0);
+        let up = vals(e * f * d, 1e5);
+        let down = vals(e * d * f, 2e5);
+        // One expert of the fused bank is its gate rows, then its up rows.
+        let fused: Vec<f32> = gate
+            .chunks_exact(f * d)
+            .zip(up.chunks_exact(f * d))
+            .flat_map(|(g, u)| g.iter().chain(u).copied())
+            .collect();
+
+        let shared =
+            |store: &mut HashMap<String, (Vec<f32>, Vec<usize>)>, prefix: &str, hf: bool| {
+                let names: [(&str, &str); 5] = [
+                    ("ffn_gate_inp.weight", "mlp.gate.weight"),
+                    ("ffn_gate_inp_shexp.weight", "mlp.shared_expert_gate.weight"),
+                    (
+                        "ffn_gate_shexp.weight",
+                        "mlp.shared_expert.gate_proj.weight",
+                    ),
+                    ("ffn_up_shexp.weight", "mlp.shared_expert.up_proj.weight"),
+                    (
+                        "ffn_down_shexp.weight",
+                        "mlp.shared_expert.down_proj.weight",
+                    ),
+                ];
+                for (i, (g, h)) in names.into_iter().enumerate() {
+                    let k = if hf { h } else { g };
+                    store.insert(format!("{prefix}{k}"), (vec![i as f32], vec![1]));
+                }
+            };
+
+        let mut gguf = HashMap::new();
+        shared(&mut gguf, "blk.0.", false);
+        gguf.insert(
+            "blk.0.ffn_gate_exps.weight".into(),
+            (gate.clone(), vec![d, f, e]),
+        );
+        gguf.insert(
+            "blk.0.ffn_up_exps.weight".into(),
+            (up.clone(), vec![d, f, e]),
+        );
+        gguf.insert(
+            "blk.0.ffn_down_exps.weight".into(),
+            (down.clone(), vec![f, d, e]),
+        );
+        let want = load_moe_ffn(&mut MockLoader { store: gguf }, 0, &cfg, None).unwrap();
+
+        let p = "model.language_model.layers.0.";
+        let mut hf = HashMap::new();
+        shared(&mut hf, p, true);
+        hf.insert(
+            format!("{p}mlp.experts.gate_up_proj"),
+            (fused, vec![e, 2 * f, d]),
+        );
+        hf.insert(format!("{p}mlp.experts.down_proj"), (down, vec![e, d, f]));
+        let mut loader = rlx_core::HfTranslatingLoader::new(MockLoader { store: hf });
+        let got = load_moe_ffn(&mut loader, 0, &cfg, None).unwrap();
+
+        assert_eq!(f32s(&got.gate_exps), f32s(&want.gate_exps), "gate bank");
+        assert_eq!(f32s(&got.up_exps), f32s(&want.up_exps), "up bank");
+        assert_eq!(f32s(&got.down_exps), f32s(&want.down_exps), "down bank");
+        assert_eq!(f32s(&got.router), f32s(&want.router));
+        assert_eq!(got.shared_router, want.shared_router);
+        assert!(
+            loader.remaining_keys().is_empty(),
+            "every HF tensor is read"
+        );
+    }
+
+    /// A bank whose shape is neither the GGML nor the row-major form of what
+    /// the config says is refused rather than reinterpreted.
+    #[test]
+    fn a_mis_shaped_expert_bank_is_refused() {
+        // Expert width != hidden, so a transposed expert matrix cannot pass
+        // for the right one.
+        let cfg = Qwen35Config {
+            expert_ffn_size: 12,
+            ..crate::synth::moe_cfg()
+        };
+        let (d, f, e) = (cfg.hidden_size, cfg.expert_ffn_dim(), cfg.num_experts);
+        assert_ne!(d, f);
+        let mut store = HashMap::new();
+        store.insert(
+            "blk.0.ffn_down_exps.weight".to_string(),
+            (vec![0.0; e * d * f], vec![d, f, e]),
+        );
+        let err = take_expert_raw(
+            &mut MockLoader { store },
+            "blk.0.ffn_down_exps.weight",
+            [f, d, e],
+        )
+        .expect_err("transposed per-expert matrices must not load");
+        assert!(format!("{err:#}").contains("expected"), "{err:#}");
     }
 }

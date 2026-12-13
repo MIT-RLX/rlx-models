@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -37,6 +37,22 @@ fn first_full_layer(cfg: &GemmaConfig) -> Option<usize> {
     (0..cfg.num_hidden_layers).find(|&i| cfg.is_full_attention_layer(i))
 }
 
+/// Dims `Op::Rope` rotates on layer `i`.
+///
+/// Gemma 4 proportional RoPE (HF `_compute_proportional_rope_parameters` +
+/// `rotate_half`) pairs `(j, j + head_dim/2)` across the whole head and
+/// leaves the tail pairs still through zero frequencies, which the global
+/// table already carries. `Op::Rope` with `n_rot < head_dim` instead pairs
+/// `(j, j + n_rot/2)` inside the leading `n_rot` dims — another rotation.
+/// So a layer reading that table rotates the full head.
+pub(crate) fn kernel_n_rot(cfg: &GemmaConfig, i: usize, global_table: bool) -> usize {
+    if global_table && cfg.is_full_attention_layer(i) {
+        cfg.layer_head_dim(i)
+    } else {
+        cfg.layer_n_rot(i)
+    }
+}
+
 /// `(theta, n_rot)` for the default (sliding) RoPE table.
 pub fn sliding_rope_params(cfg: &GemmaConfig) -> (f64, usize) {
     if matches!(cfg.arch, GemmaArch::Gemma3 | GemmaArch::Gemma4)
@@ -58,10 +74,12 @@ pub fn global_rope_params(cfg: &GemmaConfig) -> Option<(f64, usize)> {
         return None;
     }
     let fi = first_full_layer(cfg)?;
-    let si = first_sliding_layer(cfg)?;
     let theta = cfg.layer_rope_theta(fi);
     let n_rot = cfg.layer_n_rot(fi);
-    let differs = (theta - cfg.layer_rope_theta(si)).abs() > 1e-3 || n_rot != cfg.layer_n_rot(si);
+    // Against the primary table, which falls back to `rope_theta` when no
+    // layer slides — an all-full stack still needs its own table then.
+    let (s_theta, s_rot) = sliding_rope_params(cfg);
+    let differs = (theta - s_theta).abs() > 1e-3 || n_rot != s_rot;
     differs.then_some((theta, n_rot))
 }
 

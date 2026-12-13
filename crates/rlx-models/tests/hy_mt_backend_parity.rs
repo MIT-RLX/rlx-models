@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // CPU vs available backends on a HY-MT-shaped (Qwen3 + QK-norm) synthetic graph.
 //
@@ -104,7 +104,7 @@ fn run_last_logits(device: Device) -> Vec<f32> {
         build_qwen3_graph_sized_last_logits(&cfg, &mut wm, 1, 4, true).expect("build");
     let mut compiled = compile_support::compile_qwen3_prefill(device, graph, params);
     let ids = vec![1.0f32, 2.0, 3.0, 4.0];
-    let outs = compiled.run(&[("input_ids", &ids), ("last_token_idx", &[3.0f32])]);
+    let outs = compiled.run(&[("input_ids", &ids)]);
     outs[0].to_vec()
 }
 

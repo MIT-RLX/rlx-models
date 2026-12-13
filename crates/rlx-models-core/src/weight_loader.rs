@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -189,6 +189,18 @@ pub fn gguf_to_hf_qwen35_name(gguf: &str) -> Option<String> {
         "ffn_gate.weight" => "mlp.gate_proj.weight",
         "ffn_up.weight" => "mlp.up_proj.weight",
         "ffn_down.weight" => "mlp.down_proj.weight",
+        // Sparse MoE (Qwen3.5-35B-A3B and its fine-tunes). HF stores the
+        // experts as two 3-D banks whose row-major shapes are llama.cpp's:
+        // `gate_up_proj` [E, 2·ff, n_embd] (gate rows first) and `down_proj`
+        // [E, n_embd, ff]. There is no separate gate/up pair, so the builder's
+        // `ffn_gate_exps` lookup misses and it splits the fused bank itself.
+        "ffn_gate_inp.weight" => "mlp.gate.weight",
+        "ffn_gate_up_exps.weight" => "mlp.experts.gate_up_proj",
+        "ffn_down_exps.weight" => "mlp.experts.down_proj",
+        "ffn_gate_inp_shexp.weight" => "mlp.shared_expert_gate.weight",
+        "ffn_gate_shexp.weight" => "mlp.shared_expert.gate_proj.weight",
+        "ffn_up_shexp.weight" => "mlp.shared_expert.up_proj.weight",
+        "ffn_down_shexp.weight" => "mlp.shared_expert.down_proj.weight",
         _ => return None,
     };
     Some(format!("model.language_model.layers.{idx}.{hf_tail}"))
@@ -261,6 +273,18 @@ pub fn gguf_to_hf_name_for_arch(gguf: &str, arch: &str) -> Option<String> {
             // Gemma 4 per-layer output scalar (shape [1]) — multiplied
             // with the layer output before the residual add.
             "layer_output_scale.weight" => "self_attn.output_scale.weight",
+            // Gemma 4 MoE layers (26B-A4B): the routed branch's norms, the
+            // router (`ffn_gate_inp.scale` is its learned `scale`,
+            // `ffn_down_exps.scale` its `per_expert_scale`) and the expert
+            // banks, `[E, 2I, H]` gate-first and `[E, H, I]` row-major.
+            "pre_ffw_norm_2.weight" => "pre_feedforward_layernorm_2.weight",
+            "post_ffw_norm_1.weight" => "post_feedforward_layernorm_1.weight",
+            "post_ffw_norm_2.weight" => "post_feedforward_layernorm_2.weight",
+            "ffn_gate_inp.weight" => "router.proj.weight",
+            "ffn_gate_inp.scale" => "router.scale",
+            "ffn_down_exps.scale" => "router.per_expert_scale",
+            "ffn_gate_up_exps.weight" => "experts.gate_up_proj",
+            "ffn_down_exps.weight" => "experts.down_proj",
             "ffn_gate.weight" => "mlp.gate_proj.weight",
             "ffn_up.weight" => "mlp.up_proj.weight",
             "ffn_down.weight" => "mlp.down_proj.weight",
@@ -363,6 +387,15 @@ pub fn hf_to_gguf_name_for_arch(hf: &str, arch: &str) -> Option<String> {
             "mlp.gate_proj.weight" => "ffn_gate.weight",
             "mlp.up_proj.weight" => "ffn_up.weight",
             "mlp.down_proj.weight" => "ffn_down.weight",
+            // Gemma 4 MoE — see `gguf_to_hf_name_for_arch`.
+            "pre_feedforward_layernorm_2.weight" => "pre_ffw_norm_2.weight",
+            "post_feedforward_layernorm_1.weight" => "post_ffw_norm_1.weight",
+            "post_feedforward_layernorm_2.weight" => "post_ffw_norm_2.weight",
+            "router.proj.weight" => "ffn_gate_inp.weight",
+            "router.scale" => "ffn_gate_inp.scale",
+            "router.per_expert_scale" => "ffn_down_exps.scale",
+            "experts.gate_up_proj" => "ffn_gate_up_exps.weight",
+            "experts.down_proj" => "ffn_down_exps.weight",
             _ => return hf_to_gguf_name(hf),
         };
         return Some(format!("blk.{idx}.{gguf_tail}"));
@@ -433,7 +466,7 @@ pub fn hf_to_gguf_name_for_arch(hf: &str, arch: &str) -> Option<String> {
 /// `convert_hf_to_gguf` / `gemma.py` bakes `(1 + gamma)` into every
 /// `*norm.weight` (including `attn_q_norm` / `attn_k_norm`). Subtract
 /// 1 on `take` so `gemma_rms`'s `1 + w` matches llama.cpp for all norms.
-fn is_gemma_norm_weight(name: &str) -> bool {
+pub fn is_gemma_norm_weight(name: &str) -> bool {
     if name == "output_norm.weight" || name == "model.norm.weight" {
         return true;
     }
@@ -447,6 +480,9 @@ fn is_gemma_norm_weight(name: &str) -> bool {
                 | "post_attention_norm.weight"
                 | "ffn_norm.weight"
                 | "post_ffw_norm.weight"
+                | "pre_ffw_norm_2.weight"
+                | "post_ffw_norm_1.weight"
+                | "post_ffw_norm_2.weight"
                 | "attn_q_norm.weight"
                 | "attn_k_norm.weight"
         );
@@ -461,6 +497,9 @@ fn is_gemma_norm_weight(name: &str) -> bool {
                 | "post_attention_layernorm.weight"
                 | "pre_feedforward_layernorm.weight"
                 | "post_feedforward_layernorm.weight"
+                | "pre_feedforward_layernorm_2.weight"
+                | "post_feedforward_layernorm_1.weight"
+                | "post_feedforward_layernorm_2.weight"
                 | "self_attn.q_norm.weight"
                 | "self_attn.k_norm.weight"
         );
@@ -2006,6 +2045,46 @@ mod tests {
                 Some(gguf),
                 "mismatch for {hf}"
             );
+        }
+    }
+
+    /// Every tensor of a Gemma 4 MoE layer (from the 26B-A4B GGUF header)
+    /// maps to its HF name and back, and the three extra norms get the same
+    /// `w − 1` bridge as the dense ones while the router's raw multipliers
+    /// do not.
+    #[test]
+    fn gemma4_moe_names_round_trip() {
+        for (gguf, hf) in [
+            (
+                "pre_ffw_norm_2.weight",
+                "pre_feedforward_layernorm_2.weight",
+            ),
+            (
+                "post_ffw_norm_1.weight",
+                "post_feedforward_layernorm_1.weight",
+            ),
+            (
+                "post_ffw_norm_2.weight",
+                "post_feedforward_layernorm_2.weight",
+            ),
+            ("ffn_gate_inp.weight", "router.proj.weight"),
+            ("ffn_gate_inp.scale", "router.scale"),
+            ("ffn_down_exps.scale", "router.per_expert_scale"),
+            ("ffn_gate_up_exps.weight", "experts.gate_up_proj"),
+            ("ffn_down_exps.weight", "experts.down_proj"),
+        ] {
+            let (g, h) = (format!("blk.3.{gguf}"), format!("model.layers.3.{hf}"));
+            assert_eq!(
+                gguf_to_hf_name_for_arch(&g, "gemma4").as_deref(),
+                Some(h.as_str())
+            );
+            assert_eq!(
+                hf_to_gguf_name_for_arch(&h, "gemma4").as_deref(),
+                Some(g.as_str())
+            );
+            let norm = gguf.contains("norm");
+            assert_eq!(is_gemma_norm_weight(&g), norm, "{g}");
+            assert_eq!(is_gemma_norm_weight(&h), norm, "{h}");
         }
     }
 

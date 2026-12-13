@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -61,22 +61,21 @@ fn debug_first_group0_hi() {
         TalkerEngine::open(&store, cfg.talker(), rlx_runtime::Device::Cpu).expect("talker");
     let hidden = talker.prefill(prompt.embeds.view()).expect("prefill");
     let h_last: Vec<f32> = hidden.row(hidden.nrows() - 1).iter().copied().collect();
-    if let Ok(hf) = std::fs::read(repo_root().join(".cache/qwen3-tts/hf_layer_last.json")) {
-        if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&hf) {
-            if let Some(row) = v["layer_last"].as_array().and_then(|a| a.last()) {
-                let hf_last: Vec<f32> = row
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|x| x.as_f64().unwrap() as f32)
-                    .collect();
-                let mut max_d = 0f32;
-                for (a, b) in h_last.iter().zip(hf_last.iter()) {
-                    max_d = max_d.max((a - b).abs());
-                }
-                eprintln!("compiled prefill vs hf norm max_abs={max_d}");
-            }
+    if let Ok(hf) = std::fs::read(repo_root().join(".cache/qwen3-tts/hf_layer_last.json"))
+        && let Ok(v) = serde_json::from_slice::<serde_json::Value>(&hf)
+        && let Some(row) = v["layer_last"].as_array().and_then(|a| a.last())
+    {
+        let hf_last: Vec<f32> = row
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap() as f32)
+            .collect();
+        let mut max_d = 0f32;
+        for (a, b) in h_last.iter().zip(hf_last.iter()) {
+            max_d = max_d.max((a - b).abs());
         }
+        eprintln!("compiled prefill vs hf norm max_abs={max_d}");
     }
     let h_last = hidden.row(hidden.nrows() - 1);
     if rlx_ir::env::var_result("RLX_QWEN3_TTS_DUMP_CP")

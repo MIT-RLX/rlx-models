@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! YuNet's ops on the CPU and on Metal: the largest difference, to find a backend that
 //! disagrees. Each op alone (small graphs), `RESIZE_SWEEP=1` the 2× upsample at several shapes,

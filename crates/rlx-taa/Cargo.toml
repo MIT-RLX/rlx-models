@@ -1,0 +1,27 @@
+[package]
+name = "rlx-taa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Learned temporal anti-aliasing for RLX — a per-pixel history blend, clip and reconstruction filter, trained on rendered sequences and exported as a WGSL shader"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+rlx-ir = { workspace = true, features = ["serialize"] }
+rlx-autodiff = { workspace = true }
+rlx-runtime = { workspace = true, default-features = false, features = ["cpu"] }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal"]
+gpu = ["rlx-runtime/gpu"]

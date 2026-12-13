@@ -8,6 +8,7 @@ members = [
     "crates/rlx-dsv41",
     "crates/rlx-jina-ocr",
     "crates/rlx-denoise",
+    "crates/rlx-taa",
     "crates/rlx-deepdream",
     "crates/rlx-deepdream-web",
     "crates/rlx-cli",
@@ -170,6 +171,13 @@ members = [
     "crates/rlx-citrinet",
     "crates/rlx-lfm",
     "crates/rlx-lfm3-audio",
+    "crates/rlx-voltron",
+    "crates/rlx-odesa",
+    "crates/rlx-wemm",
+    "crates/rlx-molmo3",
+    "crates/rlx-flung",
+    "crates/rlx-zaya",
+    "crates/rlx-magenta-rt",
     "crates/rlx-lfm3-audio-ffi",
     "crates/rlx-liquid-codec",
     "crates/rlx-glm",
@@ -263,6 +271,7 @@ members = [
     "crates/rlx-trellis2",
     "crates/rlx-unlimited-ocr",
     "crates/rlx-unlimited-svg",
+    "crates/rlx-qwen-svg",
     "crates/rlx-vlash",
 ]
 
@@ -505,6 +514,7 @@ rlx-indra = { path = "crates/rlx-indra", version = "0.2.20" }
 rlx-jina-ocr = { path = "crates/rlx-jina-ocr", version = "0.2.20" }
 rlx-unlimited-ocr = { path = "crates/rlx-unlimited-ocr", version = "0.2.20" }
 rlx-unlimited-svg = { path = "crates/rlx-unlimited-svg", version = "0.2.20" }
+rlx-qwen-svg = { path = "crates/rlx-qwen-svg", version = "0.2.20" }
 rlx-neutts = { path = "crates/rlx-neutts", version = "0.2.20" }
 rlx-florence2 = { path = "crates/rlx-florence2", version = "0.2.20" }
 rlx-kev = { path = "crates/rlx-kev", version = "0.2.20" }
@@ -553,6 +563,13 @@ rlx-kyutai-tts = { path = "crates/rlx-kyutai-tts", version = "0.2.20" }
 rlx-ssm = { path = "crates/rlx-ssm", version = "0.2.20" }
 rlx-lfm = { path = "crates/rlx-lfm", version = "0.2.20" }
 rlx-lfm3-audio = { path = "crates/rlx-lfm3-audio", version = "0.2.20" }
+rlx-voltron = { path = "crates/rlx-voltron", version = "0.2.20" }
+rlx-odesa = { path = "crates/rlx-odesa", version = "0.2.20" }
+rlx-wemm = { path = "crates/rlx-wemm", version = "0.2.20" }
+rlx-molmo3 = { path = "crates/rlx-molmo3", version = "0.2.20" }
+rlx-flung = { path = "crates/rlx-flung", version = "0.2.20" }
+rlx-zaya = { path = "crates/rlx-zaya", version = "0.2.20" }
+rlx-magenta-rt = { path = "crates/rlx-magenta-rt", version = "0.2.20" }
 rlx-liquid-codec = { path = "crates/rlx-liquid-codec", version = "0.2.20" }
 rlx-minimax = { path = "crates/rlx-minimax", version = "0.2.20" }
 rlx-minimax-h3 = { path = "crates/rlx-minimax-h3", version = "0.2.20" }

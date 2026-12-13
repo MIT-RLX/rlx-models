@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Real-weights validation of the **packed** LM path + the multimodal
 //! embed-splice redesign, on-device (Metal/MLX). Uses `Llama32Runner` directly

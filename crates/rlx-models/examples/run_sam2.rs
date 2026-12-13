@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Segment Anything v2 — end-to-end via `SamRunner::predict_image`.
 // Hiera backbone with FPN neck + memory attention. Loads weights,

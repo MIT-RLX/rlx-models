@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SpeechTokenizer config (fnlp/SpeechTokenizer, speechtokenizer_hubert_avg).
 

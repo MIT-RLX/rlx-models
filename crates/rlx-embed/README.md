@@ -65,4 +65,4 @@ transposed, are referenced from `model.safetensors`, and the derived ones
 
 ## License
 
-GPL-3.0-only. © 2026 Eugene Hauptmann, Nataliya Kosmyna.
+GPL-3.0-only. © 2026 RLX contributors.

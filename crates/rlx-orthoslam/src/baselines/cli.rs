@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -181,7 +181,7 @@ pub(crate) fn colmap(f: &Flags) -> Result<Colmap> {
         // in-process with the `colmap-rs` feature; otherwise colmap-rs's
         // binary (also named `colmap`) must be named with --colmap
         ensure!(
-            cfg!(feature = "colmap-rs"),
+            cfg!(rlx_colmap_rs),
             "--engine colmap-rs needs the `colmap-rs` build feature or --colmap PATH (colmap-rs's target/release/colmap)"
         );
         engine = Engine::ColmapRsLibrary;

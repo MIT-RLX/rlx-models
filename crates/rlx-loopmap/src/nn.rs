@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -59,12 +59,19 @@ pub struct Rope {
 
 /// How a block's attention is masked.
 #[derive(Debug, Clone, Copy)]
-enum Mask {
+pub enum Mask {
     /// Key mask `[B, L]`.
     Keys(HirNodeId),
     /// Additive bias `[B, 1, L, L]`.
     Bias(HirNodeId),
 }
+
+/// Called on every linear inside [`Net::block_hooked`] with
+/// `(net, input, name, output)`; returns the output to use. `name` is the
+/// linear's checkpoint prefix (`{key}.attn.proj`, `{key}.mlp.fc1`, …) and
+/// `{key}.attn.qkv.{0,1,2}` for the q, k, v parts of the fused `qkv`.
+pub type LinearHook<'h, 'w> =
+    dyn FnMut(&mut Net<'w>, HirNodeId, &str, HirNodeId) -> Result<HirNodeId> + 'h;
 
 /// What a transformer block needs beyond its weights.
 #[derive(Debug, Clone, Copy)]
@@ -220,7 +227,7 @@ impl<'w> Net<'w> {
         rope: Option<Rope>,
         mask: Option<HirNodeId>,
     ) -> Result<HirNodeId> {
-        self.block_with(x, key, spec, rope, mask.map(Mask::Keys))
+        self.block_with(x, key, spec, rope, mask.map(Mask::Keys), None)
     }
 
     /// [`Self::block`] with an additive attention bias `[B, 1, L, L]`
@@ -232,7 +239,21 @@ impl<'w> Net<'w> {
         spec: BlockSpec,
         bias: HirNodeId,
     ) -> Result<HirNodeId> {
-        self.block_with(x, key, spec, None, Some(Mask::Bias(bias)))
+        self.block_with(x, key, spec, None, Some(Mask::Bias(bias)), None)
+    }
+
+    /// [`Self::block`] with `hook` applied to the output of every linear
+    /// (for adapters such as LoRA); `mask` as in [`Self::block_masked`] /
+    /// [`Self::block_biased`].
+    pub fn block_hooked(
+        &mut self,
+        x: HirNodeId,
+        key: &str,
+        spec: BlockSpec,
+        mask: Option<Mask>,
+        hook: &mut LinearHook<'_, 'w>,
+    ) -> Result<HirNodeId> {
+        self.block_with(x, key, spec, None, mask, Some(hook))
     }
 
     fn block_with(
@@ -242,11 +263,17 @@ impl<'w> Net<'w> {
         spec: BlockSpec,
         rope: Option<Rope>,
         mask: Option<Mask>,
+        mut hook: Option<&mut LinearHook<'_, 'w>>,
     ) -> Result<HirNodeId> {
         let c = *self.b.dims(x).last().expect("block input has channels");
         let hd = c / spec.heads;
         let y = self.ln(x, &format!("{key}.norm1"))?;
-        let [mut q, mut k, v] = self.qkv(y, &format!("{key}.attn"))?;
+        let [mut q, mut k, mut v] = self.qkv(y, &format!("{key}.attn"))?;
+        if let Some(h) = hook.as_mut() {
+            for (i, part) in [&mut q, &mut k, &mut v].into_iter().enumerate() {
+                *part = h(self, y, &format!("{key}.attn.qkv.{i}"), *part)?;
+            }
+        }
         if spec.qk_norm {
             q = self.head_norm(q, &format!("{key}.attn.q_norm"), spec.heads)?;
             k = self.head_norm(k, &format!("{key}.attn.k_norm"), spec.heads)?;
@@ -265,13 +292,22 @@ impl<'w> Net<'w> {
             Some(Mask::Keys(m)) => self.b.attend(q, k, v, Some(m), spec.heads, hd),
             None => self.b.attend(q, k, v, None, spec.heads, hd),
         };
-        let o = self.b.linear(a, &format!("{key}.attn.proj"), true)?;
+        let mut o = self.b.linear(a, &format!("{key}.attn.proj"), true)?;
+        if let Some(h) = hook.as_mut() {
+            o = h(self, a, &format!("{key}.attn.proj"), o)?;
+        }
         let o = self.layer_scale(o, &format!("{key}.ls1.gamma"), c)?;
         let x = self.b.g().add(x, o);
         let y = self.ln(x, &format!("{key}.norm2"))?;
-        let h = self.b.linear(y, &format!("{key}.mlp.fc1"), true)?;
-        let h = self.b.g().gelu(h);
-        let m = self.b.linear(h, &format!("{key}.mlp.fc2"), true)?;
+        let mut h1 = self.b.linear(y, &format!("{key}.mlp.fc1"), true)?;
+        if let Some(h) = hook.as_mut() {
+            h1 = h(self, y, &format!("{key}.mlp.fc1"), h1)?;
+        }
+        let h1 = self.b.g().gelu(h1);
+        let mut m = self.b.linear(h1, &format!("{key}.mlp.fc2"), true)?;
+        if let Some(h) = hook.as_mut() {
+            m = h(self, h1, &format!("{key}.mlp.fc2"), m)?;
+        }
         let m = self.layer_scale(m, &format!("{key}.ls2.gamma"), c)?;
         Ok(self.b.g().add(x, m))
     }

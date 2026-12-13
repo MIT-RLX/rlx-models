@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! End-to-end whisper round-trip for the **native** (ort-free) Kokoro path:
 //! text → RLX graph-split synthesis → Whisper transcription → word coverage.
 //!

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Lightweight autocorrelation F0 for on-device speech (no neural weights).
 
 /// Coarse perceived gender from source speech pitch.

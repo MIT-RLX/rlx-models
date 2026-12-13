@@ -123,4 +123,4 @@ page's settings and POSTs the time and the result as a PNG.
 
 ## License
 
-GPL-3.0-only. © 2026 Eugene Hauptmann, Nataliya Kosmyna.
+GPL-3.0-only. © 2026 RLX contributors.

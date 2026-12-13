@@ -1,0 +1,120 @@
+{
+  "configs": [
+    {
+      "hidden_size": 2048,
+      "vocab_size": 128000,
+      "ngram_size": 4,
+      "heads_per_ngram": 8,
+      "embed_dim": 1536,
+      "base_bucket": 131072,
+      "inject_layer": 2,
+      "conv_kernel": 4,
+      "conv_dilation": 2,
+      "layer_index": 0,
+      "seed": 0,
+      "eos_token_id": 124900,
+      "pad_token_id": 124893,
+      "norm_eps": 1e-05,
+      "use_domain_gate": true
+    },
+    {
+      "hidden_size": 2048,
+      "vocab_size": 128000,
+      "ngram_size": 4,
+      "heads_per_ngram": 8,
+      "embed_dim": 1536,
+      "base_bucket": 131072,
+      "inject_layer": 10,
+      "conv_kernel": 4,
+      "conv_dilation": 2,
+      "layer_index": 1,
+      "seed": 0,
+      "eos_token_id": 124900,
+      "pad_token_id": 124893,
+      "norm_eps": 1e-05,
+      "use_domain_gate": true
+    },
+    {
+      "hidden_size": 2048,
+      "vocab_size": 128000,
+      "ngram_size": 4,
+      "heads_per_ngram": 8,
+      "embed_dim": 1536,
+      "base_bucket": 131072,
+      "inject_layer": 18,
+      "conv_kernel": 4,
+      "conv_dilation": 2,
+      "layer_index": 2,
+      "seed": 0,
+      "eos_token_id": 124900,
+      "pad_token_id": 124893,
+      "norm_eps": 1e-05,
+      "use_domain_gate": true
+    },
+    {
+      "hidden_size": 2048,
+      "vocab_size": 128000,
+      "ngram_size": 4,
+      "heads_per_ngram": 8,
+      "embed_dim": 3072,
+      "base_bucket": 262144,
+      "inject_layer": 6,
+      "conv_kernel": 4,
+      "conv_dilation": 2,
+      "layer_index": 3,
+      "seed": 211,
+      "eos_token_id": 124900,
+      "pad_token_id": 124893,
+      "norm_eps": 1e-05,
+      "use_domain_gate": true
+    },
+    {
+      "hidden_size": 2048,
+      "vocab_size": 128000,
+      "ngram_size": 4,
+      "heads_per_ngram": 8,
+      "embed_dim": 3072,
+      "base_bucket": 262144,
+      "inject_layer": 14,
+      "conv_kernel": 4,
+      "conv_dilation": 2,
+      "layer_index": 4,
+      "seed": 212,
+      "eos_token_id": 124900,
+      "pad_token_id": 124893,
+      "norm_eps": 1e-05,
+      "use_domain_gate": true
+    },
+    {
+      "hidden_size": 2048,
+      "vocab_size": 128000,
+      "ngram_size": 4,
+      "heads_per_ngram": 8,
+      "embed_dim": 3072,
+      "base_bucket": 262144,
+      "inject_layer": 22,
+      "conv_kernel": 4,
+      "conv_dilation": 2,
+      "layer_index": 5,
+      "seed": 213,
+      "eos_token_id": 124900,
+      "pad_token_id": 124893,
+      "norm_eps": 1e-05,
+      "use_domain_gate": true
+    }
+  ],
+  "meta": {
+    "betas": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "fold": {
+      "m_fold_frob": 0.0,
+      "sigma_bar": 18.768417
+    },
+    "tot_sparse": 3034554368
+  }
+}

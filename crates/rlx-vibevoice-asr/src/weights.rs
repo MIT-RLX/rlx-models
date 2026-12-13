@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // GGUF weight loading for the VAE encoders. Every tensor is dequantized to f32
 // via rlx-gguf (I8_S conv/linear weights → f32 through the reader added to the

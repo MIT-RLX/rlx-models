@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // WavTokenizer encoder = a 512-dim causal `encodec_24khz` SEANet (ELU, reflect
 // pad) + 2-layer LSTM + final conv(512→512) + single euclidean VQ. Conv stacks

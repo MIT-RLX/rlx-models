@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Cost per 40 ms hop: streaming (4-frame hops) against recomputing the window (5-frame
 //! hops, which cannot stream), for the lite / mid / full networks at 1.2 s and 2 s windows.

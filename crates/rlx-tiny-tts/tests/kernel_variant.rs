@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! `KernelVariant` drives the `../rlx` backend kernel selection through
 //! `rlx_ir::env` code overrides (precedence over process env, read at dispatch)
 //! — so a TTS model/run can request precise (parity) or fast (production)

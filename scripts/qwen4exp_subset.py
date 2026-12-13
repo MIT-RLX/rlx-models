@@ -51,7 +51,8 @@ import urllib.request
 
 BLOCK = {0: ('F32', 1, 4), 1: ('F16', 1, 2), 8: ('Q8_0', 32, 34), 10: ('Q2_K', 256, 84),
          11: ('Q3_K', 256, 110), 12: ('Q4_K', 256, 144), 13: ('Q5_K', 256, 176),
-         14: ('Q6_K', 256, 210), 16: ('IQ2_XXS', 256, 66), 18: ('IQ3_XXS', 256, 98),
+         14: ('Q6_K', 256, 210), 16: ('IQ2_XXS', 256, 66), 17: ('IQ2_XS', 256, 74),
+         18: ('IQ3_XXS', 256, 98),
          19: ('IQ1_S', 256, 50), 20: ('IQ4_NL', 32, 18), 21: ('IQ3_S', 256, 110),
          22: ('IQ2_S', 256, 82), 23: ('IQ4_XS', 256, 136), 29: ('IQ1_M', 256, 56),
          30: ('BF16', 1, 2)}
@@ -195,6 +196,12 @@ def main():
     ap.add_argument('--repo', default='unsloth/Qwen3.8-Flash-Next-GGUF')
     ap.add_argument('--quant', default='UD-IQ1_S')
     ap.add_argument('--shards', type=int, default=3)
+    ap.add_argument('--stem', default=None,
+                    help='shard file stem inside the repo, before '
+                         '"-0000i-of-0000N.gguf" (default '
+                         '"QUANT/Qwen3.8-Flash-Next-QUANT"). Qwen4-35B-A3B-Ora: '
+                         '--repo oracomputing/Qwen4-35B-A3B-Ora-GGUF '
+                         '--stem Qwen4-35B-A3B-Ora-2.6bpw --shards 2')
     ap.add_argument('--dry-run', action='store_true',
                     help='print what would be fetched and exit (header reads only)')
     args = ap.parse_args()
@@ -203,7 +210,7 @@ def main():
     base = f'https://huggingface.co/{args.repo}/resolve/main'
     if args.mmproj > 0:
         return mmproj_subset(args, base)
-    stem = f'{base}/{args.quant}/Qwen3.8-Flash-Next-{args.quant}'
+    stem = f'{base}/{args.stem or f"{args.quant}/Qwen3.8-Flash-Next-{args.quant}"}'
     def shard_url(i): return f'{stem}-{i:05d}-of-{args.shards:05d}.gguf'
 
     print('reading metadata from shard 1 ...', flush=True)
@@ -230,10 +237,11 @@ def main():
             return args.experts > 0
         return True
 
-    # Tensors live in the data shards (2..N); collect whichever shard has each.
+    # Collect whichever shard has each tensor. Qwen3.8-Flash-Next's shard 1 is
+    # metadata only; Qwen4-35B-A3B's holds the whole trunk.
     picked = []          # (name, dims, typ, src_off, shard_index)
     layout = {}          # shard index -> (data_start, align)
-    for i in range(2, args.shards + 1):
+    for i in range(1, args.shards + 1):
         print(f'reading tensor index from shard {i} ...', flush=True)
         _, _, tensors, data_start, align = read_header(shard_url(i))
         layout[i] = (data_start, align)
@@ -256,8 +264,9 @@ def main():
     if 'qwen4exp.vocab_size' not in kv_out:
         n_tok = len(kv_meta['tokenizer.ggml.tokens'][2]) if 'tokenizer.ggml.tokens' in kv_meta else 0
         kv_out['qwen4exp.vocab_size'] = ('v', 4, n_tok)
+    name = kv_meta.get('general.name', ('s', 'qwen4exp'))[1]
     kv_out['general.name'] = (
-        's', 'Qwen3.8 Flash Next (blocks %s subset)' % ','.join(map(str, sorted(blocks))))
+        's', '%s (blocks %s subset)' % (name, ','.join(map(str, sorted(blocks)))))
 
     hdr = (b'GGUF' + struct.pack('<I', 3)
            + struct.pack('<Q', len(picked)) + struct.pack('<Q', len(kv_out)))

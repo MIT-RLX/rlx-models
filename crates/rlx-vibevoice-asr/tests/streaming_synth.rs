@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //!
 //! Synthetic Streaming VAE encode (GELU) + config checks.
 //! Real-weight presence: set `RLX_VIBEVOICE_ASR_STREAMING_DIR`.

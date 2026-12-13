@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // BitNet Qwen2-1.5B decoder wiring. The LM GGUF loads directly via a
 // `WeightLoader` over the mmap'd file.

@@ -1,0 +1,287 @@
+blocks.0.attn.norm.key_norm.scale	[64]	BF16
+blocks.0.attn.norm.query_norm.scale	[64]	BF16
+blocks.0.attn.proj.weight	[3584, 3584]	BF16
+blocks.0.attn.qkv.weight	[10752, 3584]	BF16
+blocks.0.mlp.0.weight	[19200, 3584]	BF16
+blocks.0.mlp.2.weight	[3584, 9600]	BF16
+blocks.0.mod1.lin.weight	[10752, 3584]	BF16
+blocks.0.mod2.lin.weight	[10752, 3584]	BF16
+blocks.1.attn.norm.key_norm.scale	[64]	BF16
+blocks.1.attn.norm.query_norm.scale	[64]	BF16
+blocks.1.attn.proj.weight	[3584, 3584]	BF16
+blocks.1.attn.qkv.weight	[10752, 3584]	BF16
+blocks.1.mlp.0.weight	[19200, 3584]	BF16
+blocks.1.mlp.2.weight	[3584, 9600]	BF16
+blocks.1.mod1.lin.weight	[10752, 3584]	BF16
+blocks.1.mod2.lin.weight	[10752, 3584]	BF16
+blocks.10.attn.norm.key_norm.scale	[64]	BF16
+blocks.10.attn.norm.query_norm.scale	[64]	BF16
+blocks.10.attn.proj.weight	[3584, 3584]	BF16
+blocks.10.attn.qkv.weight	[10752, 3584]	BF16
+blocks.10.mlp.0.weight	[19200, 3584]	BF16
+blocks.10.mlp.2.weight	[3584, 9600]	BF16
+blocks.10.mod1.lin.weight	[10752, 3584]	BF16
+blocks.10.mod2.lin.weight	[10752, 3584]	BF16
+blocks.11.attn.norm.key_norm.scale	[64]	BF16
+blocks.11.attn.norm.query_norm.scale	[64]	BF16
+blocks.11.attn.proj.weight	[3584, 3584]	BF16
+blocks.11.attn.qkv.weight	[10752, 3584]	BF16
+blocks.11.mlp.0.weight	[19200, 3584]	BF16
+blocks.11.mlp.2.weight	[3584, 9600]	BF16
+blocks.11.mod1.lin.weight	[10752, 3584]	BF16
+blocks.11.mod2.lin.weight	[10752, 3584]	BF16
+blocks.12.attn.norm.key_norm.scale	[64]	BF16
+blocks.12.attn.norm.query_norm.scale	[64]	BF16
+blocks.12.attn.proj.weight	[3584, 3584]	BF16
+blocks.12.attn.qkv.weight	[10752, 3584]	BF16
+blocks.12.mlp.0.weight	[19200, 3584]	BF16
+blocks.12.mlp.2.weight	[3584, 9600]	BF16
+blocks.12.mod1.lin.weight	[10752, 3584]	BF16
+blocks.12.mod2.lin.weight	[10752, 3584]	BF16
+blocks.13.attn.norm.key_norm.scale	[64]	BF16
+blocks.13.attn.norm.query_norm.scale	[64]	BF16
+blocks.13.attn.proj.weight	[3584, 3584]	BF16
+blocks.13.attn.qkv.weight	[10752, 3584]	BF16
+blocks.13.mlp.0.weight	[19200, 3584]	BF16
+blocks.13.mlp.2.weight	[3584, 9600]	BF16
+blocks.13.mod1.lin.weight	[10752, 3584]	BF16
+blocks.13.mod2.lin.weight	[10752, 3584]	BF16
+blocks.14.attn.norm.key_norm.scale	[64]	BF16
+blocks.14.attn.norm.query_norm.scale	[64]	BF16
+blocks.14.attn.proj.weight	[3584, 3584]	BF16
+blocks.14.attn.qkv.weight	[10752, 3584]	BF16
+blocks.14.mlp.0.weight	[19200, 3584]	BF16
+blocks.14.mlp.2.weight	[3584, 9600]	BF16
+blocks.14.mod1.lin.weight	[10752, 3584]	BF16
+blocks.14.mod2.lin.weight	[10752, 3584]	BF16
+blocks.15.attn.norm.key_norm.scale	[64]	BF16
+blocks.15.attn.norm.query_norm.scale	[64]	BF16
+blocks.15.attn.proj.weight	[3584, 3584]	BF16
+blocks.15.attn.qkv.weight	[10752, 3584]	BF16
+blocks.15.mlp.0.weight	[19200, 3584]	BF16
+blocks.15.mlp.2.weight	[3584, 9600]	BF16
+blocks.15.mod1.lin.weight	[10752, 3584]	BF16
+blocks.15.mod2.lin.weight	[10752, 3584]	BF16
+blocks.16.attn.norm.key_norm.scale	[64]	BF16
+blocks.16.attn.norm.query_norm.scale	[64]	BF16
+blocks.16.attn.proj.weight	[3584, 3584]	BF16
+blocks.16.attn.qkv.weight	[10752, 3584]	BF16
+blocks.16.mlp.0.weight	[19200, 3584]	BF16
+blocks.16.mlp.2.weight	[3584, 9600]	BF16
+blocks.16.mod1.lin.weight	[10752, 3584]	BF16
+blocks.16.mod2.lin.weight	[10752, 3584]	BF16
+blocks.17.attn.norm.key_norm.scale	[64]	BF16
+blocks.17.attn.norm.query_norm.scale	[64]	BF16
+blocks.17.attn.proj.weight	[3584, 3584]	BF16
+blocks.17.attn.qkv.weight	[10752, 3584]	BF16
+blocks.17.mlp.0.weight	[19200, 3584]	BF16
+blocks.17.mlp.2.weight	[3584, 9600]	BF16
+blocks.17.mod1.lin.weight	[10752, 3584]	BF16
+blocks.17.mod2.lin.weight	[10752, 3584]	BF16
+blocks.18.attn.norm.key_norm.scale	[64]	BF16
+blocks.18.attn.norm.query_norm.scale	[64]	BF16
+blocks.18.attn.proj.weight	[3584, 3584]	BF16
+blocks.18.attn.qkv.weight	[10752, 3584]	BF16
+blocks.18.mlp.0.weight	[19200, 3584]	BF16
+blocks.18.mlp.2.weight	[3584, 9600]	BF16
+blocks.18.mod1.lin.weight	[10752, 3584]	BF16
+blocks.18.mod2.lin.weight	[10752, 3584]	BF16
+blocks.19.attn.norm.key_norm.scale	[64]	BF16
+blocks.19.attn.norm.query_norm.scale	[64]	BF16
+blocks.19.attn.proj.weight	[3584, 3584]	BF16
+blocks.19.attn.qkv.weight	[10752, 3584]	BF16
+blocks.19.mlp.0.weight	[19200, 3584]	BF16
+blocks.19.mlp.2.weight	[3584, 9600]	BF16
+blocks.19.mod1.lin.weight	[10752, 3584]	BF16
+blocks.19.mod2.lin.weight	[10752, 3584]	BF16
+blocks.2.attn.norm.key_norm.scale	[64]	BF16
+blocks.2.attn.norm.query_norm.scale	[64]	BF16
+blocks.2.attn.proj.weight	[3584, 3584]	BF16
+blocks.2.attn.qkv.weight	[10752, 3584]	BF16
+blocks.2.mlp.0.weight	[19200, 3584]	BF16
+blocks.2.mlp.2.weight	[3584, 9600]	BF16
+blocks.2.mod1.lin.weight	[10752, 3584]	BF16
+blocks.2.mod2.lin.weight	[10752, 3584]	BF16
+blocks.20.attn.norm.key_norm.scale	[64]	BF16
+blocks.20.attn.norm.query_norm.scale	[64]	BF16
+blocks.20.attn.proj.weight	[3584, 3584]	BF16
+blocks.20.attn.qkv.weight	[10752, 3584]	BF16
+blocks.20.mlp.0.weight	[19200, 3584]	BF16
+blocks.20.mlp.2.weight	[3584, 9600]	BF16
+blocks.20.mod1.lin.weight	[10752, 3584]	BF16
+blocks.20.mod2.lin.weight	[10752, 3584]	BF16
+blocks.21.attn.norm.key_norm.scale	[64]	BF16
+blocks.21.attn.norm.query_norm.scale	[64]	BF16
+blocks.21.attn.proj.weight	[3584, 3584]	BF16
+blocks.21.attn.qkv.weight	[10752, 3584]	BF16
+blocks.21.mlp.0.weight	[19200, 3584]	BF16
+blocks.21.mlp.2.weight	[3584, 9600]	BF16
+blocks.21.mod1.lin.weight	[10752, 3584]	BF16
+blocks.21.mod2.lin.weight	[10752, 3584]	BF16
+blocks.22.attn.norm.key_norm.scale	[64]	BF16
+blocks.22.attn.norm.query_norm.scale	[64]	BF16
+blocks.22.attn.proj.weight	[3584, 3584]	BF16
+blocks.22.attn.qkv.weight	[10752, 3584]	BF16
+blocks.22.mlp.0.weight	[19200, 3584]	BF16
+blocks.22.mlp.2.weight	[3584, 9600]	BF16
+blocks.22.mod1.lin.weight	[10752, 3584]	BF16
+blocks.22.mod2.lin.weight	[10752, 3584]	BF16
+blocks.23.attn.norm.key_norm.scale	[64]	BF16
+blocks.23.attn.norm.query_norm.scale	[64]	BF16
+blocks.23.attn.proj.weight	[3584, 3584]	BF16
+blocks.23.attn.qkv.weight	[10752, 3584]	BF16
+blocks.23.mlp.0.weight	[19200, 3584]	BF16
+blocks.23.mlp.2.weight	[3584, 9600]	BF16
+blocks.23.mod1.lin.weight	[10752, 3584]	BF16
+blocks.23.mod2.lin.weight	[10752, 3584]	BF16
+blocks.24.attn.norm.key_norm.scale	[64]	BF16
+blocks.24.attn.norm.query_norm.scale	[64]	BF16
+blocks.24.attn.proj.weight	[3584, 3584]	BF16
+blocks.24.attn.qkv.weight	[10752, 3584]	BF16
+blocks.24.mlp.0.weight	[19200, 3584]	BF16
+blocks.24.mlp.2.weight	[3584, 9600]	BF16
+blocks.24.mod1.lin.weight	[10752, 3584]	BF16
+blocks.24.mod2.lin.weight	[10752, 3584]	BF16
+blocks.25.attn.norm.key_norm.scale	[64]	BF16
+blocks.25.attn.norm.query_norm.scale	[64]	BF16
+blocks.25.attn.proj.weight	[3584, 3584]	BF16
+blocks.25.attn.qkv.weight	[10752, 3584]	BF16
+blocks.25.mlp.0.weight	[19200, 3584]	BF16
+blocks.25.mlp.2.weight	[3584, 9600]	BF16
+blocks.25.mod1.lin.weight	[10752, 3584]	BF16
+blocks.25.mod2.lin.weight	[10752, 3584]	BF16
+blocks.26.attn.norm.key_norm.scale	[64]	BF16
+blocks.26.attn.norm.query_norm.scale	[64]	BF16
+blocks.26.attn.proj.weight	[3584, 3584]	BF16
+blocks.26.attn.qkv.weight	[10752, 3584]	BF16
+blocks.26.mlp.0.weight	[19200, 3584]	BF16
+blocks.26.mlp.2.weight	[3584, 9600]	BF16
+blocks.26.mod1.lin.weight	[10752, 3584]	BF16
+blocks.26.mod2.lin.weight	[10752, 3584]	BF16
+blocks.27.attn.norm.key_norm.scale	[64]	BF16
+blocks.27.attn.norm.query_norm.scale	[64]	BF16
+blocks.27.attn.proj.weight	[3584, 3584]	BF16
+blocks.27.attn.qkv.weight	[10752, 3584]	BF16
+blocks.27.mlp.0.weight	[19200, 3584]	BF16
+blocks.27.mlp.2.weight	[3584, 9600]	BF16
+blocks.27.mod1.lin.weight	[10752, 3584]	BF16
+blocks.27.mod2.lin.weight	[10752, 3584]	BF16
+blocks.28.attn.norm.key_norm.scale	[64]	BF16
+blocks.28.attn.norm.query_norm.scale	[64]	BF16
+blocks.28.attn.proj.weight	[3584, 3584]	BF16
+blocks.28.attn.qkv.weight	[10752, 3584]	BF16
+blocks.28.mlp.0.weight	[19200, 3584]	BF16
+blocks.28.mlp.2.weight	[3584, 9600]	BF16
+blocks.28.mod1.lin.weight	[10752, 3584]	BF16
+blocks.28.mod2.lin.weight	[10752, 3584]	BF16
+blocks.29.attn.norm.key_norm.scale	[64]	BF16
+blocks.29.attn.norm.query_norm.scale	[64]	BF16
+blocks.29.attn.proj.weight	[3584, 3584]	BF16
+blocks.29.attn.qkv.weight	[10752, 3584]	BF16
+blocks.29.mlp.0.weight	[19200, 3584]	BF16
+blocks.29.mlp.2.weight	[3584, 9600]	BF16
+blocks.29.mod1.lin.weight	[10752, 3584]	BF16
+blocks.29.mod2.lin.weight	[10752, 3584]	BF16
+blocks.3.attn.norm.key_norm.scale	[64]	BF16
+blocks.3.attn.norm.query_norm.scale	[64]	BF16
+blocks.3.attn.proj.weight	[3584, 3584]	BF16
+blocks.3.attn.qkv.weight	[10752, 3584]	BF16
+blocks.3.mlp.0.weight	[19200, 3584]	BF16
+blocks.3.mlp.2.weight	[3584, 9600]	BF16
+blocks.3.mod1.lin.weight	[10752, 3584]	BF16
+blocks.3.mod2.lin.weight	[10752, 3584]	BF16
+blocks.30.attn.norm.key_norm.scale	[64]	BF16
+blocks.30.attn.norm.query_norm.scale	[64]	BF16
+blocks.30.attn.proj.weight	[3584, 3584]	BF16
+blocks.30.attn.qkv.weight	[10752, 3584]	BF16
+blocks.30.mlp.0.weight	[19200, 3584]	BF16
+blocks.30.mlp.2.weight	[3584, 9600]	BF16
+blocks.30.mod1.lin.weight	[10752, 3584]	BF16
+blocks.30.mod2.lin.weight	[10752, 3584]	BF16
+blocks.31.attn.norm.key_norm.scale	[64]	BF16
+blocks.31.attn.norm.query_norm.scale	[64]	BF16
+blocks.31.attn.proj.weight	[3584, 3584]	BF16
+blocks.31.attn.qkv.weight	[10752, 3584]	BF16
+blocks.31.mlp.0.weight	[19200, 3584]	BF16
+blocks.31.mlp.2.weight	[3584, 9600]	BF16
+blocks.31.mod1.lin.weight	[10752, 3584]	BF16
+blocks.31.mod2.lin.weight	[10752, 3584]	BF16
+blocks.32.attn.norm.key_norm.scale	[64]	BF16
+blocks.32.attn.norm.query_norm.scale	[64]	BF16
+blocks.32.attn.proj.weight	[3584, 3584]	BF16
+blocks.32.attn.qkv.weight	[10752, 3584]	BF16
+blocks.32.mlp.0.weight	[19200, 3584]	BF16
+blocks.32.mlp.2.weight	[3584, 9600]	BF16
+blocks.32.mod1.lin.weight	[10752, 3584]	BF16
+blocks.32.mod2.lin.weight	[10752, 3584]	BF16
+blocks.33.attn.norm.key_norm.scale	[64]	BF16
+blocks.33.attn.norm.query_norm.scale	[64]	BF16
+blocks.33.attn.proj.weight	[3584, 3584]	BF16
+blocks.33.attn.qkv.weight	[10752, 3584]	BF16
+blocks.33.mlp.0.weight	[19200, 3584]	BF16
+blocks.33.mlp.2.weight	[3584, 9600]	BF16
+blocks.33.mod1.lin.weight	[10752, 3584]	BF16
+blocks.33.mod2.lin.weight	[10752, 3584]	BF16
+blocks.4.attn.norm.key_norm.scale	[64]	BF16
+blocks.4.attn.norm.query_norm.scale	[64]	BF16
+blocks.4.attn.proj.weight	[3584, 3584]	BF16
+blocks.4.attn.qkv.weight	[10752, 3584]	BF16
+blocks.4.mlp.0.weight	[19200, 3584]	BF16
+blocks.4.mlp.2.weight	[3584, 9600]	BF16
+blocks.4.mod1.lin.weight	[10752, 3584]	BF16
+blocks.4.mod2.lin.weight	[10752, 3584]	BF16
+blocks.5.attn.norm.key_norm.scale	[64]	BF16
+blocks.5.attn.norm.query_norm.scale	[64]	BF16
+blocks.5.attn.proj.weight	[3584, 3584]	BF16
+blocks.5.attn.qkv.weight	[10752, 3584]	BF16
+blocks.5.mlp.0.weight	[19200, 3584]	BF16
+blocks.5.mlp.2.weight	[3584, 9600]	BF16
+blocks.5.mod1.lin.weight	[10752, 3584]	BF16
+blocks.5.mod2.lin.weight	[10752, 3584]	BF16
+blocks.6.attn.norm.key_norm.scale	[64]	BF16
+blocks.6.attn.norm.query_norm.scale	[64]	BF16
+blocks.6.attn.proj.weight	[3584, 3584]	BF16
+blocks.6.attn.qkv.weight	[10752, 3584]	BF16
+blocks.6.mlp.0.weight	[19200, 3584]	BF16
+blocks.6.mlp.2.weight	[3584, 9600]	BF16
+blocks.6.mod1.lin.weight	[10752, 3584]	BF16
+blocks.6.mod2.lin.weight	[10752, 3584]	BF16
+blocks.7.attn.norm.key_norm.scale	[64]	BF16
+blocks.7.attn.norm.query_norm.scale	[64]	BF16
+blocks.7.attn.proj.weight	[3584, 3584]	BF16
+blocks.7.attn.qkv.weight	[10752, 3584]	BF16
+blocks.7.mlp.0.weight	[19200, 3584]	BF16
+blocks.7.mlp.2.weight	[3584, 9600]	BF16
+blocks.7.mod1.lin.weight	[10752, 3584]	BF16
+blocks.7.mod2.lin.weight	[10752, 3584]	BF16
+blocks.8.attn.norm.key_norm.scale	[64]	BF16
+blocks.8.attn.norm.query_norm.scale	[64]	BF16
+blocks.8.attn.proj.weight	[3584, 3584]	BF16
+blocks.8.attn.qkv.weight	[10752, 3584]	BF16
+blocks.8.mlp.0.weight	[19200, 3584]	BF16
+blocks.8.mlp.2.weight	[3584, 9600]	BF16
+blocks.8.mod1.lin.weight	[10752, 3584]	BF16
+blocks.8.mod2.lin.weight	[10752, 3584]	BF16
+blocks.9.attn.norm.key_norm.scale	[64]	BF16
+blocks.9.attn.norm.query_norm.scale	[64]	BF16
+blocks.9.attn.proj.weight	[3584, 3584]	BF16
+blocks.9.attn.qkv.weight	[10752, 3584]	BF16
+blocks.9.mlp.0.weight	[19200, 3584]	BF16
+blocks.9.mlp.2.weight	[3584, 9600]	BF16
+blocks.9.mod1.lin.weight	[10752, 3584]	BF16
+blocks.9.mod2.lin.weight	[10752, 3584]	BF16
+embed_table.weight	[151936, 3584]	BF16
+flow_velocity_head.bias	[3584]	BF16
+flow_velocity_head.weight	[3584, 3584]	BF16
+output_head.proj.bias	[151936]	BF16
+output_head.proj.weight	[151936, 3584]	BF16
+ref_time_embed.mlp.in_layer.bias	[3584]	BF16
+ref_time_embed.mlp.in_layer.weight	[3584, 256]	BF16
+ref_time_embed.mlp.out_layer.bias	[3584]	BF16
+ref_time_embed.mlp.out_layer.weight	[3584, 3584]	BF16
+self_cond_proj.bias	[3584]	BF16
+self_cond_proj.weight	[3584, 7168]	BF16
+time_embed.mlp.in_layer.bias	[3584]	BF16
+time_embed.mlp.in_layer.weight	[3584, 256]	BF16
+time_embed.mlp.out_layer.bias	[3584]	BF16
+time_embed.mlp.out_layer.weight	[3584, 3584]	BF16

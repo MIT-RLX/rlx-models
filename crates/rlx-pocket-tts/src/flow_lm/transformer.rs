@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // Licensed under GNU GPL v3. See top-level LICENSE.
 
 //! `StreamingTransformer` — the 6-layer FlowLM backbone (also re-used for the

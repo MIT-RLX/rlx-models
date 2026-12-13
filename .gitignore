@@ -139,6 +139,10 @@ crates/rlx-whisper/fixtures/
 !crates/rlx-fish/tests/fixtures/*.json
 !crates/rlx-depth-pro2/tests/fixtures/*.json
 !crates/rlx-cohere-asr/tests/fixtures/*.json
+!crates/rlx-flung/tests/fixtures/*.json
+!crates/rlx-molmo3/tests/fixtures/*.json
+!crates/rlx-zaya/tests/fixtures/*.json
+!crates/rlx-loopmap/tests/fixtures/*.json
 
 # Same class, but excluded by a *directory* rule (`crates/*/weights/`,
 # `crates/rlx-whisper/fixtures/`) rather than a glob. Git never descends into an

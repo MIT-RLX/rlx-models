@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // SPDX-License-Identifier: GPL-3.0
 
 //! Native (ort-free) Soprano 1.1: Qwen3 AR backbone (KV) + 32 kHz vocoder.

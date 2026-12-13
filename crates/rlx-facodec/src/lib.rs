@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // FACodec (amphion/naturalspeech3_facodec) — the factorized-codec decoder
 // (FACodecDecoder) ported to rlx-runtime graphs running natively on every

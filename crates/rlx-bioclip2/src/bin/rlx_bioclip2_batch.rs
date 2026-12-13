@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Batch BioCLIP-2 dense-patch feature extractor — mirrors
 // `rlx-dinov2-batch`, but uses BioCLIP-2's bio-aligned vision tower so

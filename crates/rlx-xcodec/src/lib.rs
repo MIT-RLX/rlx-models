@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // XCodec2 (HKUSTAudio/xcodec2) — the RoFormer-Vocos decoder backbone ported to
 // rlx-runtime graphs running natively on every backend; the ISTFT runs on the

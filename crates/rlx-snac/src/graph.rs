@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SNAC decoder as an rlx-runtime graph on the shared audio_ops_ir foundation —
 // runs natively on every backend (cpu/metal/mlx/cuda/rocm/wgpu/vulkan).

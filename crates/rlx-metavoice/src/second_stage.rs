@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // SPDX-License-Identifier: GPL-3.0
 
 //! Eager MetaVoice second-stage (6×384 non-causal) → EnCodec codebooks 2–7.

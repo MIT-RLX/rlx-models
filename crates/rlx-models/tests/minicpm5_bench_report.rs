@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Wall-clock prefill report across backends (synthetic MiniCPM5-shaped graph).
 //
@@ -91,13 +91,12 @@ fn time_prefill(device: Device, seq: usize, warmup: usize, iters: usize) -> Opti
         build_llama32_graph_sized_last_logits(&cfg, &mut wm, 1, seq, false).ok()?;
     let mut compiled = compile_support::compile_llama32_prefill(device, graph, params);
     let ids: Vec<f32> = (0..seq).map(|i| (i + 1) as f32).collect();
-    let last = vec![(seq - 1) as f32];
     for _ in 0..warmup {
-        let _ = compiled.run(&[("input_ids", &ids), ("last_token_idx", &last)]);
+        let _ = compiled.run(&[("input_ids", &ids)]);
     }
     let t0 = Instant::now();
     for _ in 0..iters {
-        let _ = compiled.run(&[("input_ids", &ids), ("last_token_idx", &last)]);
+        let _ = compiled.run(&[("input_ids", &ids)]);
     }
     Some(t0.elapsed().as_secs_f64() * 1000.0 / iters as f64)
 }

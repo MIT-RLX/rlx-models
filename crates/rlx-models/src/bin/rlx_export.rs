@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // `rlx-export`: a checkpoint of any family enabled in this build as an
 // `.rlxp` package rlx runs alone, and (`--check`, with the `runner`

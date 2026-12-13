@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -23,13 +23,13 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use sudachi::analysis::stateful_tokenizer::StatefulTokenizer;
 use sudachi::config::ConfigBuilder;
 use sudachi::dic::dictionary::JapaneseDictionary;
 use sudachi::prelude::{Mode, MorphemeList};
 
-use crate::tokenizer::{py_isspace, Token};
+use crate::tokenizer::{Token, py_isspace};
 
 const GAP_TAG: &str = "空白";
 
@@ -59,8 +59,11 @@ impl Sudachi {
             .push_resolver_root(resources)
             .system_dict(system_dic)
             .build();
-        let dict = JapaneseDictionary::from_cfg(&cfg).with_context(|| format!("Sudachi dictionary {}", system_dic.display()))?;
-        Ok(Self { dict: Arc::new(dict) })
+        let dict = JapaneseDictionary::from_cfg(&cfg)
+            .with_context(|| format!("Sudachi dictionary {}", system_dic.display()))?;
+        Ok(Self {
+            dict: Arc::new(dict),
+        })
     }
 
     /// `JapaneseTokenizer.__call__` as far as tokens, spaces and NORM go.
@@ -78,13 +81,24 @@ impl Sudachi {
                 let pos = m.part_of_speech();
                 DToken {
                     surface: m.surface().to_string(),
-                    tag: pos.iter().take(4).filter(|p| *p != "*").cloned().collect::<Vec<_>>().join("-"),
+                    tag: pos
+                        .iter()
+                        .take(4)
+                        .filter(|p| *p != "*")
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join("-"),
                     norm: m.normalized_form().to_string(),
                 }
             })
             .collect();
         let spaced = |t: &DToken| is_space(&t.surface) && t.tag == GAP_TAG;
-        let dtokens: Vec<DToken> = all.iter().enumerate().filter(|(i, t)| *i == 0 || !spaced(t) || !spaced(&all[i - 1])).map(|(_, t)| t.clone()).collect();
+        let dtokens: Vec<DToken> = all
+            .iter()
+            .enumerate()
+            .filter(|(i, t)| *i == 0 || !spaced(t) || !spaced(&all[i - 1]))
+            .map(|(_, t)| t.clone())
+            .collect();
         dtokens_and_spaces(&dtokens, text)
     }
 }
@@ -98,7 +112,12 @@ fn dtokens_and_spaces(dtokens: &[DToken], text: &str) -> Result<Vec<Token>> {
         bail!("the analyser's surfaces do not reproduce the text (E194)");
     }
     let t: Vec<char> = text.chars().collect();
-    let gap = |w: String, idx: usize| Token { norm: Some(w.clone()), text: w, whitespace: false, idx };
+    let gap = |w: String, idx: usize| Token {
+        norm: Some(w.clone()),
+        text: w,
+        whitespace: false,
+        idx,
+    };
     let mut out: Vec<Token> = Vec::new();
     if words.is_empty() {
         return Ok(out);
@@ -112,12 +131,19 @@ fn dtokens_and_spaces(dtokens: &[DToken], text: &str) -> Result<Vec<Token>> {
             continue;
         }
         let wc: Vec<char> = d.surface.chars().collect();
-        let start = (pos..=t.len().saturating_sub(wc.len())).find(|&s| t[s..s + wc.len()] == wc[..]).context("a surface missing from the text (E194)")?;
+        let start = (pos..=t.len().saturating_sub(wc.len()))
+            .find(|&s| t[s..s + wc.len()] == wc[..])
+            .context("a surface missing from the text (E194)")?;
         if start > pos {
             out.push(gap(t[pos..start].iter().collect(), pos));
             pos = start;
         }
-        out.push(Token { text: d.surface.clone(), whitespace: false, norm: Some(d.norm.clone()), idx: pos });
+        out.push(Token {
+            text: d.surface.clone(),
+            whitespace: false,
+            norm: Some(d.norm.clone()),
+            idx: pos,
+        });
         pos += wc.len();
         if i + 1 < dtokens.len() && dtokens[i + 1].surface == " " {
             out.last_mut().expect("a token").whitespace = true;

@@ -63,12 +63,14 @@ check:
     cargo check --workspace
 
 # Auto-format the workspace.
+# Workspace members only: `--all` also rewrites path dependencies outside the
+# repo (`../colmap-rs`, `../threers` via `rlx-orthoslam`).
 fmt:
-    cargo fmt --all
+    cargo fmt
 
 # Fail if formatting drifts (same bar as CI / publish).
 fmt-check:
-    cargo fmt --all -- --check
+    cargo fmt -- --check
 
 # Clippy + rustdoc with warnings as errors (same bar as CI / publish).
 lint:
@@ -812,6 +814,72 @@ qwen4-35b-test:
 #   just features=metal qwen4-35b --gguf /tmp/rlx-weights/qwen4-35b-a3b-gguf/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --device metal
 qwen4-35b *args:
     cargo run -p rlx-qwen4exp --release --features "{{features}}" --example qwen4_bench -- {{args}}
+
+# Shard 1 is 11.9 / 15.5 GB. Shard 2 is Unsloth's n-gram table byte for byte
+# (same sha256), so an existing `fetch-qwen4-35b` copy is linked instead of
+# downloading 11.5 GB again. Run with `just qwen4-35b --gguf …-00001-of-00002.gguf`.
+# Download oracomputing/Qwen4-35B-A3B-Ora-GGUF (quant = 2.6bpw | 3.5bpw).
+fetch-qwen4-ora quant="2.6bpw":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dest="{{real_weights_dir}}/qwen4-35b-a3b-ora-gguf"
+    stem="Qwen4-35B-A3B-Ora-{{quant}}"
+    mkdir -p "$dest"
+    hf download oracomputing/Qwen4-35B-A3B-Ora-GGUF --include "$stem-00001-of-00002.gguf" --local-dir "$dest"
+    table="$dest/$stem-00002-of-00002.gguf"
+    if [ ! -e "$table" ]; then
+      have=$(ls "{{real_weights_dir}}"/qwen4-35b-a3b-gguf/*/Qwen4-35B-A3B-*-00002-of-00002.gguf \
+                "{{real_weights_dir}}"/qwen4-35b-a3b-gguf/Qwen4-35B-A3B-*-00002-of-00002.gguf 2>/dev/null \
+             | while read -r f; do [ "$(stat -f%z "$f" 2>/dev/null || stat -c%s "$f")" = 11520258240 ] && echo "$f"; done | head -1 || true)
+      if [ -n "$have" ]; then
+        ln -s "$have" "$table"
+      else
+        hf download oracomputing/Qwen4-35B-A3B-Ora-GGUF --include "$stem-00002-of-00002.gguf" --local-dir "$dest"
+      fi
+    fi
+    ls -lh "$dest"
+
+# A ~125 MB range-fetched subset of an Ora quant: the PLE linear block plus the
+# attention block that together carry every quant type that file uses
+# (2.6bpw: 1,27; 3.5bpw: 1,31), 8 experts per bank.
+fetch-qwen4-ora-subset quant="2.6bpw" blocks="1,27":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dest="{{real_weights_dir}}/qwen4-35b-a3b-ora-subset"
+    out="$dest/ora-{{quant}}-blk$(echo {{blocks}} | sed 's/,/-blk/g').gguf"
+    mkdir -p "$dest"
+    [ -f "$out" ] || python3 -I scripts/qwen4exp_subset.py --repo oracomputing/Qwen4-35B-A3B-Ora-GGUF \
+      --stem "Qwen4-35B-A3B-Ora-{{quant}}" --shards 2 --blocks "{{blocks}}" --experts 8 "$out"
+    echo "$out"
+
+# Packed (fused i-quant kernels) == dequantized on both Ora quants' subsets, on
+# `device` (cpu | metal | mlx | …; build the backend with `features=`).
+test-qwen4-ora-packed device="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for qb in 2.6bpw:1,27 3.5bpw:1,31; do
+      f=$(just fetch-qwen4-ora-subset "${qb%%:*}" "${qb##*:}" | tail -1)
+      RLX_TEST_DEVICE={{device}} RLX_QWEN4EXP_SUBSET="$f" \
+        cargo test -p rlx-qwen4exp --release --features "{{features}}" --test packed_real -- --nocapture
+    done
+
+# Whole-model parity vs transformers' qwen4_moe code on the same GGUF:
+# rlx dumps per-position logits (every prompt position a decode step, then
+# `gen` greedy tokens), scripts/qwen4exp_reference.py recomputes them from
+# weights dequantized by gguf-py, one layer at a time (~11 GB RSS, ~90 s).
+# Needs torch + transformers >= 5.28 in `py`, the checkpoint's config.json
+# (`hf download Qwen/Qwen4-35B-A3B config.json`) and llama.cpp's gguf-py.
+#   just features=metal test-qwen4-parity …/Qwen4-35B-A3B-Ora-3.5bpw-00001-of-00002.gguf \
+#     config.json ../llama.cpp/gguf-py metal
+test-qwen4-parity gguf config gguf_py device="metal" prompt="The capital of France is" gen="8" py="python3":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(mktemp -d)
+    cargo run -p rlx-qwen4exp --release --features "{{features}}" --example qwen4_logits -- \
+      --gguf "{{gguf}}" --device {{device}} --prompt "{{prompt}}" --gen {{gen}} --out "$out"
+    HF_HUB_OFFLINE=1 {{py}} -I scripts/qwen4exp_reference.py --gguf "{{gguf}}" \
+      --table "$(echo "{{gguf}}" | sed 's/-00001-of-/-00002-of-/')" \
+      --config "{{config}}" --gguf-py "{{gguf_py}}" --rlx "$out"
 
 # prism-ml/Ternary-Bonsai-27B (qwen35 arch, Q2_0_g128 packed). ~7.2 GB.
 fetch-ternary-bonsai27b:
@@ -2032,6 +2100,20 @@ test-unlimited-svg-parity IMAGE DEVICE="cpu" TOKENS="16":
         --model-dir weights/ocr/unlimited-svg --image "{{IMAGE}}" --out /tmp/usvg-ref --max-new-tokens {{TOKENS}}
     cargo run -p rlx-unlimited-svg --release {{feature_args}} --example reference_stages -- \
         --ref /tmp/usvg-ref --device {{DEVICE}} --tokens {{TOKENS}}
+
+# Qwen-SVG CodeAudio: `just qwen-svg decode doc.svg -o out.wav`,
+# `just qwen-svg encode in16k.wav -o track.svg`, `just qwen-svg info doc.svg`.
+qwen-svg *ARGS:
+    cargo run -p rlx-qwen-svg --release -- {{ARGS}}
+
+test-qwen-svg *ARGS:
+    cargo test -p rlx-qwen-svg {{profile}} {{ARGS}}
+
+# Sample-for-sample parity with Qwen-SVG's own JavaScript decoder, taken at
+# run time from published documents (REFS: colon-separated .svg paths with an
+# audio track) and run in a Node vm sandbox.
+test-qwen-svg-parity REFS:
+    QWEN_SVG_REFERENCE="{{REFS}}" cargo test -p rlx-qwen-svg --release --test reference_parity -- --nocapture
 
 locateanything-metal *ARGS:
     just features=metal run-bin rlx-locateanything rlx-locateanything {{ARGS}}
@@ -5271,6 +5353,168 @@ fetch-lfm3-audio QUANT="Q4_K_M" MMPROJ="F16":
 # The bf16 checkpoint (4 GB + codec) — only needed to regenerate the parity reference.
 fetch-lfm3-audio-hf:
     hf download LiquidAI/LFM3-Audio-2B --local-dir weights/lm/lfm3-audio-2b
+
+# Majorana 1 (Inkling-2-Mini at 1.716 bpw): the packed checkpoint (5.6 GB).
+fetch-majorana:
+    hf download SyzygyResearch/Majorana-1 --local-dir weights/lm/majorana-1 --exclude 'assets/*' --exclude '*.py'
+
+# Decode it into the stock Inkling-2-Mini text checkpoint (27 GB) that `rlx-inkling2 --weights` runs.
+majorana-materialize PACKED="weights/lm/majorana-1" OUT="weights/lm/majorana-1-decoded":
+    cargo run -p rlx-inkling --release --example majorana_materialize -- {{PACKED}} {{OUT}}
+
+# Voltron Mini (LFM3-1.7B + conditional n-gram memory): model.safetensors + ngram_mmap/ (~9.6 GB).
+fetch-voltron:
+    hf download Akahsizrr/voltron-1.2-mini --local-dir weights/lm/voltron-1.2-mini --exclude '*.py' --exclude '*.png'
+
+# `just voltron --prompt "What is 17 * 23?" [--think] [--max-new N] [--backbone-only]`
+voltron *ARGS:
+    cargo run -p rlx-voltron --release --example generate -- --weights weights/lm/voltron-1.2-mini {{ARGS}}
+
+# Parity vs `scripts/voltron_reference.py` (torch). Without WEIGHTS: a tiny random
+# model in the published layouts. With WEIGHTS: the real release at the last positions.
+test-voltron-parity PY=".venv/bin/python" WEIGHTS="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    if [ -n "{{WEIGHTS}}" ]; then
+        ids=$({{PY}} -I -c 'import sys; from tokenizers import Tokenizer; t = Tokenizer.from_file(sys.argv[1]); text = "<|im_start|>user\nCompute the sum of the squares of 1, 2, 3 and 4, then write def square(x): return x * x<|im_end|>\n<|im_start|>assistant\n<think></think>"; print(",".join(map(str, [t.token_to_id("<|startoftext|>")] + t.encode(text, add_special_tokens=False).ids)))' "{{WEIGHTS}}/tokenizer.json")
+        {{PY}} -I scripts/voltron_reference.py --out "$out" --weights "{{WEIGHTS}}" --ids "$ids" --keep 4
+        RLX_VOLTRON_REF="$out" RLX_VOLTRON_WEIGHTS="{{WEIGHTS}}" cargo test -p rlx-voltron --release --test reference -- --nocapture
+    else
+        {{PY}} -I scripts/voltron_reference.py --out "$out"
+        RLX_VOLTRON_REF="$out" cargo test -p rlx-voltron --test reference -- --nocapture
+        RLX_LFM3_HF_REF="$out" cargo test -p rlx-lfm3-audio --test hf_text_lm -- --nocapture
+    fi
+    rm -rf "$out"
+
+# Odesa-1 Pro (Whisper-large-v3 encoder + Gemma-4-26B-A4B, ~52 GB bf16; ~110 GB RAM as f32).
+fetch-odesa:
+    hf download SperoAI/odesa-1-pro --local-dir weights/asr/odesa-1-pro --exclude '*.py' --exclude 'pipeline/*' --exclude 'vllm_plugin/*' --exclude 'arbiters/*'
+
+# `just odesa --wav clip16k.wav [--prompt "…"] [--device metal] [--max-tokens N]`
+odesa *ARGS:
+    cargo run -p rlx-odesa --release --features "{{features}}" --example transcribe -- --weights weights/asr/odesa-1-pro {{ARGS}}
+
+# Parity vs `scripts/odesa_reference.py` (transformers' WhisperEncoder + Gemma4TextModel
+# + WhisperFeatureExtractor; never the checkpoint's own code) on a tiny random model
+# built from odesa's config.json. PY needs torch + transformers with Gemma 4.
+test-odesa-parity PY=".venv/bin/python" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    hf download SperoAI/odesa-1-pro config.json --local-dir "$out/release" >/dev/null
+    {{PY}} -I scripts/odesa_reference.py --config "$out/release/config.json" --out "$out"
+    feat=""; [ "{{DEVICE}}" != cpu ] && feat="--features {{DEVICE}}"
+    RLX_ODESA_REF="$out" RLX_ODESA_DEVICE="{{DEVICE}}" cargo test -p rlx-odesa --release $feat --test reference -- --nocapture
+    rm -rf "$out"
+
+# WeMM-Embedding-Omni 0.9B (text embeddings on rlx-qwen35; 1.9 GB bf16).
+fetch-wemm SIZE="0.9B":
+    hf download tencent/WeMM-Embedding-Omni-{{SIZE}} --local-dir weights/embed/wemm-embedding-omni-{{lowercase(SIZE)}} --exclude '*.py' --exclude 'assets/*'
+
+# `just wemm [--instruction "…"] [--dim 256] [--device metal] "text" "text" …`
+wemm *ARGS:
+    cargo run -p rlx-wemm --release --features "{{features}}" --example embed -- --weights weights/embed/wemm-embedding-omni-0.9b {{ARGS}}
+
+# Text embeddings vs `scripts/wemm_reference.py` (transformers' Qwen3_5TextModel,
+# f32, on the release's tensors). PY needs torch + transformers with Qwen3.5.
+test-wemm-parity PY=".venv/bin/python" WEIGHTS="weights/embed/wemm-embedding-omni-0.9b" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    weights="$(cd "{{WEIGHTS}}" && pwd)"  # tests run from the crate directory
+    {{PY}} -I scripts/wemm_reference.py --weights "$weights" --out "$out/ref.json"
+    feat=""; [ "{{DEVICE}}" != cpu ] && feat="--features {{DEVICE}}"
+    RLX_WEMM_WEIGHTS="$weights" RLX_WEMM_REF="$out/ref.json" RLX_WEMM_DEVICE="{{DEVICE}}" cargo test -p rlx-wemm --release $feat --test reference -- --nocapture
+    rm -rf "$out"
+
+# Molmo3 (text prompts only; f32 checkpoints: 4B ≈ 18 GB, 8B ≈ 33 GB).
+fetch-molmo3 SIZE="4B":
+    hf download allenai/Molmo3-{{SIZE}} --local-dir weights/vlm/molmo3-{{lowercase(SIZE)}} --exclude '*.png'
+
+# `just molmo3 --prompt "…" [--max-tokens N] [--device metal]`
+molmo3 *ARGS:
+    cargo run -p rlx-molmo3 --release --features "{{features}}" --example chat -- --weights weights/vlm/molmo3-4b {{ARGS}}
+
+# Text path vs `scripts/molmo3_reference.py` (transformers' Molmo3, tiny, written back in
+# the release layout). PY needs torch + transformers with Molmo3.
+test-molmo3-parity PY=".venv/bin/python" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    hf download allenai/Molmo3-8B config.json --local-dir "$out/release" >/dev/null
+    {{PY}} -I scripts/molmo3_reference.py --config "$out/release/config.json" --out "$out"
+    feat=""; [ "{{DEVICE}}" != cpu ] && feat="--features {{DEVICE}}"
+    RLX_MOLMO3_REF="$out" RLX_MOLMO3_DEVICE="{{DEVICE}}" cargo test -p rlx-molmo3 --release $feat -- --nocapture
+    rm -rf "$out"
+
+# FLUNG flow-map text diffusion (black-forest-labs/flung-8b, 18 GB bf16).
+fetch-flung:
+    hf download black-forest-labs/flung-8b --local-dir weights/lm/flung-8b --exclude '*.gif' --exclude '*.py'
+
+# `just flung --prompt "…" [--steps 64] [--max-tokens 256] [--seed N] [--device metal]`
+flung *ARGS:
+    cargo run -p rlx-flung --release --features "{{features}}" --example chat -- --weights weights/lm/flung-8b {{ARGS}}
+
+# Denoiser + sampler vs `scripts/flung_reference.py` (torch transcription, tiny model).
+test-flung-parity PY=".venv/bin/python" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    {{PY}} -I scripts/flung_reference.py --out "$out"
+    feat=""; [ "{{DEVICE}}" != cpu ] && feat="--features {{DEVICE}}"
+    RLX_FLUNG_REF="$out" RLX_FLUNG_DEVICE="{{DEVICE}}" cargo test -p rlx-flung --release $feat -- --nocapture
+    rm -rf "$out"
+
+# ZAYA (Zyphra; ZAYA1.5-8B-Diffusion decoded autoregressively; 19 GB bf16, ~35 GB RAM as f32).
+fetch-zaya:
+    hf download Zyphra/ZAYA1.5-8B-Diffusion --local-dir weights/lm/zaya1.5-8b-diffusion --exclude 'assets/*' --exclude 'draft-heads.safetensors'
+
+# `just zaya --prompt "…" [--think] [--max-tokens N] [--device metal]`
+zaya *ARGS:
+    cargo run -p rlx-zaya --release --features "{{features}}" --example chat -- --weights weights/lm/zaya1.5-8b-diffusion {{ARGS}}
+
+# vs `scripts/zaya_reference.py` (transformers' ZayaForCausalLM, tiny). PY needs transformers with ZAYA.
+test-zaya-parity PY=".venv/bin/python" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    hf download Zyphra/ZAYA1.5-8B-Diffusion config.json --local-dir "$out/release" >/dev/null
+    {{PY}} -I scripts/zaya_reference.py --config "$out/release/config.json" --out "$out"
+    feat=""; [ "{{DEVICE}}" != cpu ] && feat="--features {{DEVICE}}"
+    RLX_ZAYA_REF="$out" RLX_ZAYA_DEVICE="{{DEVICE}}" cargo test -p rlx-zaya --release $feat -- --nocapture
+    rm -rf "$out"
+
+# Magenta RealTime 3 (Google): MusicCoCa + SpectroStream + mrt3_base depthformer (~11 GB).
+fetch-magenta-rt:
+    hf download google/magenta-realtime-3 --local-dir weights/audio/magenta-rt3 --include 'resources/spectrostream/*.safetensors' 'resources/musiccoca/*' 'checkpoints/mrt3_base.safetensors'
+
+# `just magenta-spectrostream --wav in48k.wav --out out.wav [--device metal]` (codec round trip)
+magenta-spectrostream *ARGS:
+    cargo run -p rlx-magenta-rt --release --features "{{features}}" --example spectrostream -- --weights weights/audio/magenta-rt3/resources/spectrostream {{ARGS}}
+
+# `just magenta-accompany --text "funk bass" [--input song.wav --role bass] --out out.wav [--device metal]`
+magenta-accompany *ARGS:
+    cargo run -p rlx-magenta-rt --release --features "{{features}}" --example accompany -- --weights weights/audio/magenta-rt3 {{ARGS}}
+
+# `just magenta-musiccoca --text "…" --wav clip.wav [--mapper-seed 0]`: style tokens + cosines
+magenta-musiccoca *ARGS:
+    cargo run -p rlx-magenta-rt --release --features "{{features}}" --example musiccoca -- --dir weights/audio/magenta-rt3/resources/musiccoca {{ARGS}}
+
+# vs Google's magenta_rt.mlx in f32 (`.venv-mrt3`: pip install "magenta-rt[mlx] @ git+https://github.com/magenta/magenta-realtime").
+test-magenta-rt-parity DEVICE="cpu" PY=".venv-mrt3/bin/python":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"; w="$PWD/weights/audio/magenta-rt3"
+    {{PY}} -I scripts/spectrostream_reference.py --weights "$w/resources/spectrostream" --out "$out/ss.safetensors"
+    {{PY}} -I scripts/mrt3_reference.py --checkpoint "$w/checkpoints/mrt3_base.safetensors" --out "$out/df.safetensors"
+    {{PY}} -I scripts/musiccoca_reference.py --resources "$w/resources/musiccoca" --out "$out/mc.safetensors"
+    feat=""; [ "{{DEVICE}}" != cpu ] && feat="--features {{DEVICE}}"
+    RLX_SPECTROSTREAM_WEIGHTS="$w/resources/spectrostream" RLX_SPECTROSTREAM_REF="$out/ss.safetensors" RLX_SPECTROSTREAM_DEVICE="{{DEVICE}}" \
+    RLX_MRT3_CHECKPOINT="$w/checkpoints/mrt3_base.safetensors" RLX_MRT3_REF="$out/df.safetensors" RLX_MRT3_DEVICE="{{DEVICE}}" \
+    RLX_MUSICCOCA_DIR="$w/resources/musiccoca" RLX_MUSICCOCA_REF="$out/mc.safetensors" RLX_MUSICCOCA_DEVICE="{{DEVICE}}" \
+        cargo test -p rlx-magenta-rt --release $feat -- --nocapture --test-threads=1
+    rm -rf "$out"
 
 # `just lfm3-audio asr --wav clip.wav`, `just lfm3-audio tts --text "Hi." -o hi.wav`,
 # `just lfm3-audio chat --wav q.wav --speak` (add `--device metal` with features=metal).

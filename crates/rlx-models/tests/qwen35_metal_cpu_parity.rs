@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Cross-backend qwen35 correctness: does prefill/decode on each GPU backend
 // match CPU on small synthetic hybrid models? Reproduces (and guards) the

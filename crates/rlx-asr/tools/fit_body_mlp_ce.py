@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+# Copyright (C) 2026 RLX contributors. GPLv3.
 #
 # Fit CE residual body MLP from reference capture_work:
 #   enc = h @ B + tanh(h @ W1 + b1) @ W2 + b2

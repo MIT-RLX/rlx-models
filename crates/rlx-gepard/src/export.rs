@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // SPDX-License-Identifier: Apache-2.0
 
 //! Export Gepard as an `.rlxp` package rlx runs alone: text in, 22.05 kHz

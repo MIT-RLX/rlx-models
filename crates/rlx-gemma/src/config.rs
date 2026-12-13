@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -43,7 +43,9 @@ impl GemmaArch {
         match tag {
             "gemma2" => GemmaArch::Gemma2,
             "gemma3" | "gemma3n" => GemmaArch::Gemma3,
-            "gemma4" | "gemma4moe" | "gemma4_unified" | "gemma4_unified_text" => GemmaArch::Gemma4,
+            "gemma4" | "gemma4_text" | "gemma4moe" | "gemma4_unified" | "gemma4_unified_text" => {
+                GemmaArch::Gemma4
+            }
             _ => GemmaArch::Gemma,
         }
     }
@@ -311,8 +313,10 @@ impl GemmaConfig {
         self.effective_num_layers.unwrap_or(self.num_hidden_layers)
     }
 
+    /// HF builds the expert block only under `enable_moe_block`; a config
+    /// can carry `num_experts` with it off (GGUF sets it from the count).
     pub fn is_moe(&self) -> bool {
-        self.arch == GemmaArch::Gemma4 && self.num_experts > 0
+        self.arch == GemmaArch::Gemma4 && self.enable_moe_block && self.num_experts > 0
     }
 
     // ── Gemma 4 E2B: Per-Layer Embeddings + KV sharing ─────────────
@@ -712,6 +716,18 @@ fn normalize_hf_null_usize_fields(mut value: serde_json::Value) -> serde_json::V
             obj.insert(key.to_string(), serde_json::Value::from(0usize));
         }
     }
+    // HF spells the MoE sizes `top_k_experts` / `moe_intermediate_size`;
+    // the fields carry the GGUF names. Unmapped, a Gemma 4 MoE config
+    // (26B-A4B) read as 0 experts per token and the *dense* FFN width.
+    for (hf, ours) in [
+        ("top_k_experts", "num_experts_used"),
+        ("moe_intermediate_size", "expert_ffn_size"),
+    ] {
+        let unset = obj.get(ours).is_none_or(|v| v.as_u64() == Some(0));
+        if unset && let Some(v) = obj.get(hf).filter(|v| v.as_u64().is_some_and(|n| n > 0)) {
+            obj.insert(ours.to_string(), v.clone());
+        }
+    }
     value
 }
 
@@ -723,6 +739,7 @@ fn infer_arch_from_json(raw: &str) -> GemmaArch {
     if raw.contains("\"gemma4_unified\"")
         || raw.contains("\"gemma4_unified_text\"")
         || raw.contains("\"gemma4\"")
+        || raw.contains("\"gemma4_text\"")
         || raw.contains("\"gemma4moe\"")
         || raw.contains("Gemma4UnifiedForConditionalGeneration")
         || raw.contains("Gemma4ForCausalLM")

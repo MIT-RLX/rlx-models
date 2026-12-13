@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -25,6 +25,8 @@
 //!   - relative L2         (‖a-b‖₂ / ‖a‖₂)
 //!   - binary mask agreement %
 
+// The SAM facade module only exists with the `sam` feature.
+#![cfg(feature = "sam")]
 // The comparisons need a second backend (`metal` / `mlx`); with neither feature
 // the test only runs the CPU, and the report helpers go unused.
 #![cfg_attr(

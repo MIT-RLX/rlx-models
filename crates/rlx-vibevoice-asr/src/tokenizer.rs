@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Qwen2 byte-level BPE tokenizer loaded from the shipped `tokenizer.json`.
 // Special tokens are spliced by id in `prompt.rs`, so plain-text chunks are

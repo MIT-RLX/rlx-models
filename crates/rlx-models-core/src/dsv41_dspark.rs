@@ -71,6 +71,19 @@ pub fn build_v41_dspark_seed(
     seq: usize,
     packed: &mut HashMap<String, (Vec<u8>, QuantScheme, Vec<usize>)>,
 ) -> Result<(Graph, HashMap<String, Vec<f32>>, Vec<String>)> {
+    build_v41_dspark_seed_at(spec, weights, 0, seq, packed)
+}
+
+/// [`build_v41_dspark_seed`] for `seq` rows at positions `start .. start + seq`:
+/// the ring entries of tokens committed together, for the positions a draft
+/// step did not contribute itself.
+pub fn build_v41_dspark_seed_at(
+    spec: &DeepseekV41Spec,
+    weights: &mut dyn WeightLoader,
+    start: usize,
+    seq: usize,
+    packed: &mut HashMap<String, (Vec<u8>, QuantScheme, Vec<usize>)>,
+) -> Result<(Graph, HashMap<String, Vec<f32>>, Vec<String>)> {
     if spec.n_mtp_layers == 0 {
         return Err(anyhow!(
             "deepseek_v41: this checkpoint has no DSpark stages"
@@ -89,7 +102,7 @@ pub fn build_v41_dspark_seed(
     // DSpark stages have `compress_ratio == 0`, so the plain base with no YaRN is
     // the right table — the same choice the backbone makes for a
     // sliding-window-only layer.
-    let positions: Vec<usize> = (0..seq).collect();
+    let positions: Vec<usize> = (start..start + seq).collect();
     let (cos, sin, _) = rope_table(
         &mut ctx.g,
         &mut ctx.params,

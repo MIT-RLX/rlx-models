@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Train `WakeCnn` on an RLX device (Metal, MLX, wgpu, CUDA, … or CPU): the CNN and a
 //! numerically stable binary cross-entropy are an RLX graph over a minibatch, differentiated by

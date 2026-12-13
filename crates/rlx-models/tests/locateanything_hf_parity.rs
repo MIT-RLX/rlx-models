@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -236,10 +236,10 @@ fn parse_meta_usize(text: &str, key: &str) -> usize {
     for line in text.lines() {
         if let Some(rest) = line.strip_prefix("META") {
             for part in rest.split_whitespace() {
-                if let Some((k, v)) = part.split_once('=') {
-                    if k == key {
-                        return v.parse().expect("meta parse");
-                    }
+                if let Some((k, v)) = part.split_once('=')
+                    && k == key
+                {
+                    return v.parse().expect("meta parse");
                 }
             }
         }

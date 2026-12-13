@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SpeechTokenizer weights (flat row-major f32) from a folded-weight_norm
 // safetensors export (encodec-library key nesting `*.conv.conv.*`).

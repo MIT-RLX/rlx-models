@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Host-side token embedding + speech-placeholder fusion (mirrors
 // rlx-qwen3-asr::embed). Speech features overwrite the `<|speech_pad|>` rows;

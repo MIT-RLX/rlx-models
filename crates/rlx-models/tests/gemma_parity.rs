@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -25,7 +25,8 @@ mod compile_support;
 
 use anyhow::{Context, Result};
 use rlx_core::weight_map::WeightMap;
-use rlx_gemma::{GemmaArch, GemmaConfig, GemmaRopeMap, build_gemma_graph_sized_last_logits};
+use rlx_gemma::config::GemmaRopeMap;
+use rlx_gemma::{GemmaArch, GemmaConfig, build_gemma_graph_sized_last_logits};
 use rlx_runtime::Device;
 use std::path::PathBuf;
 

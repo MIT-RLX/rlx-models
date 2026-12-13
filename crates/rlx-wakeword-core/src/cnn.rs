@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Compact wake CNN (same tensor layout as `rlx-wake`).
 //!
@@ -24,7 +24,7 @@ pub struct WakeCnnConfig {
     pub k: usize,
     pub hidden: usize,
     /// The last layer is averaged over this many consecutive stretches of the window, kept in
-    /// order (1: over the whole window). With phrases that share a word ("Hey/Bye/Hi <name>"),
+    /// order (1: over the whole window). With phrases that share a word ("Hey/Bye/Hi \<name\>"),
     /// a single average loses what came before it; a few stretches keep the order.
     pub pool_chunks: usize,
     /// Residual blocks after the third layer, on its 40 ms grid: block `i` a `k`-tap

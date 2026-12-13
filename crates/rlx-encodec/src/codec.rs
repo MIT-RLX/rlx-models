@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // High-level EnCodec codec: device + weights + per-length compiled-graph caches.
 // Conv stacks run on the chosen rlx backend; the LSTM bottleneck + euclidean RVQ

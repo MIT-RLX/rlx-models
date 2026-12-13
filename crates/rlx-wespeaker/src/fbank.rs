@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+// Copyright (C) 2026 RLX contributors. GPLv3.
 
 //! Kaldi-style 80-bin log-mel fbank @ 16 kHz (25 ms / 10 ms, povey window).
 //!

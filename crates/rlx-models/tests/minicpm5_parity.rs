@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // MiniCPM5 numerical parity: RLX (llama32 graph) vs HuggingFace PyTorch.
 //
@@ -96,11 +96,7 @@ fn run_rlx_last_logits(
     let (graph, params) = build_llama32_graph_sized_last_logits(cfg, &mut wm, batch, seq, false)?;
     let mut compiled = compile_support::compile_llama32_prefill(Device::Cpu, graph, params);
     let ids_f32: Vec<f32> = ids.iter().map(|&i| i as f32).collect();
-    let last_idx = vec![(seq - 1) as f32];
-    let outs = compiled.run(&[
-        ("input_ids", ids_f32.as_slice()),
-        ("last_token_idx", last_idx.as_slice()),
-    ]);
+    let outs = compiled.run(&[("input_ids", ids_f32.as_slice())]);
     Ok(outs[0].to_vec())
 }
 

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -24,7 +24,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{Context, Result, bail, ensure};
 
 use crate::tokenizer::Token;
 
@@ -62,7 +62,11 @@ fn read_npz(path: &Path) -> Result<HashMap<String, (Vec<usize>, Vec<u8>)>> {
     while p + 30 <= b.len() && b[p..p + 4] == [0x50, 0x4b, 0x03, 0x04] {
         let u16le = |o: usize| u16::from_le_bytes([b[o], b[o + 1]]) as usize;
         let u32le = |o: usize| u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]) as usize;
-        ensure!(u16le(p + 8) == 0, "{}: compressed npz members are not supported", path.display());
+        ensure!(
+            u16le(p + 8) == 0,
+            "{}: compressed npz members are not supported",
+            path.display()
+        );
         let (mut size, name_len, extra_len) = (u32le(p + 18), u16le(p + 26), u16le(p + 28));
         let name = String::from_utf8_lossy(&b[p + 30..p + 30 + name_len]).to_string();
         // zip64: the size is in the extra field
@@ -88,14 +92,21 @@ fn read_npz(path: &Path) -> Result<HashMap<String, (Vec<usize>, Vec<u8>)>> {
             .split(',')
             .filter_map(|v| v.trim().parse().ok())
             .collect();
-        out.insert(name.trim_end_matches(".npy").to_string(), (shape, data[10 + hl..].to_vec()));
+        out.insert(
+            name.trim_end_matches(".npy").to_string(),
+            (shape, data[10 + hl..].to_vec()),
+        );
         p += 30 + name_len + extra_len + size;
     }
     Ok(out)
 }
 
 fn strs(v: &rmpv::Value) -> Result<Vec<String>> {
-    v.as_array().context("a list")?.iter().map(|s| s.as_str().map(str::to_string).context("a string")).collect()
+    v.as_array()
+        .context("a list")?
+        .iter()
+        .map(|s| s.as_str().map(str::to_string).context("a string"))
+        .collect()
 }
 
 /// `get_slice_str(nodes, start, length, all_len)` over normalised characters.
@@ -119,26 +130,50 @@ impl Pkuseg {
         let tok = model_dir.join("tokenizer");
         let raw = std::fs::read(tok.join("pkuseg_model/features.msgpack"))?;
         let v = rmpv::decode::read_value(&mut raw.as_slice())?;
-        let get = |k: &str| v.as_map().and_then(|m| m.iter().find(|(kk, _)| kk.as_str() == Some(k)).map(|(_, x)| x)).with_context(|| format!("features.msgpack: {k}"));
+        let get = |k: &str| {
+            v.as_map()
+                .and_then(|m| {
+                    m.iter()
+                        .find(|(kk, _)| kk.as_str() == Some(k))
+                        .map(|(_, x)| x)
+                })
+                .with_context(|| format!("features.msgpack: {k}"))
+        };
         let unigram: HashSet<String> = strs(get("unigram")?)?.into_iter().collect();
         let feature_to_idx: HashMap<String, usize> = get("feature_to_idx")?
             .as_map()
             .context("feature_to_idx")?
             .iter()
-            .map(|(k, i)| Ok((k.as_str().context("feature")?.to_string(), i.as_u64().context("index")? as usize)))
+            .map(|(k, i)| {
+                Ok((
+                    k.as_str().context("feature")?.to_string(),
+                    i.as_u64().context("index")? as usize,
+                ))
+            })
             .collect::<Result<_>>()?;
         let tags = get("tag_to_idx")?.as_map().context("tag_to_idx")?;
         let mut begins = vec![false; tags.len()];
         for (t, i) in tags {
-            begins[i.as_u64().context("tag index")? as usize] = t.as_str().context("tag")?.contains('B');
+            begins[i.as_u64().context("tag index")? as usize] =
+                t.as_str().context("tag")?.contains('B');
         }
         let npz = read_npz(&tok.join("pkuseg_model/weights.npz"))?;
         let (_, sizes) = npz.get("sizes").context("weights.npz: sizes")?;
         let (wshape, wraw) = npz.get("w").context("weights.npz: w")?;
-        let as_i64 = |b: &[u8], i: usize| i64::from_le_bytes(b[i * 8..i * 8 + 8].try_into().unwrap());
+        let as_i64 =
+            |b: &[u8], i: usize| i64::from_le_bytes(b[i * 8..i * 8 + 8].try_into().unwrap());
         let (n_tag, n_feature) = (as_i64(sizes, 0) as usize, as_i64(sizes, 1) as usize);
-        let w: Vec<f64> = wraw.as_chunks::<8>().0.iter().map(|c| f64::from_le_bytes(*c)).collect();
-        ensure!(w.len() == n_tag * (n_feature + n_tag) && wshape.first() == Some(&w.len()), "weights.npz: {} weights for {n_tag} tags × {n_feature} features", w.len());
+        let w: Vec<f64> = wraw
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|c| f64::from_le_bytes(*c))
+            .collect();
+        ensure!(
+            w.len() == n_tag * (n_feature + n_tag) && wshape.first() == Some(&w.len()),
+            "weights.npz: {} weights for {n_tag} tags × {n_feature} features",
+            w.len()
+        );
         // (user_dict, do_process, common_words, other_words)
         let raw = std::fs::read(tok.join("pkuseg_processors"))?;
         let p = rmpv::decode::read_value(&mut raw.as_slice())?;
@@ -147,7 +182,12 @@ impl Pkuseg {
         let mut user = Trie::default();
         for entry in p[0].as_array().context("user_dict")? {
             let word = match entry {
-                rmpv::Value::Array(a) => a.first().and_then(|w| w.as_str()).context("user word")?.trim().to_string(),
+                rmpv::Value::Array(a) => a
+                    .first()
+                    .and_then(|w| w.as_str())
+                    .context("user word")?
+                    .trim()
+                    .to_string(),
                 e => e.as_str().context("user word")?.trim().to_string(),
             };
             let mut node = &mut user;
@@ -245,13 +285,18 @@ impl Pkuseg {
             push(format!("c2.{}", nodes[i + 2]), &mut flist);
         }
         let ii = i as i64;
-        let list = |off: &dyn Fn(usize) -> i64, feature: Option<&str>, flist: &mut Vec<usize>| -> Vec<String> {
+        let list = |off: &dyn Fn(usize) -> i64,
+                    feature: Option<&str>,
+                    flist: &mut Vec<usize>|
+         -> Vec<String> {
             (WORD_MIN..=WORD_MAX)
                 .rev()
                 .map(|l| {
                     let tmp = slice(nodes, off(l), l);
                     if self.unigram.contains(&tmp) {
-                        if let Some(&k) = feature.and_then(|f| self.feature_to_idx.get(&format!("{f}{tmp}"))) {
+                        if let Some(&k) =
+                            feature.and_then(|f| self.feature_to_idx.get(&format!("{f}{tmp}")))
+                        {
                             flist.push(k);
                         }
                         tmp
@@ -401,7 +446,10 @@ impl Pkuseg {
     /// `pkuseg.cut(text)`: the words of `text` (stripped, split on whitespace).
     pub fn cut(&self, text: &str) -> Vec<String> {
         let mut out = Vec::new();
-        for piece in text.split(crate::tokenizer::py_isspace).filter(|p| !p.is_empty()) {
+        for piece in text
+            .split(crate::tokenizer::py_isspace)
+            .filter(|p| !p.is_empty())
+        {
             let chars: Vec<char> = piece.chars().collect();
             for (run, is_user) in self.solve(&chars) {
                 if is_user {
@@ -435,10 +483,20 @@ pub fn words_and_spaces(words: &[String], text: &str) -> Result<Vec<Token>> {
             .find(|&s| t[s..s + wc.len()] == wc[..])
             .context("a word missing from the text (E194)")?;
         if start > pos {
-            out.push(Token { text: t[pos..start].iter().collect(), whitespace: false, norm: None, idx: pos });
+            out.push(Token {
+                text: t[pos..start].iter().collect(),
+                whitespace: false,
+                norm: None,
+                idx: pos,
+            });
             pos = start;
         }
-        out.push(Token { text: word.clone(), whitespace: false, norm: None, idx: pos });
+        out.push(Token {
+            text: word.clone(),
+            whitespace: false,
+            norm: None,
+            idx: pos,
+        });
         pos += wc.len();
         if pos < t.len() && t[pos] == ' ' {
             out.last_mut().expect("a token").whitespace = true;
@@ -446,7 +504,12 @@ pub fn words_and_spaces(words: &[String], text: &str) -> Result<Vec<Token>> {
         }
     }
     if pos < t.len() {
-        out.push(Token { text: t[pos..].iter().collect(), whitespace: false, norm: None, idx: pos });
+        out.push(Token {
+            text: t[pos..].iter().collect(),
+            whitespace: false,
+            norm: None,
+            idx: pos,
+        });
     }
     Ok(out)
 }

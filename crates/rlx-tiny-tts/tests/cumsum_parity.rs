@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Regression: ONNX `CumSum` over a *non-last* axis. The kernel scans the last
 //! axis, so the importer swaps `axis`↔`last`, scans, then must swap back. Before
 //! the fix the swap-back was missing, so the result stayed in the transposed

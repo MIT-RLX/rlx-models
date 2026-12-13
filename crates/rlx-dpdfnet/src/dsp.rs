@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Host-side signal processing around the network: the Vorbis-window STFT (50% overlap,
 //! sized by the [`Layout`]), the ERB / spectral input features with their running

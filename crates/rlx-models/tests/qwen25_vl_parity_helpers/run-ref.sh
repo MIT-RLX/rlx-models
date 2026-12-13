@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Run HuggingFace Qwen2.5-VL reference dump in Docker.
 

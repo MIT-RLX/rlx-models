@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Streaming mel frontend (16 kHz, 10 ms hop).
 
@@ -166,7 +166,7 @@ fn mel_filterbank(
     fb
 }
 
-/// `|X_k|²` of real frames of one length, by [`Fft`]: the frontend's spectrum, shared with
+/// `|X_k|²` of real frames of one length, by the crate's `Fft`: the frontend's spectrum, shared with
 /// `rlx-wake`'s training features so both compute exactly the same thing.
 #[derive(Debug, Clone)]
 pub struct PowerSpectrum(Fft);

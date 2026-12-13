@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // CPU reference decoder (channels-first `[C, T]` flat row-major). Mirrors the
 // HF SNAC decoder math (and rlx-orpheus's validated eager port). Used as the

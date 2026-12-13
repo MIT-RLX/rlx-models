@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // SPDX-License-Identifier: GPL-3.0
 
 //! MetaVoice sentence → Whisper ASR round-trip (≥5/6 fox content words).

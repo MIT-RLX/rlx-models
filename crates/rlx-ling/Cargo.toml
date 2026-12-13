@@ -23,6 +23,8 @@ anyhow = { workspace = true }
 half = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+# FP8 checkpoints (Ling 3.2): which stored tensors are E4M3 (`streaming.rs`).
+safetensors = { workspace = true }
 tokenizers = { workspace = true }
 
 [dev-dependencies]

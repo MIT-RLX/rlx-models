@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! Download [openbmb/MiniCPM5-1B](https://huggingface.co/openbmb/MiniCPM5-1B) via Hugging Face Hub.
 //!

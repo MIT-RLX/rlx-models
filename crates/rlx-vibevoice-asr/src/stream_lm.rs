@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Dense BF16 Qwen2 LM session for Streaming ASR: embeds prefill, multi-token
 // embeds continue (past KV), and single-token decode — all via `inputs_embeds`.

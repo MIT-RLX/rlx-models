@@ -1,0 +1,40 @@
+[package]
+name = "rlx-magenta-rt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Magenta RealTime 3 (Google) on RLX — SpectroStream codec, depthformer, MusicCoCa"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+rlx-core = { workspace = true }
+rlx-gemini-nano = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-lfm3-audio = { workspace = true }
+rlx-runtime = { workspace = true }
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-lfm3-audio/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-lfm3-audio/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-lfm3-audio/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-lfm3-audio/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-lfm3-audio/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-lfm3-audio/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+apple-silicon = ["metal", "mlx"]
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde_json = { workspace = true }
+tokenizers = { workspace = true, features = ["onig"] }
+safetensors = { workspace = true }

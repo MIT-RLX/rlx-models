@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! `exp` and `ln` for f32 as short polynomials (Cephes' `expf` / `logf`, ~1–2 ulp), one value
 //! at a time or four at once with NEON. Both forms run the same fused multiply-adds in the same

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Safetensors loader for microsoft/VibeVoice-ASR-Streaming-* checkpoints.
 

@@ -23,6 +23,8 @@ rlx-ir = { workspace = true }
 rlx-llada2 = { workspace = true }
 rlx-runtime = { workspace = true }
 anyhow = { workspace = true }
+# Dtype of the HF checkpoint's int64 n-gram hash constants (`hf.rs`).
+safetensors = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 

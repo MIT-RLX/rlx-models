@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // SPDX-License-Identifier: GPL-3.0-only
 
 //! Generate the integer-only artifacts for `rlx-ten-vad-core`.
@@ -113,10 +113,7 @@ fn main() -> anyhow::Result<()> {
 
     let mut out = String::new();
     writeln!(out, "// RLX — versatile ML compiler + runtime.")?;
-    writeln!(
-        out,
-        "// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna."
-    )?;
+    writeln!(out, "// Copyright (C) 2026 RLX contributors.")?;
     writeln!(out, "// SPDX-License-Identifier: GPL-3.0-only")?;
     writeln!(out, "//")?;
     writeln!(

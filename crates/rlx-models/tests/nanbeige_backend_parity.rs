@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Looped-Transformer (Nanbeige) synthetic parity: CPU vs every available RLX backend.
 // Exercises `num_loops = 2` prefill + decode paths shared with `rlx-llama32`.
@@ -121,7 +121,7 @@ fn run_prefill_logits(device: Device) -> Vec<f32> {
         build_llama32_graph_sized_last_logits(&cfg, &mut wm, 1, 4, false).expect("prefill build");
     let mut compiled = compile_support::compile_llama32_prefill(device, graph, params);
     let ids = vec![1.0f32, 2.0, 3.0, 4.0];
-    let outs = compiled.run(&[("input_ids", &ids), ("last_token_idx", &[3.0f32])]);
+    let outs = compiled.run(&[("input_ids", &ids)]);
     outs[0].to_vec()
 }
 

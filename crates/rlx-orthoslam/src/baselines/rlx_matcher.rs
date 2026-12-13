@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -16,7 +16,7 @@
 //! colmap-rs descriptor matching on an RLX device: the similarity GEMM of
 //! two descriptor sets and the per-row top-2 / per-column top-1 run as one
 //! graph, and only indices come back. Plugged into colmap-rs through its
-//! `SimilarityBackend` (feature `colmap-rs`).
+//! `SimilarityBackend` (`--cfg rlx_colmap_rs`, see the README).
 
 use std::borrow::Cow;
 use std::collections::HashMap;

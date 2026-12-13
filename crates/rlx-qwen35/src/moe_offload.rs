@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // TIDE-style MoE offload helpers for Qwen3.5 MoE runners.
 // Reference implementation: `/Users/Shared/TIDE` (`model/modeling_llada2_moe.py`).

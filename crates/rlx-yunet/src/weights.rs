@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! YuNet weights: `NAME.weight` / `NAME.bias` (f32) for every [`crate::model::CONVS`] entry, in
 //! a safetensors file. Made from the ONNX export once by `rlx-yunet-convert` (feature `onnx`).

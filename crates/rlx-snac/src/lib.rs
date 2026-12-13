@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SNAC — multi-scale neural audio codec (hubertsiuzdak/snac), decoder ported to
 // rlx-runtime graphs running natively on every backend. Encoder is WIP.

@@ -20,8 +20,7 @@ rlx-gguf = { workspace = true }
 rlx-ir = { workspace = true }
 rlx-runtime = { workspace = true }
 rustfft = "6"
-
-[dev-dependencies]
+# HF `config.json` (`hf.rs`).
 serde_json = { workspace = true }
 
 [[bin]]

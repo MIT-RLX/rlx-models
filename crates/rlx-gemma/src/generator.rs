@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -1411,6 +1411,40 @@ impl GemmaGenerator {
         let needed = vocab;
         if logits.len() < needed {
             anyhow::bail!("logits short: {} < {}", logits.len(), needed);
+        }
+        Ok(logits[..vocab].to_vec())
+    }
+
+    /// [`Self::prefill_get_last_logits`] over caller-built `inputs_embeds`
+    /// (`context.len() × hidden`, text rows already scaled), as
+    /// [`Self::prefill_from_embeds`] feeds them. The KV cache is populated;
+    /// continue with [`Self::generate_cached`], not
+    /// [`Self::decode_get_logits`], which recomputes from token ids.
+    pub fn prefill_embeds_get_last_logits(
+        &mut self,
+        context: &[u32],
+        embeds: &[f32],
+    ) -> Result<Vec<f32>> {
+        if context.is_empty() {
+            anyhow::bail!("prefill_embeds_get_last_logits: empty context");
+        }
+        self.prefill_from_embeds(context, embeds, None)?;
+        self.pending_prefill_embeds = None;
+        self.reset_gpu_kv_binding();
+        let seq = context.len();
+        let kv_dims = self.per_layer_kv_dims();
+        let outputs = self.run_prefill_hidden_with_cache(1, seq, embeds, None)?;
+        let (logits, kv) = kv_from_prefill_outputs_per_layer(
+            outputs,
+            1,
+            seq,
+            &kv_dims,
+            self.cfg.num_hidden_layers,
+        )?;
+        self.cache = Some(kv);
+        let vocab = self.cfg.vocab_size;
+        if logits.len() < vocab {
+            anyhow::bail!("logits short: {} < {vocab}", logits.len());
         }
         Ok(logits[..vocab].to_vec())
     }

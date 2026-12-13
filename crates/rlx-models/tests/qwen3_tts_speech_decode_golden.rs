@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -160,7 +160,9 @@ fn golden_codec_decode_hf_pcm_parity() {
     let rlx = decode_codec_frames(&model_dir, &frames, Device::Cpu).expect("decode");
     let hf_bytes = std::fs::read(&hf_path).expect("hf pcm");
     let hf: Vec<f32> = hf_bytes
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect();
     assert_eq!(rlx.len(), hf.len(), "pcm length");

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! YuNet weights out of an ONNX export (feature `onnx`): its `Conv` nodes, in order, are
 //! [`CONVS`]; every kernel, stride, group and shape is checked, so an export with another

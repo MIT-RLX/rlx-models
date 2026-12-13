@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! DPDFNet as an `.rlxp` package rlx runs alone (feature `export`): the whole of
 //! [`crate::DpdfNet::enhance`] for 16 kHz audio, as a `pipeline` of three graphs symbolic

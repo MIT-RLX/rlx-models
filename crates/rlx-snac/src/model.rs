@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // SNAC decoder weights (flat row-major f32), loadable from a folded-weight_norm
 // safetensors export or constructed randomly for cross-backend parity tests.

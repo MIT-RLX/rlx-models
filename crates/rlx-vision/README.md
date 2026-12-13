@@ -34,4 +34,4 @@ To embed images end-to-end (preprocess → compile → CLS pool), use [`rlx-embe
 
 ## License
 
-GPL-3.0-only. © 2026 Eugene Hauptmann, Nataliya Kosmyna.
+GPL-3.0-only. © 2026 RLX contributors.

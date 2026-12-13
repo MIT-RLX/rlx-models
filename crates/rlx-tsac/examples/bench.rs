@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Encode/decode (file ⇄ .tsac) throughput for TSAC across every compiled rlx
 // backend.

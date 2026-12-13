@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // WavTokenizer Vocos decoder backbone as an rlx-runtime graph (runs on every
 // backend). Produces the magnitude/phase head output `[T, 1282]`; the ISTFT is

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // FACodecDecoder as an rlx-runtime graph running natively on every backend:
 // timbre AdaIN (LayerNorm-over-channels + per-channel affine) → WNConv1d →

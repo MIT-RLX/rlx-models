@@ -1,0 +1,75 @@
+{
+  "_name_or_path": "",
+  "architectures": [
+    "FlungModel"
+  ],
+  "attn_backend": "sdpa",
+  "auto_map": {
+    "AutoConfig": "configuration_flung.FlungConfig",
+    "AutoModel": "modeling_flung.FlungModel"
+  },
+  "chunk_size_feed_forward": 0,
+  "d_model": 3584,
+  "depth": 34,
+  "dropout": 0.0,
+  "dtype": "bfloat16",
+  "embed_init": "sphere",
+  "embed_rep_dim": 3584,
+  "embed_scale": 1.2,
+  "eos_token_id": 151643,
+  "flow_map": true,
+  "freeze_embed": false,
+  "generation_defaults": {
+    "max_new_tokens": 2048,
+    "seed": 1973,
+    "stable_stop": 4,
+    "steps": 64,
+    "temperature": 0.3,
+    "top_p": 0.9
+  },
+  "gradient_checkpointing": false,
+  "id2label": {
+    "0": "LABEL_0",
+    "1": "LABEL_1"
+  },
+  "input_norm": "none",
+  "is_encoder_decoder": false,
+  "label2id": {
+    "LABEL_0": 0,
+    "LABEL_1": 1
+  },
+  "linear_bias": false,
+  "mlp_ratio": 4,
+  "mlp_type": "swiglu",
+  "model_type": "flung",
+  "n_heads": 56,
+  "onehot_scale": 1.0,
+  "output_attentions": false,
+  "output_hidden_states": false,
+  "pad_token_id": 151643,
+  "problem_type": null,
+  "rep_mode": "embedding",
+  "return_dict": true,
+  "rope_theta": 10000.0,
+  "sampler_fixed": {
+    "block_size": 128,
+    "eos_token_id": 151643,
+    "eps_min": 0.001,
+    "flow_residual_scale": 1.0,
+    "noise": "fresh",
+    "pad_token_id": 151643,
+    "sde_gamma": 5.0,
+    "self_cond_guidance": 1.0,
+    "t_min": 0.01,
+    "time_grid": "linear"
+  },
+  "self_conditioning": true,
+  "swiglu_mult": 2.6666666666666665,
+  "tie_word_embeddings": false,
+  "time_embed_dim": 256,
+  "torch_dtype": "bfloat16",
+  "transformers_version": "5.13.0",
+  "trunk_init": "trunc_normal",
+  "vocab_size": 151936,
+  "zero_init_head": true
+}

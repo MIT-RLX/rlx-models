@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Segment Anything v3 — end-to-end via `SamRunner::predict_image`
 // with a pre-tokenized text prompt (SAM 3's detector is text-

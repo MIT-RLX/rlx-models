@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! On-device speech gender (ACF F0 default; optional ECAPA ONNX).
 
 pub use rlx_f0::{SpeechGender, estimate_f0_hz, gender_from_f0};

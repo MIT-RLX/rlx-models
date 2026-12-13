@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // NVIDIA NanoCodec (nvidia/nemo-nano-codec-22khz-*) — the CausalHiFiGAN decoder
 // + Group-FSQ dequantizer ported to rlx-runtime graphs running natively and

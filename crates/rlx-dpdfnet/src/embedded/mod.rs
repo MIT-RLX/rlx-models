@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! The host side of the embedded builds (`rlx-dpdfnet-core`): the f32 per-frame
 //! [`reference`](mod@reference) the integer core follows, and what is exported for it.

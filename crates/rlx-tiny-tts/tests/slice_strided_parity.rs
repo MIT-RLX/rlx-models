@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Regression: ONNX `Slice` with `step > 1` (strided). The importer bailed on any
 //! `step != 1`, so strided slices silently kept the FULL axis dim — e.g. the RoPE
 //! interleaved even/odd head-dim split `x[..., 0::2]` / `x[..., 1::2]` (halving

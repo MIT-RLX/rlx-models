@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Decompose PP-OCRv6 ONNX → native Rust HIR builders inside rlx-ppocrv6,
 # then parameterize spatial dims (height/width) for variable input sizes.

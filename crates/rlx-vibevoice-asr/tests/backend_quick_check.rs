@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //!
 //! Backend quick-check for VibeVoice-ASR: ConvNeXt VAE encode (BitNet ReLU +
 //! Streaming GELU) on every standard RLX device. Unavailable backends skip.

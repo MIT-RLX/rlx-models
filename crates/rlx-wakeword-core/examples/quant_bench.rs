@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! f32 against int8 for the wake network's heaviest layer (a residual block: 64 → 64 channels,
 //! 50 positions, 3 taps), on this CPU: the f32 path is the engine's (`ops::conv1d_dilated`,

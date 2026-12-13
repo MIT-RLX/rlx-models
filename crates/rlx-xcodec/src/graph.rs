@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // XCodec2 CodecDecoderVocos backbone as an rlx-runtime graph: embed conv →
 // prior_net (resnet) → 12× RoFormer transformer (RMSNorm + rotary MHA +

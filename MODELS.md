@@ -2,7 +2,7 @@
 
 Every model family in this workspace, one crate per architecture. This catalog is generated from each crate's `Cargo.toml` (`description` + backend feature set).
 
-**234 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
+**244 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
 
 ## Backends
 
@@ -19,24 +19,24 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 
 | Category | Count |
 |---|--:|
-| [Language models (text LLMs & reasoning)](#language-models-text-llms--reasoning) | 45 |
-| [Vision-language & multimodal (VLM / omni)](#vision-language--multimodal-vlm--omni) | 15 |
-| [Vision encoders, detection & segmentation](#vision-encoders-detection--segmentation) | 15 |
+| [Language models (text LLMs & reasoning)](#language-models-text-llms--reasoning) | 48 |
+| [Vision-language & multimodal (VLM / omni)](#vision-language--multimodal-vlm--omni) | 16 |
+| [Vision encoders, detection & segmentation](#vision-encoders-detection--segmentation) | 16 |
 | [Biomedical & scientific](#biomedical--scientific) | 5 |
 | [Time series & forecasting](#time-series--forecasting) | 3 |
-| [Text & vision embeddings](#text--vision-embeddings) | 6 |
+| [Text & vision embeddings](#text--vision-embeddings) | 7 |
 | [Text processing (NLP)](#text-processing-nlp) | 1 |
-| [Image, video & 3D generation](#image-video--3d-generation) | 11 |
+| [Image, video & 3D generation](#image-video--3d-generation) | 12 |
 | [OCR & document understanding](#ocr--document-understanding) | 12 |
-| [Speech recognition (ASR)](#speech-recognition-asr) | 17 |
+| [Speech recognition (ASR)](#speech-recognition-asr) | 18 |
 | [Text-to-speech & speech LMs](#text-to-speech--speech-lms) | 47 |
 | [Voice conversion](#voice-conversion) | 3 |
-| [Music & audio generation](#music--audio-generation) | 3 |
+| [Music & audio generation](#music--audio-generation) | 4 |
 | [Audio source separation](#audio-source-separation) | 2 |
-| [Neural audio codecs](#neural-audio-codecs) | 12 |
+| [Neural audio codecs](#neural-audio-codecs) | 13 |
 | [Speech front-end, wake-word & DSP](#speech-front-end-wake-word--dsp) | 36 |
 | [Robotics (vision-language-action)](#robotics-vision-language-action) | 1 |
-| **Total** | **234** |
+| **Total** | **244** |
 
 ## Language models (text LLMs & reasoning)
 
@@ -52,6 +52,9 @@ Decoder LMs, MoE, hybrid SSM/attention, ternary, diffusion LMs, and speculative 
 | `rlx-dsv41` | DeepSeek-V4.1-Flash (and the -1017 weights update) — CSA2 attention, Engram n-gram memory, hyper-connections, paged MoE | CPU, Metal, MLX, CUDA, ROCm, wgpu |
 | `rlx-eagle3` | EAGLE3 speculative-decoding draft + scheduler primitives for RLX | CPU, Metal, MLX, CUDA |
 | `rlx-flint` | Recursive Flint (40B-A2.5B coding MoE): 35 sliding (513) + 14 full-attention NoPE layers with learned per-head sinks, sigmoid top-6-of-256 router + ungated shared expert; routed experts paged from the bf16 safetensors | CPU / Metal / MLX / Vulkan / wgpu verified — parity with a torch transcription of Recursive's SGLang model on the full 80 GB checkpoint (max abs(Δlogit) 3e-4 on logits up to ~100, top-1 identical at every position, decode and chunked prefill); ~1.5 tok/s CPU decode, ~14 GB peak RSS (experts stay on disk) |
+| `rlx-voltron` | Voltron Mini (`Akahsizrr/voltron-1.2-mini`): LFM3-1.7B text model + six-module domain-gated conditional n-gram memory (3.0 B table parameters read a row at a time from the release's `.pt` files) | CPU — vs a torch transcription of `Lfm3ForCausalLM` + `VoltronNgramPLE` on the full release: logits within 5e-6 relative (one position at a time and chunked prefill; the memory itself moves them by 0.35); tiny random model 2e-6 |
+| `rlx-flung` | FLUNG (`black-forest-labs/flung-8b`, `flung`): flow-map text diffusion — a FLUX-style DiT over normalized token embeddings (gated adaLN, QK-RMSNorm, adjacent-pair RoPE, SwiGLU, self-conditioning, reference-time embedding) with a semi-autoregressive 128-token block sampler (K/V-cached clean prefix, SDE backtrack, top-p clean estimates, stable-stop) | CPU — vs a torch transcription of the release code (tiny model): denoiser 3e-7, whole generation token-identical replaying the reference's noise; real 287-tensor manifest contract; real 8B on Metal answers correctly (bf16, 14.7 GB) |
+| `rlx-zaya` | ZAYA (`Zyphra/ZAYA1-8B`, `ZAYA1.5-8B-Diffusion`, `zaya`): compressed convolutional attention (causal depthwise + grouped convs over q‖k, residual q/k paths, delayed half-values, ℓ₂ QK-norm with key temperature, partial RoPE), residual scaling, top-1 MoE of 16 experts + skip with a chained MLP router. Autoregressive decoding (the release's diffusion drafting samples the same distribution; draft heads not read) | **All 7** — verified on CPU and Metal: vs transformers' `ZayaForCausalLM` (tiny): logits 2.8e-7 / 1.8e-7, prompt + cached steps, greedy identical; real 1286-tensor manifest contract. Real weights not run (f32 expert banks ≈ 35 GB) |
 | `rlx-gemini-nano` | Gemini Nano (Chrome's on-device model, `OptGuideOnDeviceModel/*/weights.bin`) — TFLite container reader, metadata decode and manifest inspection; transformer graph not wired yet | CPU (container only) |
 | `rlx-gemma` | Gemma / Gemma 2 / 3 / 4 causal LMs for RLX (incl. `gemma4_unified` flagship checkpoints such as [jialinyyzz/humanizer](https://huggingface.co/jialinyyzz/humanizer) — `attention_k_eq_v`, per-kind RoPE bases, wider global head) | **All 7** (+CoreML) |
 | `rlx-glm` | GLM 5.1 runner (delegates to rlx-llama32; GLM-specific RoPE/RMSNorm pending) | CPU |
@@ -84,7 +87,7 @@ Decoder LMs, MoE, hybrid SSM/attention, ternary, diffusion LMs, and speculative 
 | `rlx-pplx-decider` | Perplexity pplx-decider classifiers (Qwen3.5 trunk, non-causal full attention, protocol v3) — typed questions over a state, answered in one forward pass | **All 7** wired; CPU / Metal / MLX verified — parity with Perplexity's own code on the Q8_0 GGUF (max abs(Δlogit) 4.5e-4, abs(Δp) 2.5e-5 vs the dequantized reference; abs(Δp) 4.7e-3 vs bf16), prompt byte-identical, tokens exact; images via the F16 mmproj (pixels bit-exact vs torchvision, JPEG too with `libjpeg-turbo`; logits 2-3e-4); peak 6 GB Metal / 15 GB MLX / 5 GB CPU on text |
 | `rlx-qwen3` | Qwen3 decoder LM for RLX | **All 7** (+CoreML) |
 | `rlx-qwen35` | Qwen3.5 / Qwen3.6 / Qwen3.8 hybrid trunk for RLX (+ Pestle-27B-Ternary factorized ternary GGUF, + Ternary-Bonsai-2-27B `PTQ1_0`/`PQ2_0` in a `prism.hadamard` rotated basis; reads HF `qwen3_5` dirs incl. [Cloudflare/clef](https://huggingface.co/Cloudflare/clef) and [DeepSeek-V4-Pro-Qwen3.5-9B-heretic](https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic)) | **All 7** (+CoreML) |
-| `rlx-qwen4exp` | Qwen3.8-Flash-Next (qwen4exp): PLE n-gram embeddings, GatedDeltaNet, QSA-indexed GQA, hyper-connections, 512-expert MoE, MTP draft block and a native Qwen3-VL vision tower | **All 7** (+CoreML); CPU validated |
+| `rlx-qwen4exp` | Qwen3.8-Flash-Next and Qwen4-35B-A3B (qwen4exp; Unsloth and Ora GGUFs): PLE n-gram embeddings, GatedDeltaNet, QSA-indexed GQA, hyper-connections, 512/256-expert MoE, MTP draft block and a native Qwen3-VL vision tower; Qwen4-35B-A3B logits at parity with transformers (≤1.7e-5, Metal + CPU) | **All 7** (+CoreML); CPU validated |
 | `rlx-s1` | S1-mini by Superwhisper — ASR transcript text normalization (Qwen3-0.6B topology) for RLX | **All 7** (+CoreML) |
 | `rlx-tinyllama` | TinyLlama-1.1B causal LM runner (Llama-shaped; TinyLlama/TinyLlama-1.1B-Chat-v1.0) | **All 7** (+CoreML) |
 | `rlx-translate` | On-device system machine translation — Quasar pipeline: SentencePiece + NMT | CPU |
@@ -111,6 +114,7 @@ Image/video (and audio) understanding, grounding, and computer-use agents.
 | `rlx-nemotron-omni` | Nemotron-3 Nano Omni runner (text + vision + audio) | CPU |
 | `rlx-qwen25-vl` | Qwen2.5-VL vision-language model for RLX (AIF / VLMEvalKit target) | **All 7** |
 | `rlx-qwen3-vl` | Qwen3-VL runner — **text path works** (dense or MoE LM via `rlx-qwen3`, incl. the [microsoft/AesCode](https://huggingface.co/microsoft/AesCode-8B) HTML/CSS infographic fine-tunes, 8B and 32B, and their [GGUF](https://huggingface.co/bartowski/AesCode-8B-GGUF) conversions); **vision path incomplete** — the graph emits one embedding per patch from the final layer, so a real Qwen3-VL tower (2×2 merge + deepstack `[8,16,24]`) is refused rather than mis-run. Port from `rlx-qwen35`'s `vision/`. | CPU, Metal — text path verified |
+| `rlx-molmo3` | Molmo3 (`allenai/Molmo3-4B` / `-8B`, `molmo3`): Qwen3 LM stored in OLMo's layout (fused `att_proj` / `ff_proj`, split embedding table), served to rlx-qwen3 under Qwen3 names. **Text prompts only**; ViT, pooling adapter, multi-crop processor and pointing heads not wired | CPU — vs transformers' `Molmo3ForConditionalGeneration` (tiny, release layout): logits 4.4e-7 prefill and cached decode, greedy identical; real 8B config + 733-tensor manifest contract. Real weights not run (f32 only) |
 
 ## Vision encoders, detection & segmentation
 
@@ -122,6 +126,7 @@ ViT encoders, video encoders, open-vocabulary detection, and Segment Anything.
 | `rlx-dinov2` | DINOv2 ViT encoder for RLX | **All 7** |
 | `rlx-depth-pro2` | Apple Depth Pro 2 metric monocular depth (DINOv3 multi-view encoder + DPT decoder + focal-length estimator) for RLX | **All 7** |
 | `rlx-loopmap` | LoopMap structure-from-motion (looped VGGT-Ω) with adaptive stopping and random-depth detached training for RLX | CPU, Metal, MLX, wgpu (parity, random model) |
+| `rlx-orthoslam` | OrthoSLAM ([arXiv:2612.04261](https://arxiv.org/abs/2612.04261)): georeferenced camera poses and sparse 3D landmarks from drone video, onboard IMU, relative altitude and a digital orthophoto, without a surface model — FlexGlue image-to-orthophoto matching on RLX + a sliding-window visual-inertial estimator | **All 7** |
 | `rlx-dinov3` | DINOv3 ViT (2D-axial RoPE, register tokens, LayerScale, optional gated MLP) encoder for RLX | **All 7** |
 | `rlx-grounding-dino` | Grounding DINO (IDEA-Research/grounding-dino-base) for RLX | **All 7** |
 | `rlx-neuralhash` | NeuralHash perceptual image hashing (360x360 CNN + 96x128 seed projection) for RLX | **All 7** |
@@ -167,6 +172,7 @@ BERT-family and Nomic encoders behind `RlxEmbed`, plus decoder-trunk embedders r
 | `rlx-vision` | NomicVision encoder graphs for RLX | **All 7** |
 | `rlx-embeddinggemma` | Google EmbeddingGemma-300M text embeddings on RLX (bidirectional Gemma 3 trunk + mean pool + dense head) | **All 7** (+CoreML) |
 | `rlx-jina-v5` | Jina jina-embeddings-v5-text-nano on RLX (bidirectional EuroBERT trunk + task LoRA + last-token pooling) | **All 7** (+CoreML) |
+| `rlx-wemm` | WeMM-Embedding-Omni dense checkpoints (`tencent/WeMM-Embedding-Omni-0.9B` / 3B / 5B / 9B, `qwen3_5`): embedding = final-norm Qwen3.5 hidden state at the `<embedding>` token, bf16 pooling + Matryoshka widths. Text inputs only; image, video and audio rows are not wired | **All 7** — verified on CPU and Metal: vs transformers' `Qwen3_5TextModel` (f32) on the real 0.9B: hidden 1.7–3.1e-5 relative, pooled cosine > 0.9999 at every width, ids identical |
 | `rlx-deberta` | DeBERTa v1 and DeBERTa-v2/v3 encoders on RLX (disentangled relative attention; EdgeCoder-31M / -Multilingual-61M, sequence / token classifiers, RTD head), fine-tuning, `.rlxp` export | CPU, Metal, MLX, wgpu, CUDA verified |
 
 ## Text processing (NLP)
@@ -194,6 +200,7 @@ Rectified-flow / diffusion image and image-to-3D, plus flow reward alignment.
 | `rlx-genmoji` | Open Genmoji for RLX: local-LM prompt rewrite + FLUX.1 [dev] emoji LoRA + transparent sticker output | **All 7** |
 | `rlx-trellis2` | Microsoft TRELLIS.2-4B image-to-3D (flow-matching DiTs + sparse-3D-conv VAEs + dual-grid mesh extraction) native port for RLX | **All 7** |
 | `rlx-upscale` | Single-image super-resolution — ESRGAN / Compact / SPAN / SPANV2 / PLKSR / RealPLKSR / SAFMN / RealCUGAN efficient CNNs and OmniSR / SwinIR / Swin2SR / HAT / DRCT / DAT / MambaIRv2 transformers, with tiled low-memory inference | **All 7** (+CoreML) |
+| `rlx-taa` | Learned temporal anti-aliasing: a small U-Net that steers a TAA resolve per pixel (3×3 reconstruction filter, history clip width, blend), trained on rendered sequences and exported as a WGSL shader through `rlx-bake` | CPU, Metal, wgpu |
 
 ## OCR & document understanding
 
@@ -223,6 +230,7 @@ Whisper, transducers, CTC, Conformers, and speech LMs.
 | `rlx-moonshine` | Useful Sensors Moonshine English ASR (enc–dec, raw 16 kHz PCM) — runnable | **All 7** (+CoreML) |
 | `rlx-moonshine-streaming` | Moonshine v2 streaming ASR (tiny / small / medium) on RLX — sliding-window encoder, Moonshine decoder | **All 7** (+CoreML) |
 | `rlx-cohere-asr` | Cohere Transcribe 2 (`cohere_asr_v2`: cohere-transcribe-2.0-nano 450M, cohere-transcribe-2.0 2.1B) — Conformer encoder + Transformer decoder, 14 languages, word-timestamp heads | CPU, Metal, MLX (parity) |
+| `rlx-odesa` | Odesa-1 Pro (`SperoAI/odesa-1-pro`, `sovereignai_transcribe`): Whisper-large-v3 encoder on whole 30 s windows + 2-layer projector (4 frames → 1 row) + Gemma-4-26B-A4B MoE LM over the spliced audio rows | **All 7** — verified on CPU and Metal: vs transformers' `WhisperEncoder` / `Gemma4TextModel` / `WhisperFeatureExtractor` on a tiny random checkpoint (MoE, k_eq_v, proportional RoPE, sliding + full layers, two windows): audio rows 1e-5, logits 1.3e-5, greedy decode identical. Real weights not run (~110 GB as f32) |
 | `rlx-asr` | Native RLX streaming Conformer ASR (GGUF weights: encoder, AED, CTC, FSTs) | **All 7** (+CoreML) |
 | `rlx-citrinet` | NeMo Citrinet 1D-conv CTC ASR on RLX — config + CTC greedy decode | CPU |
 | `rlx-conformer-ctc` | NVIDIA NeMo Conformer-CTC ASR (e.g. stt_en_conformer_ctc_small) on RLX, loaded natively from .nemo | **All 7** (+CoreML) |
@@ -309,6 +317,7 @@ Flow/diffusion music and general audio generation.
 | Crate | Description | Backends |
 |---|---|---|
 | `rlx-ace-step` | ACE-Step music generation (flow-matching DiT) on RLX — config + SD3-shift flow scheduler | CPU |
+| `rlx-magenta-rt` | Magenta RealTime 3 (`google/magenta-realtime-3`, live accompaniment, 48 kHz stereo): MusicCoCa style model (text / audio → 12 tokens, read from the release's TFLite files), SpectroStream codec, 2.3 B depthformer streamed per 40 ms frame with K/V caches; text → music and role-conditioned accompaniment of an input track | **All 7** — verified on CPU and Metal: vs the release's MLX / LiteRT code in f32: MusicCoCa ≤ 3.4e-6 (tokens equal), codec codes 480/480, depthformer whole-clip ≤ 2e-6 and streaming ≤ 2.5e-6 over 70 frames |
 | `rlx-heartmula` | HeartMula music generation on RLX — codec-token LM config + RVQ delay pattern + duration control | CPU |
 | `rlx-stable-audio` | Stable Audio Open (rectified-flow DiT) on RLX — config + RF timestep-shift sampler schedule | CPU |
 
@@ -333,6 +342,7 @@ RVQ / FSQ / VAE codecs and speech tokenizers.
 | `rlx-liquid-codec` | LiquidAI LiquidCodec (Liquid-Codec): 24 kHz speech ↔ 12 × 12.5 Hz GFSQ tokens — STFT front end, causal LFM3 encoder and decoder as rlx graphs, streaming encode and decode | **All 7** + CoreML verified (CPU arm64/x86, Metal, MLX, wgpu, Vulkan, CUDA, ROCm) — vs LiquidAI's own modeling code: codes identical (600/600, also chunked and streamed), decoded audio within 8e-6 (CUDA with TF32 off), streaming = whole-clip; streaming per 80 ms frame (encode / decode): 1.6 / 1.5 ms CUDA, 2.3 / 3.1 ms Mac CPU, 3.1 / 4.9 ms Metal, 7.4 / 5.8 ms x86 CPU; 10-min stream at RTF 0.09, 0.72 GB |
 | `rlx-mimi` | Kyutai Mimi neural audio codec (12.5 Hz, 24 kHz) for RLX | **All 7** |
 | `rlx-nanocodec` | NVIDIA NanoCodec (nvidia/nemo-nano-codec) FSQ codec for RLX — multi-backend causal HiFi-GAN decoder | **All 7** |
+| `rlx-qwen-svg` | Qwen-SVG CodeAudio for RLX: the reference MDCT decoder, sample for sample, and an encoder | Host (no runtime); LM not released |
 | `rlx-snac` | SNAC multi-scale neural audio codec (hubertsiuzdak/snac) for RLX — multi-backend | **All 7** |
 | `rlx-speechtokenizer` | SpeechTokenizer (fnlp/SpeechTokenizer) RVQ speech codec for RLX — multi-backend | **All 7** |
 | `rlx-tsac` | Fabrice Bellard TSAC very-low-bitrate audio codec (44.1 kHz) for RLX | **All 7** |
@@ -404,7 +414,7 @@ Fine-tuning / from-scratch training harnesses (not counted in the model total ab
 
 | Crate | Description | Backends |
 |---|---|---|
-| `rlx-autohebb` | AutoHebb ([arXiv:2610.40757](https://arxiv.org/abs/2610.40757)) — meta-learned neuromodulated 3-factor Hebbian networks that learn inside an episode; transitive inference at the paper's accuracy (AH-2NM 0.986 critical pairs) (unpublished) | CPU |
+| `rlx-autohebb` | AutoHebb ([arXiv:2610.40757](https://arxiv.org/abs/2610.40757)) — meta-learned neuromodulated 3-factor Hebbian networks that learn inside an episode; transitive inference at the paper's accuracy (AH-2NM 0.986 critical pairs) (unpublished) | **All 7** — verified on CPU |
 | `rlx-qwen3-tts-train` | RLX MLX/Metal LoRA training for Qwen3-TTS talker (JFK custom voice) | CPU, Metal, MLX, CUDA |
 | `rlx-tiny` | Train a small nanoGPT-style LLM from scratch on TinyStories — a showcase of the RLX rlx! DSL + autodiff training flow (unpublished) | CPU, Metal |
 | `rlx-tinystories` | Train a small nanoGPT-style LLM from scratch on TinyStories — a showcase of the RLX rlx! DSL + autodiff training flow (unpublished) | CPU, Metal, CUDA (ROCm, Vulkan wired; `examples/device_parity.rs`) |

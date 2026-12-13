@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Useful Sensors Moonshine English ASR for RLX.
 //!
 //! Encoder–decoder Transformer (`MoonshineForConditionalGeneration`) over raw

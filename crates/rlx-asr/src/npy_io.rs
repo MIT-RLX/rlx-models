@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+// Copyright (C) 2026 RLX contributors. GPLv3.
 
 //! Minimal `.npy` / `.npz` readers for ASR weight packing.
 

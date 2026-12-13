@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Runs `act.hex` (`fpga_vectors`) through `dpdf_act`, one job per cycle, and compares
 // every result with the core's `tanh_q15` / `sigmoid_q15`.

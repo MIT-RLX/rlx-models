@@ -176,4 +176,4 @@ just test-deepdream-weights           # .pth == Hub safetensors, bit for bit
 
 ## License
 
-GPL-3.0-only. © 2026 Eugene Hauptmann, Nataliya Kosmyna.
+GPL-3.0-only. © 2026 RLX contributors.

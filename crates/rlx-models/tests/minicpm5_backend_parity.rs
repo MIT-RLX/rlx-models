@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // CPU vs every available backend on a MiniCPM5-shaped synthetic llama32 graph.
 //
@@ -97,7 +97,7 @@ fn run_last_logits(device: Device) -> Vec<f32> {
         build_llama32_graph_sized_last_logits(&cfg, &mut wm, 1, 4, false).expect("build");
     let mut compiled = compile_support::compile_llama32_prefill(device, graph, params);
     let ids = vec![1.0f32, 2.0, 3.0, 4.0];
-    let outs = compiled.run(&[("input_ids", &ids), ("last_token_idx", &[3.0f32])]);
+    let outs = compiled.run(&[("input_ids", &ids)]);
     outs[0].to_vec()
 }
 

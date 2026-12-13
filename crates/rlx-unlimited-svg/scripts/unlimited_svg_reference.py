@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Reference fixtures for baidu/Unlimited-SVG from the checkpoint's own
 # modeling code (transformers 4.46.3, float32; --device auto|cpu|mps|cuda).

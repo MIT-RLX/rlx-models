@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Audio front-end for VibeVoice-ASR — mirrors VibeASR.cpp `utils/audio_io.h`:
 // mono float32 at 24 kHz, linear resample, and RMS normalization to −25 dBFS.

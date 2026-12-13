@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Optional multiplexer over per-model binaries (`rlx-qwen3`, `rlx-flux2`, …).
 // Prefer the per-crate binary when you only need one family — faster to build.

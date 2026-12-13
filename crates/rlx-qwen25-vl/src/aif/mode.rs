@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 /// AIF token-dynamics source (matches `RLX_AIF_DYNAMICS` in HF reference scripts).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

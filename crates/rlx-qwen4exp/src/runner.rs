@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -232,8 +232,12 @@ pub struct Qwen4ExpRunner {
 
 impl Qwen4ExpRunner {
     /// Open a GGUF (single file or the first shard of a split) and compile it.
+    /// An HF safetensors directory goes to [`Self::open_hf`].
     pub fn open(path: impl AsRef<Path>, opts: RunnerOptions) -> Result<Self> {
         let path = path.as_ref();
+        if is_hf_dir(path) {
+            return Self::open_hf(path, opts);
+        }
         let cfg = Qwen4ExpConfig::from_gguf_path(path)
             .with_context(|| format!("qwen4exp: reading metadata from {path:?}"))?;
         Self::open_with_config(path, cfg, opts)
@@ -247,62 +251,9 @@ impl Qwen4ExpRunner {
         opts: RunnerOptions,
     ) -> Result<Self> {
         let path = path.as_ref();
-        let cap = Self::resolve_cap(&cfg, &opts)?;
-        let scan = opts.scan.unwrap_or(ScanState::Portable);
-
-        let mut me = {
-            let mut loader =
-                open_trunk(path).with_context(|| format!("qwen4exp: opening {path:?}"))?;
-            let embed_host = if opts.host_embed {
-                let (emb, shape) = loader
-                    .take(EMBED_KEY)
-                    .with_context(|| format!("qwen4exp: loading host {EMBED_KEY}"))?;
-                if shape != [cfg.vocab_size, cfg.hidden_size] {
-                    bail!(
-                        "qwen4exp: {EMBED_KEY} has shape {shape:?}, expected [{}, {}]",
-                        cfg.vocab_size,
-                        cfg.hidden_size
-                    );
-                }
-                Some(emb)
-            } else {
-                None
-            };
-            let built = Self::build(
-                &cfg,
-                loader.as_mut(),
-                opts.packed,
-                cap,
-                1,
-                scan,
-                opts.host_embed,
-            )?;
-            let mut r = Self::assemble(cfg, &opts, cap, built, 1)?;
-            r.embed_host = embed_host;
-            r
-        };
-
-        if opts.prefill_chunk > 1 {
-            // A fresh loader: building a graph consumes the weights out of its
-            // source, and these are two independent graphs.
-            let mut loader = open_trunk(path)
-                .with_context(|| format!("qwen4exp: re-opening {path:?} for prefill"))?;
-            let chunk = opts.prefill_chunk;
-            let (model, layout) = Self::build(
-                &me.cfg,
-                loader.as_mut(),
-                opts.packed,
-                cap,
-                chunk,
-                scan,
-                opts.host_embed,
-            )?;
-            me.prefill = Some(Graph {
-                compiled: compile_built(model, opts.device)?,
-                chunk,
-            });
-            me.prefill_layout = Some(layout);
-        }
+        let mut me = Self::open_built(cfg, &opts, &|| {
+            open_trunk(path).with_context(|| format!("qwen4exp: opening {path:?}"))
+        })?;
 
         // The table is 11.5–28 GB and only n_heads rows are wanted per step,
         // so it is never a graph parameter — attach a lazy or RAM-resident
@@ -332,6 +283,102 @@ impl Qwen4ExpRunner {
                     }
                 }
             }
+        }
+        Ok(me)
+    }
+
+    /// An HF safetensors directory (`model_type = qwen4_moe`, e.g.
+    /// `Qwen/Qwen4-35B-A3B` and its fine-tunes), read through
+    /// [`crate::hf::HfQwen4Loader`] so the graphs are the ones its GGUF
+    /// conversion would build. The n-gram table is read row by row from the
+    /// checkpoint's shards ([`crate::hf::HfPleRows`]).
+    ///
+    /// The experts stay resident, widened to f32 — this path has no paging,
+    /// so it suits checkpoints that fit in memory that way.
+    pub fn open_hf(dir: impl AsRef<Path>, opts: RunnerOptions) -> Result<Self> {
+        let dir = dir.as_ref();
+        let cfg = crate::hf::hf_config(dir)
+            .with_context(|| format!("qwen4exp: reading the HF config in {dir:?}"))?;
+        let opts = RunnerOptions {
+            packed: false,
+            ..opts
+        };
+        let mut me = Self::open_built(cfg, &opts, &|| {
+            let cfg = crate::hf::hf_config(dir)?;
+            Ok(Box::new(crate::hf::HfQwen4Loader::open(dir, &cfg)?))
+        })?;
+        if let Some(&layer) = me.cfg.ple_layers.first()
+            && !me.ple_modules.is_empty()
+        {
+            me.ple = Some(Box::new(crate::hf::HfPleRows::open(
+                dir,
+                layer,
+                me.cfg.ple_head_dim,
+            )?));
+        }
+        Ok(me)
+    }
+
+    /// The decode graph, and the chunked-prefill one when asked for, each
+    /// built from a fresh loader: building consumes the weights out of it.
+    fn open_built(
+        cfg: Qwen4ExpConfig,
+        opts: &RunnerOptions,
+        open_loader: &dyn Fn() -> Result<Box<dyn rlx_core::weight_loader::WeightLoader>>,
+    ) -> Result<Self> {
+        let cap = Self::resolve_cap(&cfg, opts)?;
+        let scan = opts.scan.unwrap_or(ScanState::Portable);
+
+        let mut me = {
+            let mut loader = open_loader()?;
+            let embed_host = if opts.host_embed {
+                let (emb, shape) = loader
+                    .take(EMBED_KEY)
+                    .with_context(|| format!("qwen4exp: loading host {EMBED_KEY}"))?;
+                if shape != [cfg.vocab_size, cfg.hidden_size] {
+                    bail!(
+                        "qwen4exp: {EMBED_KEY} has shape {shape:?}, expected [{}, {}]",
+                        cfg.vocab_size,
+                        cfg.hidden_size
+                    );
+                }
+                Some(emb)
+            } else {
+                None
+            };
+            let built = Self::build(
+                &cfg,
+                loader.as_mut(),
+                opts.packed,
+                cap,
+                1,
+                scan,
+                opts.host_embed,
+            )?;
+            let mut r = Self::assemble(cfg, opts, cap, built, 1)?;
+            r.embed_host = embed_host;
+            r
+        };
+
+        if opts.prefill_chunk > 1 {
+            // A fresh loader: building a graph consumes the weights out of its
+            // source, and these are two independent graphs.
+            let mut loader = open_loader().context("qwen4exp: re-opening for prefill")?;
+            let chunk = opts.prefill_chunk;
+            let (model, layout) = Self::build(
+                &me.cfg,
+                loader.as_mut(),
+                opts.packed,
+                cap,
+                chunk,
+                scan,
+                opts.host_embed,
+            )?;
+            me.prefill = Some(Graph {
+                compiled: compile_built(model, opts.device)?,
+                chunk,
+            });
+            me.prefill_layout = Some(layout);
         }
         Ok(me)
     }
@@ -777,6 +824,14 @@ impl LmRunner for Qwen4ExpRunner {
 fn path_str(p: &Path) -> Result<&str> {
     p.to_str()
         .ok_or_else(|| anyhow::anyhow!("qwen4exp: {p:?} is not valid UTF-8"))
+}
+
+/// An HF checkpoint directory: a `config.json` beside safetensors weights.
+fn is_hf_dir(path: &Path) -> bool {
+    path.is_dir()
+        && path.join("config.json").is_file()
+        && (path.join("model.safetensors.index.json").is_file()
+            || path.join("model.safetensors").is_file())
 }
 
 /// The trunk's weights, without the n-gram table.

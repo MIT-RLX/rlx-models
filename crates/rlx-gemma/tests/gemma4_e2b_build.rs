@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // GPLv3 — see repository LICENSE.
 
 //! Graph-build integration test for the Gemma 4 E2B mobile QAT checkpoint.

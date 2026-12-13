@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 # GPLv3 — see repository LICENSE.
 """Inspect and dump references for google/gemma-4-E2B-it-qat-mobile-transformers.
 

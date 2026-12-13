@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+// Copyright (C) 2026 RLX contributors. GPLv3.
 
 //! Streaming Conformer encoder — chunk 64 / lookahead 16, 28 layers.
 //!

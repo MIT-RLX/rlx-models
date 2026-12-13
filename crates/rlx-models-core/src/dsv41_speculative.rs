@@ -25,8 +25,8 @@ use crate::dsv41::DeepseekV41Spec;
 use crate::dsv41_chunk::build_deepseek_v41_chunk;
 use crate::dsv41_decode::{V41ChunkPlan, V41DecodeCache};
 use crate::dsv41_dspark::{
-    build_v41_dspark_markov_step, build_v41_dspark_seed, build_v41_dspark_step, dspark_draft_ids,
-    names as dnames,
+    build_v41_dspark_markov_step, build_v41_dspark_seed_at, build_v41_dspark_step,
+    dspark_draft_ids, names as dnames,
 };
 use crate::dsv41_graph::V41Inputs;
 use crate::weight_loader::WeightLoader;
@@ -115,6 +115,12 @@ impl SpeculativeDecoder {
         self.stats
     }
 
+    /// Each stage's ring, `[rows, head_dim]` oldest first.
+    #[doc(hidden)]
+    pub fn rings_for_test(&self) -> &[Vec<f32>] {
+        &self.rings
+    }
+
     fn compile(&self, g: rlx_ir::graph::Graph, p: &HashMap<String, Vec<f32>>) -> CompiledGraph {
         let mut s = Session::new(self.device).compile_with(g, &self.opts);
         for (n, d) in p {
@@ -133,8 +139,6 @@ impl SpeculativeDecoder {
         main_hidden: &[f32],
         seq: usize,
     ) -> Result<()> {
-        let mut packed = HashMap::new();
-        let (g, params, names) = build_v41_dspark_seed(&self.spec, weights, seq, &mut packed)?;
         let want = seq * self.spec.dim * self.spec.dspark_target_layer_ids.len();
         if main_hidden.len() != want {
             bail!(
@@ -142,9 +146,29 @@ impl SpeculativeDecoder {
                 main_hidden.len()
             );
         }
-        let out = self
-            .compile(g, &params)
-            .run(&[("main_hidden", main_hidden)]);
+        // A draft at position `p` attends over the ring's positions before `p`
+        // and contributes `p` itself. Drafting starts at the prompt's last
+        // position, so the ring holds every prompt position but that one.
+        self.rings = vec![Vec::new(); self.spec.n_mtp_layers];
+        self.extend_rings(weights, main_hidden, 0, seq.saturating_sub(1))
+    }
+
+    /// Append the ring entries of `rows` main-model positions from `start`
+    /// (`main_hidden` holds at least `rows` rows), keeping `window_size` each.
+    fn extend_rings(
+        &mut self,
+        weights: &mut dyn WeightLoader,
+        main_hidden: &[f32],
+        start: usize,
+        rows: usize,
+    ) -> Result<()> {
+        if rows == 0 {
+            return Ok(());
+        }
+        let d = self.spec.dim * self.spec.dspark_target_layer_ids.len();
+        let mut packed = HashMap::new();
+        let (g, params, names) =
+            build_v41_dspark_seed_at(&self.spec, weights, start, rows, &mut packed)?;
         if names.len() != self.spec.n_mtp_layers {
             bail!(
                 "deepseek_v41 dspark: seed produced {} rings for {} stages",
@@ -152,7 +176,17 @@ impl SpeculativeDecoder {
                 self.spec.n_mtp_layers
             );
         }
-        self.rings = out;
+        let out = self
+            .compile(g, &params)
+            .run(&[("main_hidden", &main_hidden[..rows * d])]);
+        let cap = self.spec.window_size * self.spec.head_dim;
+        for (ring, new) in self.rings.iter_mut().zip(out) {
+            ring.extend_from_slice(&new);
+            if ring.len() > cap {
+                let drop = ring.len() - cap;
+                ring.drain(..drop);
+            }
+        }
         Ok(())
     }
 
@@ -174,6 +208,13 @@ impl SpeculativeDecoder {
         let vocab = self.spec.vocab_size;
         let cache_len = pos.min(self.spec.window_size.saturating_sub(1));
 
+        if let Some(r) = self.rings.iter().find(|r| r.len() < cache_len * hd) {
+            bail!(
+                "deepseek_v41 dspark: drafting at position {pos} needs {cache_len} ring rows, \
+                 the ring holds {}",
+                r.len() / hd
+            );
+        }
         let mut packed = HashMap::new();
         let (g, params, _) =
             build_v41_dspark_step(&self.spec, weights, pos, cache_len, &mut packed)?;
@@ -371,6 +412,10 @@ impl SpeculativeDecoder {
 
         history.extend_from_slice(committed);
         let d = self.spec.dim * self.spec.dspark_target_layer_ids.len();
+        // The draft step put `start − 1` in the rings and the next one adds the
+        // last committed position, so the committed positions before it join
+        // here.
+        self.extend_rings(weights, &final_pass.main_hidden, start, m - 1)?;
         state.pos = start + m - 1;
         state.token = committed[m - 1];
         state.next_logits = final_pass.logits[(m - 1) * vocab..m * vocab].to_vec();

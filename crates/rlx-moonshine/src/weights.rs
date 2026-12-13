@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //! Checkpoint key prefixes for HF Moonshine safetensors.
 
 use rlx_core::weight_map::WeightMap;

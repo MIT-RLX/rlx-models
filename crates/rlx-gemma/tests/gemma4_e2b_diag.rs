@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // GPLv3 — see repository LICENSE.
 //! Layer-wise bisection of the E2B CPU forward vs HF hidden states.
 

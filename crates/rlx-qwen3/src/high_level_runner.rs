@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -235,7 +235,13 @@ impl Qwen3RunnerBuilder {
         // LM-head — moving it off the dense F32 sgemm onto the fast F16
         // `gemv_f16w_splitk` (the lm_head is ~16% of packed decode). Respects an
         // explicit override.
-        auto_metal_env(device, "RLX_QWEN3_F16_WEIGHTS", true);
+        //
+        // Not under a number format (`RLX_NUMBER_FORMAT`, `--number-format`):
+        // the caller asked for those numerics, and F16 storage overrode them —
+        // an f32 checkpoint served at ~1e-2 from its float64 reference in both
+        // f32 and f64 (prefill 8e-2), against 3.9e-4 / 1.7e-6 without it.
+        let number_format = rlx_ir::env::var("RLX_NUMBER_FORMAT").is_some();
+        auto_metal_env(device, "RLX_QWEN3_F16_WEIGHTS", !number_format);
         // Flash-decoding (split-KV) attention on Metal: the base m=1 SDPA kernel
         // launches only batch*heads (~16) threadgroups → occupancy-starved
         // (attention is ~46% of packed decode). Split KV into ~64-key partitions

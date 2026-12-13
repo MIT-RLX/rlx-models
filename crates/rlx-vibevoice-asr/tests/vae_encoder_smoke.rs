@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! Smoke test: the ConvNeXt VAE encoder graph (strided causal convs + ConvNeXt
 //! blocks + head conv + SpeechConnector) with a tiny synthetic weight set,

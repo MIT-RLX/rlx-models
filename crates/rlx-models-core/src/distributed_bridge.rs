@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 // GPLv3 — see the workspace license header.
 
 //! **Model-side bridge** to the model-agnostic `rlx-distributed` API. This is

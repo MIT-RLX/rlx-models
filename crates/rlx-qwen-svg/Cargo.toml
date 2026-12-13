@@ -1,0 +1,21 @@
+[package]
+name = "rlx-qwen-svg"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Qwen-SVG CodeAudio for RLX: the reference MDCT decoder, sample for sample, and an encoder"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+
+[[bin]]
+name = "rlx-qwen-svg"
+path = "src/bin/rlx_qwen_svg.rs"
+
+[lints]
+workspace = true

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! Export the SpeechTokenizer decoder as an `.rlxp` package rlx runs alone,
 //! through the one exporter ([`rlx_core::export`]): codes `[codebooks,

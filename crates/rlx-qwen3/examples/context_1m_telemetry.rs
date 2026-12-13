@@ -424,6 +424,7 @@ fn main() -> anyhow::Result<()> {
             ef_construction,
             m: hm,
             m0: hm * 2,
+            ..Default::default()
         },
     );
 

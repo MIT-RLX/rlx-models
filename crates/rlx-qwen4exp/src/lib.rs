@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -149,6 +149,7 @@ pub mod decode;
 pub mod flow;
 pub mod gdn;
 pub mod hc;
+pub mod hf;
 pub mod indexer;
 pub mod merged;
 pub mod moe;

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -3733,7 +3733,9 @@ impl Qwen35Runner {
         let mut next_tokens = if trunk_is_hidden && opts.greedy {
             crate::trace::log_lm_head_path("host_greedy");
             step_timer.time_lm(|| self.argmax_batch_from_hidden(&trunk))?
-        } else if trunk_is_hidden && sample_lm_cap(&opts, self.lm_vocab_size()) < self.lm_vocab_size() {
+        } else if trunk_is_hidden
+            && sample_lm_cap(&opts, self.lm_vocab_size()) < self.lm_vocab_size()
+        {
             crate::trace::log_lm_head_path("host_sample");
             step_timer.time_lm(|| self.sample_batch_from_hidden(&trunk, opts, &row_gen_count))?
         } else {
@@ -7231,7 +7233,10 @@ fn snapshot_within_cap(snap: PrefixSnapshot) -> Option<PrefixSnapshot> {
         .layers
         .iter()
         .map(|l| match l {
-            Qwen35LayerState::Linear { conv_state, ssm_state } => conv_state.len() + ssm_state.len(),
+            Qwen35LayerState::Linear {
+                conv_state,
+                ssm_state,
+            } => conv_state.len() + ssm_state.len(),
             Qwen35LayerState::FullAttn { past_k, past_v, .. } => past_k.len() + past_v.len(),
         })
         .sum();
@@ -7267,7 +7272,8 @@ mod reuse_chunk_tests {
             assert_eq!(c.iter().sum::<usize>(), n, "{n}: {c:?}");
             assert!(c.iter().all(|&s| s >= 2 && s <= 256), "{n}: {c:?}");
             assert!(
-                c.iter().all(|s| [256, 128, 64, 32, 16, 8, 4, 3, 2].contains(s)),
+                c.iter()
+                    .all(|s| [256, 128, 64, 32, 16, 8, 4, 3, 2].contains(s)),
                 "{n}: {c:?}"
             );
         }

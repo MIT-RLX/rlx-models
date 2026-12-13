@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Decode-only parity fixture for NVIDIA NanoCodec (nvidia/nemo-nano-codec-22khz-*).
 # Transcribes NeMo's verbatim forward math (audio_codec_modules.py + common/parts

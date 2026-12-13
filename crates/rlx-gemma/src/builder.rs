@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -677,6 +677,7 @@ pub fn build_gemma_graph_sized_packed_ext(
     use rlx_ir::{DType, NodeId, Shape};
 
     validate_cfg(cfg)?;
+    refuse_moe_packed(cfg)?;
 
     // gemma-3n: 4-stream AltUp + Laurel wrapper needs a dedicated graph shape.
     // Prefill-only; ignores the packed/kv/last-token knobs (mlx-affine is F32).
@@ -1075,7 +1076,6 @@ pub fn build_gemma_graph_sized_packed_ext(
         let lp = format!("model.layers.{layer}");
         let layer_dh = cfg.layer_head_dim(layer);
         let layer_kv = cfg.layer_num_kv_heads(layer);
-        let layer_nrot = cfg.layer_n_rot(layer);
         let q_dim = nh * layer_dh;
         let kv_dim = layer_kv * layer_dh;
         let group = nh / layer_kv;
@@ -1307,6 +1307,7 @@ pub fn build_gemma_graph_sized_packed_ext(
         } else {
             (cos_id, sin_id)
         };
+        let layer_nrot = crate::rope::kernel_n_rot(cfg, layer, global_cos.is_some());
         let q_rope = g.rope_n(q, layer_cos, layer_sin, layer_dh, layer_nrot);
         // E2B KV sharing: shared layers reuse the stored same-type (post-norm,
         // post-RoPE) K and (post-v_norm) V; fresh layers RoPE their own K and,
@@ -1884,6 +1885,7 @@ pub fn build_gemma_decode_graph_sized_packed_ext(
     use rlx_ir::{DType, NodeId, Shape};
 
     validate_cfg(cfg)?;
+    refuse_moe_packed(cfg)?;
     if batch != 1 {
         return Err(anyhow!("gemma packed decode requires batch=1"));
     }
@@ -2118,7 +2120,6 @@ pub fn build_gemma_decode_graph_sized_packed_ext(
         let lp = format!("model.layers.{layer}");
         let layer_dh = cfg.layer_head_dim(layer);
         let layer_kv = cfg.layer_num_kv_heads(layer);
-        let layer_nrot = cfg.layer_n_rot(layer);
         let q_dim = nh * layer_dh;
         let kv_dim = layer_kv * layer_dh;
         let group = nh / layer_kv;
@@ -2335,6 +2336,7 @@ pub fn build_gemma_decode_graph_sized_packed_ext(
         } else {
             (rope_cos, rope_sin)
         };
+        let layer_nrot = crate::rope::kernel_n_rot(cfg, layer, global_cos_in.is_some());
         let q_rope = g.rope_n(q, layer_cos, layer_sin, layer_dh, layer_nrot);
         // E2B KV sharing: a shared layer reuses the last fresh same-type layer's
         // full (post-cache) K/V — no own RoPE/concat. Its `past_k_{L}`/cache slot
@@ -3417,6 +3419,20 @@ fn repeat_kv_packed(
         }
     }
     g.concat_(pieces, last_ax)
+}
+
+/// The packed builders have no Gemma 4 MoE layer: they would run the dense
+/// `mlp` alone and skip the routed experts, which yields finite, wrong logits.
+/// MoE checkpoints go through the flow builders ([`crate::flow::GemmaFlow`]).
+fn refuse_moe_packed(cfg: &GemmaConfig) -> Result<()> {
+    if cfg.is_moe() {
+        return Err(anyhow!(
+            "gemma: the packed builders have no MoE layer ({} experts); \
+             load this checkpoint unpacked",
+            cfg.num_experts
+        ));
+    }
+    Ok(())
 }
 
 fn validate_cfg(cfg: &GemmaConfig) -> Result<()> {

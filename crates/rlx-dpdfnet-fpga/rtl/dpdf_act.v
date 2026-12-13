@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Activation unit: `rlx_dpdfnet_core::fixed::{tanh_q15, sigmoid_q15}`, bit for bit. `x` at
 // scale 2^-q in, Q15 out; one job per cycle, results 3 cycles later in order. The table is

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -480,6 +480,16 @@ fn split_u32(v: &MetaValue) -> Option<u32> {
 /// Other parts of the same multi-file GGUF split in `path`'s directory (sorted by `split.no`).
 ///
 /// Reads headers only: a shard of a large split is tens of GB.
+/// `Model-Q4-00001-of-00003.gguf` → `Model-Q4`; `None` when the name does not
+/// follow llama.cpp's `-NNNNN-of-NNNNN.gguf` split naming.
+fn split_stem(path: &Path) -> Option<&str> {
+    let name = path.file_name()?.to_str()?.strip_suffix(".gguf")?;
+    let (head, count) = name.rsplit_once("-of-")?;
+    let (stem, no) = head.rsplit_once('-')?;
+    let digits = |s: &str| s.len() == 5 && s.bytes().all(|b| b.is_ascii_digit());
+    (digits(no) && digits(count)).then_some(stem)
+}
+
 pub fn gguf_split_siblings(path: &Path) -> Result<Option<Vec<PathBuf>>> {
     let raw = GgufFile::header_from_path(path).with_context(|| format!("opening GGUF {path:?}"))?;
     let count = raw
@@ -491,8 +501,19 @@ pub fn gguf_split_siblings(path: &Path) -> Result<Option<Vec<PathBuf>>> {
         return Ok(None);
     }
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
+    // Two split sets in one directory (two quants of one model, say) share
+    // `split.count`; only the file stem tells them apart. And `path` goes
+    // first, so it keeps its own `split.no` through the dedup below.
+    let stem = split_stem(path);
+    let mut candidates = vec![path.to_path_buf()];
+    candidates.extend(
+        list_gguf_files_in_dir(dir)?
+            .into_iter()
+            .filter(|c| c.file_name() != path.file_name())
+            .filter(|c| stem.is_none() || split_stem(c) == stem),
+    );
     let mut parts: Vec<(u32, PathBuf)> = Vec::new();
-    for candidate in list_gguf_files_in_dir(dir)? {
+    for candidate in candidates {
         let other = GgufFile::header_from_path(&candidate)
             .with_context(|| format!("opening split candidate {candidate:?}"))?;
         let other_count = other
@@ -635,6 +656,55 @@ pub fn gguf_split_hint(path: &Path) -> Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn split_stem_follows_llama_cpp_naming() {
+        let s = |n: &str| split_stem(Path::new(n)).map(str::to_string);
+        assert_eq!(
+            s("/w/M-2.6bpw-00001-of-00002.gguf").as_deref(),
+            Some("M-2.6bpw")
+        );
+        assert_eq!(s("M-00002-of-00012.gguf").as_deref(), Some("M"));
+        assert_eq!(s("M-Q4_K_M.gguf"), None);
+        assert_eq!(s("M-1-of-2.gguf"), None);
+    }
+
+    /// Two quants of one model split into one directory share `split.count`.
+    /// Each shard must resolve to its own set — the lookup used to keep the
+    /// first file of each `split.no` in directory order, so opening one quant
+    /// silently loaded the other.
+    #[test]
+    fn split_siblings_keep_two_quants_in_one_directory_apart() {
+        let dir = tempfile::tempdir().unwrap();
+        for quant in ["A-2.6bpw", "A-3.5bpw"] {
+            for no in 0..2u16 {
+                let mut w = rlx_gguf::GgufWriter::new();
+                w.set_arch("qwen4exp");
+                w.set_meta("split.no", MetaValue::U16(no));
+                w.set_meta("split.count", MetaValue::U16(2));
+                w.write_to_path(
+                    dir.path()
+                        .join(format!("{quant}-0000{}-of-00002.gguf", no + 1)),
+                )
+                .unwrap();
+            }
+        }
+        for quant in ["A-2.6bpw", "A-3.5bpw"] {
+            let first = dir.path().join(format!("{quant}-00001-of-00002.gguf"));
+            let parts = gguf_split_siblings(&first).unwrap().unwrap();
+            let names: Vec<_> = parts
+                .iter()
+                .map(|p| p.file_name().unwrap().to_str().unwrap().to_string())
+                .collect();
+            assert_eq!(
+                names,
+                [
+                    format!("{quant}-00001-of-00002.gguf"),
+                    format!("{quant}-00002-of-00002.gguf")
+                ]
+            );
+        }
+    }
 
     #[test]
     fn embed_arch_list_includes_bert_and_nomic() {

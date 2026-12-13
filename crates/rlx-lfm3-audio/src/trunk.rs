@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -201,15 +201,26 @@ pub struct StepState {
     pub sizes: Vec<usize>,
 }
 
-struct Layerer<'s> {
+/// Carried state a step graph reads and returns: `(input name, elements,
+/// output node)`, in output order.
+pub type StateOut = Vec<(String, usize, NodeId)>;
+
+/// Extra work after layer `i` of a step graph (an add-on module that writes
+/// into the residual stream): given the layer's output, return what the next
+/// layer reads. It may add graph inputs and carry state of its own by pushing
+/// onto the [`StateOut`], which the step graph returns with the layer caches.
+pub type AfterLayer<'h> = dyn FnMut(&mut Gb, usize, NodeId, &mut StateOut) -> Result<NodeId> + 'h;
+
+struct Layerer<'s, 'h> {
     spec: &'s TrunkSpec,
     rows: usize,
     ropes: Vec<(NodeId, NodeId)>,
     ctx: Ctx,
-    state_out: Vec<(String, usize, NodeId)>,
+    state_out: StateOut,
+    after: Option<&'h mut AfterLayer<'h>>,
 }
 
-impl Layerer<'_> {
+impl Layerer<'_, '_> {
     fn per_head_rms(&self, gb: &mut Gb, x: NodeId, heads: usize, key: &str) -> Result<NodeId> {
         let dh = self.spec.head_dim;
         let r =
@@ -455,6 +466,9 @@ impl Layerer<'_> {
                 f = gb.rms(f, &s.layer(i, s.names.post_ffn_norm), s.eps)?;
             }
             x = gb.g.add(x, f);
+            if let Some(after) = self.after.as_deref_mut() {
+                x = after(gb, i, x, &mut self.state_out)?;
+            }
         }
         gb.rms(x, &s.final_norm, s.eps)
     }
@@ -485,6 +499,7 @@ pub fn sequence(gb: &mut Gb, spec: &TrunkSpec, x: NodeId, seq: usize) -> Result<
         ropes,
         ctx: Ctx::Sequence,
         state_out: Vec::new(),
+        after: None,
     };
     l.run(gb, x)
 }
@@ -506,6 +521,19 @@ pub fn step(
     x: NodeId,
     rows: usize,
     max_kv: usize,
+) -> Result<(NodeId, Vec<NodeId>, StepState)> {
+    step_with(gb, spec, x, rows, max_kv, None)
+}
+
+/// [`step`] with `after` run on every layer's output ([`AfterLayer`]); its
+/// carried state is returned with the caches.
+pub fn step_with<'h>(
+    gb: &mut Gb,
+    spec: &TrunkSpec,
+    x: NodeId,
+    rows: usize,
+    max_kv: usize,
+    after: Option<&'h mut AfterLayer<'h>>,
 ) -> Result<(NodeId, Vec<NodeId>, StepState)> {
     let half = spec.head_dim / 2;
     let mut ropes = Vec::new();
@@ -539,6 +567,7 @@ pub fn step(
             masks,
         },
         state_out: Vec::new(),
+        after,
     };
     let hidden = l.run(gb, x)?;
     let mut names = Vec::new();

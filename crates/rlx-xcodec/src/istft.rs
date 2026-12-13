@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Host inverse STFT matching WavTokenizer's ISTFTHead (`padding="same"`):
 // irfft per frame → window → overlap-add → divide by window-envelope → trim.

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // Real MiniCPM5-1B GGUF: packed prefill on CPU / Metal / MLX / CUDA / WGPU.
 // MLX and wgpu/CUDA backends execute packed prefill on CPU until rlx 0.2.2 GPU parity;

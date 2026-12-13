@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //!
 //! `rlx-vibevoice-asr` — native RLX port of Microsoft VibeVoice-ASR:
 //!

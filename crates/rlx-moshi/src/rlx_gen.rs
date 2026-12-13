@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! Native-RLX Moshi LM driver: runs the temporal-transformer decode graph with a
 //! persistent KV cache and the DepFormer graphs each 12.5 Hz frame — the native

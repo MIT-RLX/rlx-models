@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -85,12 +85,32 @@ fn is_per_expert_tensor(name: &str) -> bool {
 pub fn load_without_experts(dir: &Path) -> Result<(SafetensorsCheckpoint, WeightMap)> {
     let ckpt = SafetensorsCheckpoint::open(dir)
         .with_context(|| format!("open safetensors checkpoint at {dir:?}"))?;
-    let want: HashSet<String> = ckpt
-        .keys()
-        .filter(|k| !is_per_expert_tensor(k))
-        .map(|k| k.to_string())
-        .collect();
-    let wm = ckpt.load_selected(&want)?;
+    // FP8 checkpoints (Ling 3.2) store `weight` as E4M3 with a block scale in
+    // `weight_scale_inv`. `load_selected` reads both as plain tensors, so the
+    // FP8 weights go through `load_tensor_f32`, which folds the scale in, and
+    // the scales are not tensors of their own.
+    let fp8 = |k: &str| {
+        matches!(
+            ckpt.stored_dtype(k),
+            Some(safetensors::Dtype::F8_E4M3 | safetensors::Dtype::F8_E5M2)
+        )
+    };
+    let (mut plain, mut scaled) = (HashSet::new(), Vec::new());
+    for k in ckpt.keys() {
+        if is_per_expert_tensor(k) || ckpt.is_fp8_scale(k) {
+            continue;
+        }
+        if fp8(k) {
+            scaled.push(k.to_string());
+        } else {
+            plain.insert(k.to_string());
+        }
+    }
+    let mut wm = ckpt.load_selected(&plain)?;
+    for k in scaled {
+        let (data, shape) = ckpt.load_tensor_f32(&k)?;
+        wm.insert(k, data, shape);
+    }
     Ok((ckpt, wm))
 }
 

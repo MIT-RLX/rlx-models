@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+# Copyright (C) 2026 RLX contributors.
 #
 # Decode-only parity fixture for VibeVoice's acoustic σ-VAE tokenizer
 # (microsoft/VibeVoice-1.5B). Feeds a random latent [1,64,T] straight into the

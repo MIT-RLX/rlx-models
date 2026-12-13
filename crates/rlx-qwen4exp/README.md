@@ -386,9 +386,67 @@ just features=metal qwen4-35b --gguf …/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002
 just qwen4-35b-test   # the contract vs the published headers, all 41 blocks, no weights
 ```
 
+**HF safetensors directories** (`Qwen/Qwen4-35B-A3B`, `-FP8`, and fine-tunes such as `Cloudflare/clef-2`)
+open with the same `Qwen4ExpRunner::open`: [`hf::HfQwen4Loader`](src/hf.rs) answers every GGUF key the
+emitters read by applying `conversion/qwen4exp.py`'s transforms on the fly (gains `+1` except `ssm_norm`,
+`ssm_a = −exp(A_log)`, value heads grouped → tiled, the indexer's `index_qk_proj` split into q / one-head k,
+the experts' `gate_up_proj` split), and [`hf::HfPleRows`](src/hf.rs) reads the n-gram table row by row from
+its 128 shards. `tests/hf_loader.rs` checks a synthetic checkpoint round trip and clef-2's real manifest and
+hash constants. There is no expert paging on this path: the experts are resident in f32.
+
 Every quant is two files: shard 1 is the trunk + the MTP block, shard 2 is **only** the n-gram table.
 `Qwen4ExpRunner::open` mmaps shard 1 alone and reads the table row by row from shard 2 — the generic
 split loader would read both into one owned buffer (72 GB peak, past a 64 GB machine).
+
+**[`oracomputing/Qwen4-35B-A3B-Ora-GGUF`](https://huggingface.co/oracomputing/Qwen4-35B-A3B-Ora-GGUF)**
+(2.6bpw / 3.5bpw) needs no code of its own. It has the same tensors, shapes and metadata as Unsloth's
+release, and its shard 2 is Unsloth's n-gram table byte for byte (same sha256). What is new is the quant mix:
+a per-layer allocation over IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S / IQ4_XS (plus Q4_K–Q8_0, BF16), which
+the Unsloth UD-Q4_K_XL never exercised packed.
+
+```bash
+just fetch-qwen4-ora 2.6bpw   # shard 1 only; links an existing Unsloth table
+just features=metal qwen4-35b --gguf …/Qwen4-35B-A3B-Ora-2.6bpw-00001-of-00002.gguf --device metal --prompt "…"
+just qwen4-35b-test           # includes both Ora manifests: names/shapes == Unsloth, every quant packs
+just features=metal test-qwen4-ora-packed metal   # ~125 MB subsets, packed == dequantized
+```
+
+`tests/packed_real.rs` builds one linear+PLE block and one QSA block from a range-fetched subset twice — packed
+(`DequantMatMul` / `DequantGroupedMatMul`, as the runner does) and dequantized — at one row (decode GEMV
+kernels) and four. Blocks 1 + 27 (2.6bpw) and 1 + 31 (3.5bpw) carry every quant type each file uses. Measured:
+≤ 3e-6 relative on CPU, Metal and MLX for both quants, with no quantized tensor widened to f32. Corrupting one
+packed IQ3_S scale byte moves the result by 4.6 relative, so the comparison can fail.
+
+That test compares rlx with rlx: a dequantizer wrong in the same way on both sides would pass it. The
+whole-model check is against the released modeling code instead. `scripts/qwen4exp_reference.py` runs
+transformers' `qwen4_moe` modules on weights dequantized from the same GGUF by gguf-py, inverting llama.cpp's
+`conversion/qwen4exp.py` (norm gains `−1` except `ssm_norm`, `A_log = log(−ssm_a)`, the linear layers' value
+heads back from tiled to grouped order, the merged tensors split). One layer is resident at a time, routed
+experts only for what the router picks, so the reference peaks at ~11 GB. Results: per-position logits over a
+28-token chat prompt plus 8 greedy tokens, every position a decode step:
+
+| checkpoint | device | worst relative L2 | top-1 |
+|---|---|---|---|
+| Ora 2.6bpw | Metal | 1.5e-5 | 36/36 |
+| Ora 3.5bpw | Metal | 1.2e-5 | 36/36 |
+| Ora 2.6bpw | CPU | 1.7e-5 | 36/36 |
+| Unsloth UD-Q4_K_XL | Metal | 3e-6 up to a router near-tie (see below) | 36/36 |
+| Ora 2.6bpw, 16-token chunked prefill + 24 decode | Metal | 9e-6 up to a router near-tie | 25/25 |
+
+```bash
+just features=metal test-qwen4-parity …/Qwen4-35B-A3B-Ora-3.5bpw-00001-of-00002.gguf config.json ../llama.cpp/gguf-py metal
+```
+
+Two things to know when reading such a run:
+
+* **Router near-ties.** The script prints the smallest gap between the 8th and 9th router probability. At
+  ~1e-7 either implementation may take the other expert, and the recurrent state then carries the difference
+  (1e-2 to 1e-1 relative afterwards, top-1 unchanged). Both looser rows above start exactly at their run's
+  closest decision (9e-8 at layer 21 and 3e-9 at layer 13); every earlier position agrees to ~1e-6.
+* **CPU decode before the rlx-cpu fix (upstream 0.2.20)** drifted from the reference (1e-4 growing to 3e-2)
+  once the f32 dequant cache started thrashing: the packed Q4_K GEMV it then falls back to quantized the
+  activation to Q8_K. Where the drift started depended on how many layers were loaded. That kernel keeps the
+  activation in f32 now; Q8_K activations are only used on the opt-in `RLX_Q4K_FUSED_MIN_N` crossover.
 
 * **Trunk geometry:** 40 layers (30 GatedDeltaNet + 10 QSA at layers `3, 7, ..., 39`), `hidden_size = 2048`, `16` Q / `2` KV heads (`head_dim = 256`, `rope_dim_count = 64`), `256` routed + `1` shared expert (`Top-8`, `ff = 512`), `4`-stream hyper-connections (`hc_lowrank = 256`), `1M` context.
 * **20B PLE / Engram table:** Layer `1` (0-based; `ple_layer_ids = [2]` in HF), `16` heads × `128` dim (`ngram_vocab_size_base = 10_000_000`, `make_ngram_vocab_size_divisible_by = 512`, `padded_rows = 160_003_584`, `11.5 GB` in `IQ4_NL`). Supported via lazy disk [`GgufPleRows`] or RAM-resident packed [`RamPleRows`] (`RunnerOptions::ple_ram_resident`), with explicit `ple_bytes_transferred` telemetry on `Qwen4ExpRunner`.

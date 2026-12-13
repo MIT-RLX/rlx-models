@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -447,7 +447,10 @@ fn embed_attrs(model_dir: &Path) -> Result<Vec<String>> {
             return Ok(serde_json::from_str(list.trim())?);
         }
     }
-    bail!("{}: no [components.tok2vec.model.embed] attrs", model_dir.display())
+    bail!(
+        "{}: no [components.tok2vec.model.embed] attrs",
+        model_dir.display()
+    )
 }
 
 /// `spacy.lang.norm_exceptions.BASE_NORMS` (spaCy 3.8.14), dumped verbatim.
@@ -475,8 +478,15 @@ impl Tok2Vec {
             }
         }
         let attrs = embed_attrs(model_dir)?;
-        if embeds.len() != attrs.len() || maxouts.len() != 5 || lns.len() != 5 || static_w.is_empty() {
-            bail!("unexpected tok2vec layout: {} hash embeddings for {attrs:?}", embeds.len());
+        if embeds.len() != attrs.len()
+            || maxouts.len() != 5
+            || lns.len() != 5
+            || static_w.is_empty()
+        {
+            bail!(
+                "unexpected tok2vec layout: {} hash embeddings for {attrs:?}",
+                embeds.len()
+            );
         }
         let mut ml: Vec<(Maxout, LayerNorm)> = maxouts.into_iter().zip(lns).collect();
         let reduce = ml.remove(0);
@@ -552,11 +562,15 @@ impl Tok2Vec {
                 self.attrs
                     .iter()
                     .map(|a| match a.as_str() {
-                        "NORM" => hash_string(&t.norm.clone().unwrap_or_else(|| self.lex_norm(&t.text))),
+                        "NORM" => {
+                            hash_string(&t.norm.clone().unwrap_or_else(|| self.lex_norm(&t.text)))
+                        }
                         "ORTH" => hash_string(&t.text),
                         "LOWER" => hash_string(&t.text.to_lowercase()),
                         "PREFIX" => hash_string(&cs.iter().take(1).collect::<String>()),
-                        "SUFFIX" => hash_string(&cs[cs.len().saturating_sub(3)..].iter().collect::<String>()),
+                        "SUFFIX" => hash_string(
+                            &cs[cs.len().saturating_sub(3)..].iter().collect::<String>(),
+                        ),
                         "SHAPE" => hash_string(&word_shape(&t.text)),
                         "SPACY" => t.whitespace as u64,
                         "IS_SPACE" => (!cs.is_empty() && cs.iter().all(|&c| py_isspace(c))) as u64,

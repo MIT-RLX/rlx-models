@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+# Copyright (C) 2026 RLX contributors. GPLv3.
 #
 # Fit per-bin affine frontend LS: our mel → reference e5_feature.
 # Writes frontend_fbank_ls_cross_wav_{a,b}.bin under --out-dir / RLX_ASR_DIR.

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -218,8 +218,15 @@ fn d_pad() -> u32 {
 }
 
 impl LingConfig {
+    /// A `config.json` — of the text model, or of the vision-language
+    /// wrapper (`bailing_moe_v3_vl`, Ling 3.2), whose `text_config` is the
+    /// same `bailing_hybrid` model.
     pub fn from_json_str(s: &str) -> Result<Self> {
-        rlx_core::config::from_hf_json(s)
+        let v: serde_json::Value = serde_json::from_str(s)?;
+        match v.get("text_config") {
+            Some(t) if t.is_object() => rlx_core::config::from_hf_json(&t.to_string()),
+            _ => rlx_core::config::from_hf_json(s),
+        }
     }
 
     pub fn from_file(path: impl AsRef<Path>) -> Result<Self> {

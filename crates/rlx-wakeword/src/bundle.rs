@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Bundle load/save: `manifest.json` + `phrase_*.safetensors` (+ optional `.rlxw` pack).
 

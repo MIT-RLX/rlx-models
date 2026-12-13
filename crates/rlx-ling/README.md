@@ -29,6 +29,19 @@ word_embeddings
   → RMSNorm → lm_head          (untied)
 ```
 
+## Other checkpoints of the same model
+
+* **`antdigital-ai/LingDT-Decision-Fast-1.0`** — a Ling-3.0-tiny fine-tune labelled
+  `model_type = bailing_moe_v3`; same 9283 tensors and config (`tests/lingdt_config.rs`).
+* **`inclusionAI/Ling-3.2-flash`** (572 B, FP8, vision-language) — its `config.json` wraps the same
+  `bailing_hybrid` text model in `text_config`, which `LingConfig::from_json_str` unwraps. The released
+  modeling code's text path is Ling 3.0's (the added M-RoPE is plain RoPE for text, and
+  `expert_swiglu_limit_list` is never applied), and every trunk layer kind has exactly Ling-3.0-tiny's
+  tensor names; layer 72 is the MTP block, not read. Its linears are E4M3 with 128 × 128 block scales:
+  the non-expert load applies them (`tests/fp8_load.rs` — read raw, every weight was off by its scale).
+  Text only: the vision tower (Qwen3-VL ViT without DeepStack) is not wired, and nothing at this size
+  has been run here.
+
 ## Usage
 
 ```rust

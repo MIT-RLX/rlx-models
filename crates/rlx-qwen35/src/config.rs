@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -305,8 +305,18 @@ impl Qwen35Config {
 
         let hidden_size =
             u("hidden_size").ok_or_else(|| anyhow!("qwen35: missing hidden_size in {path:?}"))?;
-        let intermediate_size = u("intermediate_size")
-            .ok_or_else(|| anyhow!("qwen35: missing intermediate_size in {path:?}"))?;
+        // A Qwen3.5-MoE `text_config` has no dense FFN and so no
+        // `intermediate_size` — only `moe_intermediate_size` and
+        // `shared_expert_intermediate_size`, which size every FFN it has.
+        let intermediate_size = match u("intermediate_size") {
+            Some(n) => n,
+            None if u("num_experts").unwrap_or(0) > 0 => {
+                u("moe_intermediate_size").ok_or_else(|| {
+                    anyhow!("qwen35: MoE config without moe_intermediate_size in {path:?}")
+                })?
+            }
+            None => return Err(anyhow!("qwen35: missing intermediate_size in {path:?}")),
+        };
         let num_hidden_layers = u("num_hidden_layers")
             .ok_or_else(|| anyhow!("qwen35: missing num_hidden_layers in {path:?}"))?;
         // Multimodal trunks often ship MTP blocks that must not run as decoder layers.
@@ -414,7 +424,11 @@ impl Qwen35Config {
             num_experts_used,
             expert_ffn_size,
             shared_expert_ffn_size,
-            expert_weights_scale: f("router_aux_loss_coef").map(|x| x as f32).unwrap_or(1.0),
+            // HF Qwen3.5-MoE has no routed-output scale: the router softmaxes,
+            // keeps the top k and renormalizes them, nothing more. The config's
+            // `router_aux_loss_coef` (0.001) is a training loss weight — reading
+            // it here scaled every expert's contribution by 1e-3.
+            expert_weights_scale: 1.0,
         })
     }
 }

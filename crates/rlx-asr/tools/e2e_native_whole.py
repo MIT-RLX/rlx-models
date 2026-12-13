@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # RLX — versatile ML compiler + runtime.
-# Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna. GPLv3.
+# Copyright (C) 2026 RLX contributors. GPLv3.
 #
 # Folded / hybrid native ASR E2E:
 #   folded = wav → mel → input_proj_eff → body_map_ls.B (or body_residual_ls.R) → CTC beam → text

@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // VibeVoice acoustic σ-VAE tokenizer decoder (microsoft/VibeVoice-1.5B) weights:
 // a ConvNeXt-style causal upsampler (depthwise-conv mixer + FFN + RMSNorm +

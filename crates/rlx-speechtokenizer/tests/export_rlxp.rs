@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 //! An exported SpeechTokenizer decoder package, opened by rlx alone, decodes what
 //! `SpeechTokenizerCodec::decode` does from the real 16 kHz weights

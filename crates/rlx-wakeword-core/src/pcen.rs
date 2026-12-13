@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Per-channel energy normalization (PCEN; Wang et al., 2017) over the mel front end's
 //! features: each mel band divided by its own slowly tracked level, then compressed. Steady

@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 
 //! Time per 40 ms hop of a streaming wake network (the shape Reachy Mini's runs: `mid`,
 //! log-mel + PCEN input, 4 residual blocks, attention pooling, 5 outputs, 2 s window), with each

@@ -22,6 +22,18 @@ use rlx_qwen4exp::{PleHash, Qwen4ExpConfig, synth};
 use std::collections::{BTreeMap, BTreeSet};
 
 const MANIFEST: &str = include_str!("fixtures/qwen4_35b_a3b_tensors.tsv");
+/// `oracomputing/Qwen4-35B-A3B-Ora-GGUF`: the same tensors re-quantized with a
+/// per-layer i-quant allocation, and Unsloth's n-gram table file unchanged.
+const ORA_MANIFESTS: [(&str, &str); 2] = [
+    (
+        "2.6bpw",
+        include_str!("fixtures/qwen4_35b_a3b_ora_2_6bpw_tensors.tsv"),
+    ),
+    (
+        "3.5bpw",
+        include_str!("fixtures/qwen4_35b_a3b_ora_3_5bpw_tensors.tsv"),
+    ),
+];
 
 const LAYER_MULTIPLIERS: [u64; 3] = [23703573157769, 20109073645365, 8052911324071];
 const HEAD_OFFSETS: [u64; 16] = [
@@ -152,8 +164,11 @@ fn published_gguf() -> GgufFile {
 
 /// `name -> (dims in GGML order, ggml type)`.
 fn published() -> BTreeMap<String, (Vec<usize>, String)> {
-    MANIFEST
-        .lines()
+    manifest(MANIFEST)
+}
+
+fn manifest(tsv: &str) -> BTreeMap<String, (Vec<usize>, String)> {
+    tsv.lines()
         .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
         .map(|l| {
             let mut f = l.split('\t');
@@ -333,4 +348,43 @@ fn published_shapes_match_the_emitters_orientation() {
     }
     // hc down/inject on all 41 blocks, qkv_gate + beta_alpha on the 30 linear ones.
     assert_eq!(merged_seen, 41 * 2 + 30 * 2);
+}
+
+/// Ora's quants are Unsloth's checkpoint tensor for tensor — same names, same
+/// shapes, the n-gram table byte-identical — so everything above covers them.
+/// What differs is the quant mix: six i-quants Unsloth's UD-Q4_K_XL never
+/// used. Every quantized tensor must map to a scheme the packed path takes;
+/// one that does not is silently widened to f32 (a routed bank alone is
+/// ~1 GB that way, the model ~140 GB). Numerics: `tests/packed_real.rs`.
+#[test]
+fn ora_quants_are_the_same_tensors_and_all_stay_packed() {
+    use rlx_core::weight_loader::{dequant_matmul_supported, ggml_type_to_quant_scheme};
+    use rlx_gguf::GgmlType;
+
+    let base = published();
+    for (quant, tsv) in ORA_MANIFESTS {
+        let ora = manifest(tsv);
+        assert_eq!(
+            ora.keys().collect::<Vec<_>>(),
+            base.keys().collect::<Vec<_>>(),
+            "{quant}: tensor names"
+        );
+        for (name, (dims, ty)) in &ora {
+            assert_eq!(dims, &base[name].0, "{quant} {name}: dims");
+            let t = GgmlType::from_name(ty).unwrap_or_else(|| panic!("{quant} {name}: type {ty}"));
+            if matches!(t, GgmlType::F32 | GgmlType::F16 | GgmlType::BF16) {
+                continue;
+            }
+            let scheme = ggml_type_to_quant_scheme(t)
+                .unwrap_or_else(|| panic!("{quant} {name}: {ty} has no packed scheme"));
+            assert!(
+                dequant_matmul_supported(scheme),
+                "{quant} {name}: {scheme:?} is not allowed packed"
+            );
+        }
+        assert_eq!(
+            ora["per_layer_token_embd.weight"], base["per_layer_token_embd.weight"],
+            "{quant}: the n-gram table is Unsloth's file"
+        );
+    }
 }

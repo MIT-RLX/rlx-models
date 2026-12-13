@@ -1,5 +1,5 @@
 // RLX — versatile ML compiler + runtime.
-// Copyright (C) 2026 Eugene Hauptmann, Nataliya Kosmyna.
+// Copyright (C) 2026 RLX contributors.
 //
 // This program is free software: you can redistribute it and/or modify
 // it under the terms of the GNU General Public License as published by
@@ -128,9 +128,12 @@ pub fn run(args: &[String]) -> Result<()> {
         other => bail!("--precision: expected f32|f16-lm, got {other}"),
     };
     let format = format.as_deref().map(WeightFormat::parse).transpose()?;
+    // `greedy()` sets `greedy: true`, which skips sampling outright: without
+    // clearing it, `--temperature` / `--top-p` were silently ignored.
     let sample = SampleOpts {
         temperature,
         top_p,
+        greedy: temperature <= 0.0,
         ..SampleOpts::greedy()
     };
 
