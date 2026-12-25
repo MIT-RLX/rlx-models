@@ -3,6 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Qwen3.5 in your browser — rlx</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<meta name="theme-color" content="#0f1115">
 <style>
   :root {
     --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --dim: #8a93a6;
@@ -30,6 +33,11 @@
   button { background: var(--accent); color: #0b1020; border: 0; border-radius: 8px; padding: 10px 14px;
     font-weight: 600; cursor: pointer; }
   button:disabled { opacity: .45; cursor: default; }
+  /* Lucide icons (ISC) inline beside each button's label. */
+  button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  button[hidden] { display: none; }
+  .icon { flex: none; }
+  .copy .icon { width: 13px; height: 13px; }
   button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); }
   .hint { color: var(--dim); font-size: 12.5px; }
   .workers { display: flex; flex-direction: column; gap: 6px; }
@@ -53,12 +61,29 @@
   .msg.bot { align-self: flex-start; background: var(--bot); border: 1px solid var(--line); }
   .msg.bot .meta { margin-top: 8px; color: var(--dim); font-size: 12px; }
   .msg.sys { align-self: center; color: var(--dim); font-size: 13px; text-align: center; max-width: 560px; }
+  .msg.loading { min-width: min(320px, 100%); color: var(--dim); }
+  .msg.loading .what { color: var(--text); }
+  .msg.loading .bar { margin: 10px 0 6px; }
+  .msg.loading .bar > i { width: 4%; }
+  .msg.loading .meta { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .msg.loading.err .what { color: #ff8a8a; }
   .cursor::after { content: "▍"; color: var(--accent); animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
   form { flex: none; border-top: 1px solid var(--line); padding: 14px max(24px, calc(50% - 380px)); display: flex; gap: 10px; }
   textarea { flex: 1; resize: none; height: 52px; background: var(--panel); color: var(--text);
     border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
   textarea:focus, select:focus { outline: 1px solid var(--accent); }
+  /* Phones: settings above, the conversation below, the input always on
+     screen. 16px text keeps iOS from zooming the page when the input is focused. */
+  @media (max-width: 760px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    aside { max-height: 38dvh; border-right: 0; border-bottom: 1px solid var(--line); padding: 14px; gap: 12px; }
+    #chat { padding: 16px 12px; }
+    form { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); gap: 8px; }
+    textarea { font-size: 16px; height: 48px; padding: 10px 12px; }
+    button { padding: 10px 12px; }
+    #newChat { display: none; }
+  }
   .err { color: #ff8a8a; }
   details.think { margin: 0 0 .7em; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px;
     background: #141821; color: var(--dim); font-size: .93em; }
@@ -77,6 +102,14 @@
     opacity: 0; transition: opacity .15s; }
   .msg:hover .copy, .copy:focus { opacity: 1; }
   .copy.done { color: var(--good); opacity: 1; }
+  /* No hover on touch screens: the copy buttons stay visible, as an icon in
+     space the message leaves for it. */
+  @media (hover: none) {
+    .copy { opacity: 1; padding: 5px 6px; }
+    .copy span { display: none; }
+    .copy .icon { width: 15px; height: 15px; }
+    .msg:has(> .copy) { padding-right: 44px; }
+  }
   .msg.user, .msg.bot { padding-right: 64px; }
   label.check { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0;
     font-size: 14px; color: var(--text); cursor: pointer; margin-bottom: 4px; }
@@ -173,9 +206,9 @@
       <div class="row"><input id="maxTokens" type="range" min="32" max="896" step="32" value="512"><span class="val" id="maxTokensVal">512</span></div>
     </div>
     <div class="row">
-      <button id="load">Load model</button>
-      <button id="unload" class="ghost" disabled>Unload</button>
-      <button id="clearCache" class="ghost" title="Delete the model files this browser kept">Clear cache</button>
+      <button id="load"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>Load model</span></button>
+      <button id="unload" class="ghost" disabled><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg><span>Unload</span></button>
+      <button id="clearCache" class="ghost" title="Delete the model files this browser kept"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span>Clear cache</span></button>
     </div>
     <div class="workers" id="workerCards"></div>
     <div class="stats">
@@ -189,13 +222,13 @@
   </aside>
   <main>
     <div id="chat">
-      <div class="msg sys">Load the model, then ask something. Questions continue one conversation (up to 2048 tokens; New chat starts over). Answers run until the model ends its turn, or the slider's limit if you set one.</div>
+      <div class="msg sys">Ask something; the first question loads the model (or press Load model). Questions continue one conversation (up to 2048 tokens; New chat starts over). Answers run until the model ends its turn, or the slider's limit if you set one.</div>
     </div>
     <form id="form">
-      <textarea id="input" placeholder="Ask Qwen3.5…" disabled></textarea>
-      <button id="newChat" type="button" class="ghost" title="Forget the conversation so far">New chat</button>
-      <button id="send" disabled>Send</button>
-      <button id="stop" type="button" class="stop" hidden>Stop</button>
+      <textarea id="input" placeholder="Ask Qwen3.5…"></textarea>
+      <button id="newChat" type="button" class="ghost" title="Forget the conversation so far"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg><span>New chat</span></button>
+      <button id="send"><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z"/><path d="M20.7 3.3 9.34 14.66"/></svg><span>Send</span></button>
+      <button id="stop" type="button" class="stop" hidden><svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/></svg><span>Stop</span></button>
     </form>
   </main>
 </div>

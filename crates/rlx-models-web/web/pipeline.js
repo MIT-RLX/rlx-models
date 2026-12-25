@@ -68,6 +68,12 @@ class StageWorker {
   }
 }
 
+// A token can end partway through a UTF-8 character (an emoji is often two
+// tokens): decoded alone, the text then ends in U+FFFD until the next token
+// completes it. Streaming that and slicing by the shown length later emits a
+// lone surrogate ("\uFFFD" then half an emoji), so hold the tail back instead.
+const settled = (text) => text.replace(/\uFFFD+$/, "");
+
 export class Qwen35Pipeline {
   /**
    * @param {object} o
@@ -339,7 +345,7 @@ export class Qwen35Pipeline {
           break;
         }
         ids.push(tok);
-        const text = this.tokenizer.decode(Uint32Array.from(ids));
+        const text = settled(this.tokenizer.decode(Uint32Array.from(ids)));
         onToken(text.slice(shown.length), tok);
         shown = text;
         if (ids.length >= maxTokens) break;
@@ -381,7 +387,7 @@ export class Qwen35Pipeline {
     const show = (t) => {
       ids.push(t);
       this.context.push(t);
-      const text = this.tokenizer.decode(Uint32Array.from(ids));
+      const text = settled(this.tokenizer.decode(Uint32Array.from(ids)));
       onToken(text.slice(shown.length), t);
       shown = text;
     };

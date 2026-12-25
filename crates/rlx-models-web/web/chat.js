@@ -149,7 +149,22 @@ let pipelines = [];
 // Aborts the generation in flight (the Stop button, Esc).
 let stopper = null;
 let mode = "layers";
-const status = (s, err = false) => (($("status").textContent = s), $("status").classList.toggle("err", err));
+// While a question waits for the model, a bubble in the conversation shows
+// the load (the sidebar status is off screen on phones and easy to miss).
+let loadNote = null;
+const status = (s, err = false) => {
+  $("status").textContent = s;
+  $("status").classList.toggle("err", err);
+  if (loadNote) {
+    loadNote.querySelector(".what").textContent = s;
+    loadNote.classList.toggle("err", err);
+  }
+};
+function noteLoading() {
+  const el = addMsg("bot loading");
+  el.innerHTML = '<div class="what">Loading the model…</div><div class="bar"><i></i></div><div class="meta"></div>';
+  return el;
+}
 const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 // One user turn in Qwen's chat template. `follow`: a later turn of the same
@@ -214,17 +229,24 @@ async function copyText(text) {
 
 // A Copy button on `el` that copies whatever `get()` returns at click time
 // (an answer's raw Markdown, a prompt's text).
+// Lucide icons (ISC) for buttons made here; the page's own buttons carry theirs.
+const ICON = {
+  copy: '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+  check: '<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
+};
+const iconLabel = (b, icon, text) => (b.innerHTML = `${ICON[icon]}<span>${text}</span>`);
+
 function addCopy(el, get) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "copy";
-  b.textContent = "Copy";
+  iconLabel(b, "copy", "Copy");
   b.title = "Copy to clipboard";
   b.onclick = async () => {
     await copyText(get());
-    b.textContent = "Copied";
+    iconLabel(b, "check", "Copied");
     b.classList.add("done");
-    setTimeout(() => ((b.textContent = "Copy"), b.classList.remove("done")), 1200);
+    setTimeout(() => (iconLabel(b, "copy", "Copy"), b.classList.remove("done")), 1200);
   };
   el.append(b);
 }
@@ -263,8 +285,19 @@ function setLoaded(on) {
   $("unload").disabled = !on;
   $("model").disabled = $("workers").disabled = $("mode").disabled = on;
   $("hfPath").disabled = $("hfTok").disabled = on;
-  $("input").disabled = $("send").disabled = !on;
 }
+
+// The input stays editable at all times (type the next question while one
+// loads or answers); only sending waits.
+let busy = false;
+function setBusy(on) {
+  busy = on;
+  $("send").disabled = on;
+}
+// Touch keyboards: Enter adds a line and Send sends; no focus on load, which
+// would pop the keyboard over the answer.
+const touch = matchMedia("(pointer: coarse)").matches;
+const focusInput = () => { if (!touch) $("input").focus(); };
 
 // Positions per decode step: 4 with "Speculate", else one.
 const rowsPerStep = () => ($("spec").checked ? 4 : 1);
@@ -274,13 +307,25 @@ async function load() {
   mode = $("mode").value;
   const src = modelSource();
   setLoaded(true);
-  $("input").disabled = $("send").disabled = true;
+  setBusy(true);
+  $("send").querySelector("span").textContent = "Loading…";
   // Filled in from each worker's header as it loads.
   workerCards(workers, () => (mode === "copies" ? "all" : "…"));
   $("w0").querySelector(".dl").textContent = "loading…";
   status(src.hub ? `Streaming ${src.label} from the Hugging Face Hub…` : "Loading…");
   // Live download progress on each worker's card.
+  const progress = new Map();
   const onDownload = (i, fetched, total) => {
+    progress.set(i, [fetched, total]);
+    if (loadNote) {
+      // Workers start one after another, so a byte total would grow as each
+      // begins; the bar is the mean of every worker's fraction instead.
+      let mb = 0, frac = 0;
+      for (const [f, t] of progress.values()) (mb += f / 1e6), (frac += f / t);
+      loadNote.querySelector(".bar > i").style.width = `${Math.round((100 * frac) / workers)}%`;
+      loadNote.querySelector(".meta").textContent =
+        `${Math.round(mb)} MB · ${progress.size} of ${plural(workers, "worker")} loading`;
+    }
     const card = $(`w${i}`);
     if (!card || card.classList.contains("ready")) return;
     card.querySelector(".dl").textContent = `${Math.round(fetched / 1e6)} of ${Math.round(total / 1e6)} MB`;
@@ -315,13 +360,15 @@ async function load() {
       : cached ? `${fetched - cached} MB downloaded + ${cached} MB from cache` : `${fetched} MB downloaded`;
     status(`Ready: ${plural(workers, "worker")}, ${mode === "layers" ? "layers split" : "a full model each"}; ` +
       `${source}, ${mem.reduce((a, b) => a + b, 0)} MB of wasm memory.`);
-    $("input").disabled = $("send").disabled = false;
-    $("input").focus();
+    focusInput();
   } catch (e) {
     status(String(e?.message ?? e), true);
     for (const p of pipelines) p.terminate();
     pipelines = [];
     setLoaded(false);
+  } finally {
+    setBusy(false);
+    $("send").querySelector("span").textContent = "Send";
   }
 }
 
@@ -429,16 +476,40 @@ function newChat() {
 }
 
 async function ask(text) {
-  if (!pipelines.length || !text.trim()) return;
-  $("input").value = "";
-  $("input").disabled = $("send").disabled = true;
+  if (busy || !text.trim()) return;
+  // The first question loads the model: the question shows at once, with the
+  // load's progress in the reply bubble, which then takes the answer. If the
+  // load fails the text stays in the input and the bubble keeps the error.
+  let pending = null;
+  if (!pipelines.length) {
+    const asked = addMsg("user", text);
+    if ($("input").value === text) $("input").value = "";
+    loadNote = noteLoading();
+    const note = loadNote;
+    try {
+      await load();
+    } finally {
+      loadNote = null;
+    }
+    if (!pipelines.length) {
+      asked.remove();
+      if (!$("input").value) $("input").value = text;
+      return;
+    }
+    note.className = "msg bot";
+    note.replaceChildren();
+    if (mode === "layers") pending = { asked, note };
+    else asked.remove(), note.remove();
+  }
+  if ($("input").value === text) $("input").value = "";
+  setBusy(true);
   stopper = new AbortController();
   $("send").hidden = true;
   $("stop").hidden = false;
   try {
     if (mode === "layers") {
-      addCopy(addMsg("user", text), () => text);
-      const st = await answer(pipelines[0], text, addMsg("bot"), plural(pipelines[0].workers, "worker"), {
+      addCopy(pending?.asked ?? addMsg("user", text), () => text);
+      const st = await answer(pipelines[0], text, pending?.note ?? addMsg("bot"), plural(pipelines[0].workers, "worker"), {
         conversation: true,
       });
       if (st) {
@@ -452,8 +523,8 @@ async function ask(text) {
     stopper = null;
     $("stop").hidden = true;
     $("send").hidden = false;
-    $("input").disabled = $("send").disabled = false;
-    $("input").focus();
+    setBusy(false);
+    focusInput();
   }
 }
 
@@ -478,12 +549,12 @@ async function askParallel(questions) {
     qc.type = "button";
     qc.className = "copy";
     qc.style.right = "62px";
-    qc.textContent = "Copy Q";
+    iconLabel(qc, "copy", "Copy Q");
     qc.title = "Copy the question";
     qc.onclick = async () => {
       await copyText(question);
-      qc.textContent = "Copied";
-      setTimeout(() => (qc.textContent = "Copy Q"), 1200);
+      iconLabel(qc, "check", "Copied");
+      setTimeout(() => iconLabel(qc, "copy", "Copy Q"), 1200);
     };
     el.append(qc);
     return el;
@@ -536,8 +607,9 @@ $("form").onsubmit = (e) => {
   ask($("input").value);
 };
 $("input").onkeydown = (e) => {
-  // Enter sends; Shift+Enter adds a line (one question per line in parallel mode).
-  if (e.key === "Enter" && !e.shiftKey) {
+  // Enter sends; Shift+Enter adds a line (one question per line in parallel
+  // mode). On touch keyboards Enter adds a line and the Send button sends.
+  if (e.key === "Enter" && !e.shiftKey && !touch && !e.isComposing) {
     e.preventDefault();
     ask($("input").value);
   }
