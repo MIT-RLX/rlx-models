@@ -2786,9 +2786,8 @@ checksum = "d817e038c30374a4bcb22f94d0a8a0e216958d4c3dcde369b1439fec4bdda6e6"
 
 [[package]]
 name = "espeak-ng"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "213ed87669515192b61f34dc6d6c36adeb75ae424b63e32612a65a1e21e9bee3"
+version = "0.4.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 dependencies = [
  "bitflags 2.13.2",
  "espeak-ng-data-dict-en",
@@ -2802,39 +2801,33 @@ dependencies = [
 
 [[package]]
 name = "espeak-ng-data-dict-en"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f231805f816e50caa02fc9266ba9e7ba842bc1439ed5dc4adc8aa09a745aa4a"
+version = "0.3.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 
 [[package]]
 name = "espeak-ng-data-dict-fo"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c52972e1b854a5512d239e1a5aee31afd17e0638d27e9cfa9faac6c184f98a2d"
+version = "0.3.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 
 [[package]]
 name = "espeak-ng-data-dict-ps"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78ea0a10b2110606974175bf8113913cd7d41cc168183954e91c9a362c3e615f"
+version = "0.3.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 
 [[package]]
 name = "espeak-ng-data-dict-ru"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a3fdd2e2de742f9212265f96df0bff7ad4f8d866493d121b5c922ce65be88277"
+version = "0.3.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 
 [[package]]
 name = "espeak-ng-data-dicts"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7eca4a10e2f58cb015d9ed326ce76acac95a5c32cfb96d74fbd73ae82b0a104"
+version = "0.3.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 
 [[package]]
 name = "espeak-ng-data-phonemes"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73639acc81fa0d350dd6fef933d4a935b6f8b93ef74455c9eebf1f3873253e0d"
+version = "0.3.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 
 [[package]]
 name = "event-listener"

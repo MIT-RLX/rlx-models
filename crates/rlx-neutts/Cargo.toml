@@ -48,7 +48,7 @@ llama-cpp-2 = { workspace = true, optional = true }
 rlx-xcodec = { path = "../rlx-xcodec", version = "0.2.20", optional = true }
 rlx-gguf = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
-espeak-ng = { version = "0.2.0", optional = true, default-features = false, features = ["bundled-data-en"] }
+espeak-ng = { workspace = true, optional = true, features = ["bundled-data-en"] }
 tempfile = { version = "3", optional = true }
 
 [dependencies.burn]

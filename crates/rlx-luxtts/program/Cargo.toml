@@ -15,6 +15,6 @@ crate-type = ["cdylib"]
 rlx-program = "0.2.20"
 anyhow = "1"
 serde_json = "1"
-espeak-ng = { version = "0.2.0", default-features = false }
+espeak-ng = { git = "https://github.com/eugenehp/espeak-ng-rs", branch = "main", default-features = false }
 
 [workspace]

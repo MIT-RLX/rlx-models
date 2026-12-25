@@ -521,6 +521,8 @@ rlx-kev = { path = "crates/rlx-kev", version = "0.2.20" }
 rlx-pplx-decider = { path = "crates/rlx-pplx-decider", version = "0.2.20" }
 rlx-gemini-nano = { path = "crates/rlx-gemini-nano", version = "0.2.20" }
 rlx-kittentts = { path = "crates/rlx-kittentts", version = "0.2.20" }
+# Pure-Rust eSpeak NG phonemiser, from its GitHub main (pinned in Cargo.lock).
+espeak-ng = { git = "https://github.com/eugenehp/espeak-ng-rs", branch = "main", default-features = false }
 rlx-tts = { path = "crates/rlx-tts", version = "0.2.20" }
 rlx-kokoro = { path = "crates/rlx-kokoro", version = "0.2.20" }
 rlx-supertonic = { path = "crates/rlx-supertonic", version = "0.2.20" }

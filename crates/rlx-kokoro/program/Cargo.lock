@@ -34,9 +34,8 @@ checksum = "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06"
 
 [[package]]
 name = "espeak-ng"
-version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "213ed87669515192b61f34dc6d6c36adeb75ae424b63e32612a65a1e21e9bee3"
+version = "0.4.0"
+source = "git+https://github.com/eugenehp/espeak-ng-rs?branch=main#40b299e910fb0ffa0f924396471a47657d9884b6"
 dependencies = [
  "bitflags",
  "thiserror",
@@ -108,7 +107,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "rlx-kokoro-program"
-version = "0.2.19"
+version = "0.2.20"
 dependencies = [
  "espeak-ng",
  "fancy-regex",
@@ -119,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "rlx-program"
-version = "0.2.19"
+version = "0.2.20"
 dependencies = [
  "serde_json",
 ]
@@ -222,132 +221,156 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 
 [[patch.unused]]
 name = "rlx"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-autodiff"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-collectives"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-compile"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-cpu"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-cuda"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-distributed"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-driver"
-version = "0.2.19"
+version = "0.2.20"
+
+[[patch.unused]]
+name = "rlx-fastmath"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-flow"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-fpga"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-fusion"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-gguf"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-gpu-host"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-ir"
-version = "0.2.19"
+version = "0.2.20"
+
+[[patch.unused]]
+name = "rlx-macros"
+version = "0.2.20"
+
+[[patch.unused]]
+name = "rlx-mcu"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-metal"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-mlx"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-mlx-io"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-mlx-sys"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-nemo"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-onnx-import"
-version = "0.2.19"
+version = "0.2.20"
+
+[[patch.unused]]
+name = "rlx-onnx-proto"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-opscope"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-opt"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-optim"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-pkg"
-version = "0.2.19"
+version = "0.2.20"
+
+[[patch.unused]]
+name = "rlx-quantc"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-rng"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-rocm"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-runtime"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-search"
-version = "0.2.19"
+version = "0.2.20"
+
+[[patch.unused]]
+name = "rlx-spectral"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-tensor"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-text"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-torch-ckpt"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-vulkan"
-version = "0.2.19"
+version = "0.2.20"
 
 [[patch.unused]]
 name = "rlx-wgpu"
-version = "0.2.19"
+version = "0.2.20"
