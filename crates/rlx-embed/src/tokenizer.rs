@@ -38,15 +38,23 @@ pub struct BertTokenizer {
 
 impl BertTokenizer {
     /// Load tokenizer from a model directory containing:
-    /// - `tokenizer.json`
+    /// - `tokenizer.json`, or for a WordPiece model `vocab.txt`
     /// - `config.json`
-    /// - `special_tokens_map.json`
+    /// - `special_tokens_map.json` (optional)
     /// - `tokenizer_config.json`
     pub fn from_dir(dir: &Path, max_length: usize) -> anyhow::Result<Self> {
-        let tokenizer_json = std::fs::read(dir.join("tokenizer.json"))?;
         let config_json = std::fs::read(dir.join("config.json"))?;
-        let special_tokens_map = std::fs::read(dir.join("special_tokens_map.json"))?;
+        let special_tokens_map = match std::fs::read(dir.join("special_tokens_map.json")) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => b"{}".to_vec(),
+            r => r?,
+        };
         let tokenizer_config = std::fs::read(dir.join("tokenizer_config.json"))?;
+        let path = dir.join("tokenizer.json");
+        let tokenizer_json = if path.is_file() {
+            std::fs::read(path)?
+        } else {
+            wordpiece_json(&dir.join("vocab.txt"), &config_json, &tokenizer_config)?
+        };
 
         Self::from_bytes(
             &tokenizer_json,
@@ -144,6 +152,14 @@ impl BertTokenizer {
                 }
             }
         }
+        // one the tokenizer.json already declares keeps its flags: `[MASK]` of
+        // ModernBERT takes the space before it
+        let declared = tokenizer.get_added_tokens_decoder();
+        special_tokens.retain(|t| {
+            !declared
+                .values()
+                .any(|d| d.content == t.content && d.special)
+        });
         if !special_tokens.is_empty() {
             tokenizer.add_special_tokens(&special_tokens);
         }
@@ -171,6 +187,18 @@ impl BertTokenizer {
             enc.get_attention_mask().to_vec(),
             enc.get_type_ids().to_vec(),
         ))
+    }
+
+    /// The id of a vocabulary entry, such as `[MASK]`.
+    pub fn token_id(&self, token: &str) -> Option<u32> {
+        self.inner.token_to_id(token)
+    }
+
+    /// The text of token ids, special tokens left out.
+    pub fn decode(&self, ids: &[u32]) -> anyhow::Result<String> {
+        self.inner
+            .decode(ids, true)
+            .map_err(|e| anyhow::anyhow!("decoding failed: {e}"))
     }
 
     /// Tokenize a batch of texts.
@@ -205,4 +233,58 @@ impl BertTokenizer {
             seq_len,
         })
     }
+}
+
+/// The `tokenizer.json` of a BERT or DistilBERT checkpoint that has only a
+/// `vocab.txt`, as distilbert-base-uncased-finetuned-sst-2-english.
+fn wordpiece_json(vocab: &Path, config: &[u8], tokenizer_config: &[u8]) -> anyhow::Result<Vec<u8>> {
+    use serde_json::{Map, Value, json};
+    let config: Value = serde_json::from_slice(config)?;
+    let model_type = config.get("model_type").and_then(Value::as_str);
+    anyhow::ensure!(
+        matches!(model_type, Some("bert" | "distilbert")),
+        "no tokenizer.json beside {}, and only BERT and DistilBERT can do without",
+        vocab.display()
+    );
+    let text = std::fs::read_to_string(vocab)
+        .map_err(|e| anyhow::anyhow!("no tokenizer.json, and {}: {e}", vocab.display()))?;
+    let ids: Map<String, Value> = text
+        .lines()
+        .enumerate()
+        .map(|(i, t)| (t.to_string(), i.into()))
+        .collect();
+    let id = |t: &str| {
+        let i = ids.get(t).cloned();
+        i.ok_or_else(|| anyhow::anyhow!("{} has no {t}", vocab.display()))
+    };
+    let (cls, sep) = (id("[CLS]")?, id("[SEP]")?);
+    let mut added = Vec::new();
+    for t in ["[PAD]", "[UNK]", "[CLS]", "[SEP]", "[MASK]"] {
+        added.push(
+            json!({"id": id(t)?, "content": t, "single_word": false, "lstrip": false,
+            "rstrip": false, "normalized": false, "special": true}),
+        );
+    }
+    let tc: Value = serde_json::from_slice(tokenizer_config)?;
+    let flag = |k: &str| tc.get(k).and_then(Value::as_bool);
+    let special = |t: &str, ty: u32| json!({"SpecialToken": {"id": t, "type_id": ty}});
+    let seq = |s: &str, ty: u32| json!({"Sequence": {"id": s, "type_id": ty}});
+    let token = |t: &str, i: &Value| json!({"id": t, "ids": [i], "tokens": [t]});
+    let single = [special("[CLS]", 0), seq("A", 0), special("[SEP]", 0)];
+    let mut pair = single.to_vec();
+    pair.extend([seq("B", 1), special("[SEP]", 1)]);
+    Ok(serde_json::to_vec(&json!({
+        "version": "1.0", "truncation": null, "padding": null,
+        "added_tokens": added,
+        "normalizer": {"type": "BertNormalizer", "clean_text": true,
+            "handle_chinese_chars": flag("tokenize_chinese_chars").unwrap_or(true),
+            "strip_accents": flag("strip_accents"),
+            "lowercase": flag("do_lower_case").unwrap_or(true)},
+        "pre_tokenizer": {"type": "BertPreTokenizer"},
+        "post_processor": {"type": "TemplateProcessing", "single": single, "pair": pair,
+            "special_tokens": {"[CLS]": token("[CLS]", &cls), "[SEP]": token("[SEP]", &sep)}},
+        "decoder": {"type": "WordPiece", "prefix": "##", "cleanup": true},
+        "model": {"type": "WordPiece", "unk_token": "[UNK]",
+            "continuing_subword_prefix": "##", "max_input_chars_per_word": 100, "vocab": ids},
+    }))?)
 }

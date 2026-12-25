@@ -16,7 +16,9 @@
 //! RLX-backed text and image embedding models.
 //!
 //! Migrated from `burnembed` — compiles BERT / NomicBERT / NomicVision graphs
-//! via `rlx-runtime` and exposes tier-0 inference helpers.
+//! via `rlx-runtime` and exposes tier-0 inference helpers. MPNet, DistilBERT,
+//! ModernBERT and GTE checkpoints run through `rlx-text-encoders`, chosen by
+//! `model_type`; [`SentenceEncoder`] applies the pooling a checkpoint declares.
 //!
 //! ```rust,ignore
 //! use rlx_models::embed::{Pooling, RlxBertModel, BertTokenizer, embed_with_rlx};
@@ -30,12 +32,14 @@ mod arch;
 mod bert;
 #[cfg(feature = "export")]
 pub mod export;
+mod heads;
 mod nomic;
 pub mod packed;
 mod pooling;
 mod registry;
 mod reranker;
 mod runtime;
+mod sentence;
 mod text;
 mod text_encoder;
 mod tokenizer;
@@ -43,13 +47,15 @@ mod vision;
 
 pub use arch::{Arch, default_pooling, detect_arch};
 pub use bert::RlxBertModel;
+pub use heads::{MaskFiller, TextClassifier};
 pub use nomic::RlxNomicModel;
-pub use pooling::{Pooling, l2_normalize_in_place, pool_embeddings};
+pub use pooling::{Pooling, l2_normalize_in_place, pool_embeddings, pool_raw};
 pub use registry::{
     EmbeddingModel, ImageEmbeddingModel, ImageModelInfo, ModelArch, ModelInfo, models_map,
 };
 pub use reranker::RlxReranker;
 pub use runtime::{RlxEmbed, compile_model, compile_model_cpu};
+pub use sentence::SentenceEncoder;
 pub use text::embed_with_rlx;
 pub use text_encoder::{BertFiles, BertTextEncoder};
 pub use tokenizer::{BertTokenizer, TokenizedBatch};

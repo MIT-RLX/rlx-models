@@ -2,7 +2,7 @@
 
 Concrete model graph builders + weight loaders for RLX — the "what actually runs" layer.
 
-**[244 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
+**[269 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
 
 Standalone repo: [github.com/MIT-RLX/rlx-models](https://github.com/MIT-RLX/rlx-models). Clone next to [`rlx`](https://github.com/MIT-RLX/rlx):
 
@@ -51,13 +51,13 @@ Agent-oriented quick reference: [AGENTS.md](AGENTS.md).
 
 ## Model catalog
 
-This workspace ships **244 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
+This workspace ships **269 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
 
-- **48 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Qwen4-35B-A3B, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, Mistral Large 4, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Recursive Flint, ZAYA, Voltron Mini, Laguna, Bonsai, TinyLlama, NLLB-200, … plus three **diffusion LMs** (DiffusionGemma, LLaDA2, FLUNG flow-map) and speculative-decoding drafters (EAGLE3, DFlash).
+- **51 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Qwen4-35B-A3B, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, Mistral Large 4, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Recursive Flint, ZAYA, Voltron Mini, Laguna, Bonsai, TinyLlama, NLLB-200, … plus three **diffusion LMs** (DiffusionGemma, LLaDA2, FLUNG flow-map) and speculative-decoding drafters (EAGLE3, DFlash).
 - **16 vision-language / omni** — Fara1.5, Qwen2.5-VL, Qwen3-VL, MiniCPM-V, Molmo3, Llama-3.2-Vision, Llama 4, Florence-2, LocateAnything, Kimi-K3, Nemotron-Omni, Inkling-2-Mini, LFM3-Audio, …
-- **16 vision** encoders / detection / segmentation / matting / 3D — DINOv2 / v3, SigLIP 2, V-JEPA 2, SAM 1 / 2 / 3, Grounding DINO, BiRefNet, Depth Pro 2, LoopMap structure-from-motion, OrthoSLAM aerial localization, NeuralHash, YuNet — plus **5 biomedical** (incl. Carbon DNA LMs), **7 embedding** (incl. EmbeddingGemma, jina-v5, WeMM-Embedding-Omni, DeBERTa-v2 / v3), and **12 image / video / 3D generation** models (FLUX.1, FLUX.2, FLUX 3 Image Klein, Open Genmoji, TRELLIS.2, DeepDream, super-resolution, learned TAA, a Monte-Carlo render denoiser, Diamond Maps reward alignment, Adaptive FGD, SVReg).
-- **3 time-series** forecasters — Google TimesFM-3, Mistral Timestral, plus a NARMA-10 / echo-state-network parity baseline.
-- **18 ASR** (incl. Cohere Transcribe 2 and Odesa-1 Pro) and **47 TTS / speech-LM** models, **13 neural audio codecs**, **4 music / audio generation** (incl. Magenta RealTime 3 live accompaniment), and **36 speech front-end / wake-word / DSP** crates (TEN-VAD and DPDFNet down to bare-metal RISC-V and FPGA), plus voice conversion, source separation, OCR, and robotics (VLA).
+- **20 vision** encoders / detection / segmentation / matting / 3D — DINOv2 / v3, SigLIP 2, V-JEPA 2, SAM 1 / 2 / 3, Grounding DINO, BiRefNet, Depth Pro 2, LoopMap structure-from-motion, OrthoSLAM aerial localization, NeuralHash, YuNet — plus **5 biomedical** (incl. Carbon DNA LMs), **10 embedding** (incl. EmbeddingGemma, jina-v5, WeMM-Embedding-Omni, DeBERTa-v2 / v3), and **12 image / video / 3D generation** models (FLUX.1, FLUX.2, FLUX 3 Image Klein, Open Genmoji, TRELLIS.2, DeepDream, super-resolution, learned TAA, a Monte-Carlo render denoiser, Diamond Maps reward alignment, Adaptive FGD, SVReg).
+- **4 time-series** forecasters — Google TimesFM-3, Mistral Timestral, Amazon Chronos, plus a NARMA-10 / echo-state-network parity baseline.
+- **20 ASR** (incl. Cohere Transcribe 2, Odesa-1 Pro, and the 17 MB Earlybird for browsers and phones) and **50 TTS / speech-LM** models, **13 neural audio codecs**, **4 music / audio generation** (incl. Magenta RealTime 3 live accompaniment), and **37 speech front-end / wake-word / DSP** crates (TEN-VAD and DPDFNet down to bare-metal RISC-V and FPGA), plus voice conversion, source separation, OCR, and robotics (VLA).
 
 ### New in this release
 
@@ -98,7 +98,7 @@ rlx-models/
 
 ### Crates
 
-The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 244 families, with backends) see **[MODELS.md](MODELS.md)**.
+The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 269 families, with backends) see **[MODELS.md](MODELS.md)**.
 
 | Crate | Model / role |
 |---|---|
@@ -114,9 +114,35 @@ The table below highlights shared infrastructure and a selection of model crates
 | [`rlx-loopmap`](crates/rlx-loopmap/README.md) | Meta LoopMap structure-from-motion — looped VGGT-Ω with adaptive stopping, incremental / merged reconstruction, random-depth detached training |
 | [`rlx-trellis2`](crates/rlx-trellis2/README.md) | TRELLIS.2-4B image→3D (flow DiTs + sparse VAEs + dual-grid mesh) |
 | [`rlx-minimax-h3`](crates/rlx-minimax-h3/README.md) | MiniMax-H3 (Hailuo 3.0) omni-modal video+audio generation (joint 33B flow DiT) |
+| [`rlx-z-image`](crates/rlx-z-image/README.md) | Z-Image-Turbo text-to-image in 8 steps |
+| [`rlx-qwen-image`](crates/rlx-qwen-image/README.md) | Qwen-Image 2.1 text-to-image and picture editing with transparency |
+| [`rlx-wan`](crates/rlx-wan/README.md) | Wan 2.1 / 2.2 text-to-video and image-to-video |
 | [`rlx-uni2`](crates/rlx-uni2/README.md) | UNI2-h pathology ViT-H/14 (packed SwiGLU + registers) |
 | [`rlx-hoct`](crates/rlx-hoct/README.md) | HOCT cell tracking (regionprops → edge transformer → ILP) |
 | `rlx-bioclip2` | BioCLIP-2 (OpenCLIP ViT-L-14) |
+| [`rlx-openclip`](crates/rlx-openclip/README.md) | OpenCLIP ViT-H/14 image encoder with hidden states (IP-Adapter's) |
+| [`rlx-clip`](crates/rlx-clip/README.md) | CLIP image + text, zero-shot classification |
+| [`rlx-text-encoders`](crates/rlx-text-encoders/README.md) | MPNet, DistilBERT, ModernBERT, GTE (behind `rlx-embed`) |
+| [`rlx-timm`](crates/rlx-timm/README.md) | ViT, ResNet and EfficientNetV2 image classifiers |
+| [`rlx-chronos`](crates/rlx-chronos/README.md) | Chronos-Bolt and Chronos-2 forecasting |
+| [`rlx-gpt2`](crates/rlx-gpt2/README.md) | GPT-2, DistilGPT2, OPT |
+| [`rlx-t5`](crates/rlx-t5/README.md) | T5, Flan-T5, mT5, UMT5 |
+| [`rlx-speech`](crates/rlx-speech/README.md) | Ten of the speech models below behind one interface, with [browser](crates/rlx-speech-web/README.md) and [iOS / Android](crates/rlx-speech-ffi/README.md) bindings |
+| [`rlx-earlybird`](crates/rlx-earlybird/README.md) | Earlybird-29M live English ASR, 17 MB |
+| [`rlx-tinyasr`](crates/rlx-tinyasr/README.md) | TinyASR, 75 languages in packs of ~30 MB |
+| [`rlx-tiny-voca`](crates/rlx-tiny-voca/README.md) | tiny-voca English TTS, 8 MB |
+| [`rlx-paradee`](crates/rlx-paradee/README.md) | Paradee TTS, 4 languages, 8–30 MB |
+| [`rlx-phonon`](crates/rlx-phonon/README.md) | Phonon-31M streaming English TTS, 65 MB |
+| [`rlx-miskal`](crates/rlx-miskal/README.md) | miskal English and Turkish ASR, 6–8 MB |
+| [`rlx-kirinki`](crates/rlx-kirinki/README.md) | Kirinki-110M English dictation, removes fillers, 84 MB |
+| [`rlx-chibi-tts`](crates/rlx-chibi-tts/README.md) | chibi-tts Japanese TTS, 10 MB |
+| [`rlx-caramel`](crates/rlx-caramel/README.md) | Caramel-2 expressive English TTS, 1.1B |
+| [`rlx-zonos3`](crates/rlx-zonos3/README.md) | ZONOS3-Mini TTS, 43 languages |
+| [`rlx-bart`](crates/rlx-bart/README.md) | BART, mBART: summarisation, translation, zero-shot text classification |
+| [`rlx-depth-anything`](crates/rlx-depth-anything/README.md) | Depth Anything V1 / V2 depth maps |
+| [`rlx-segformer`](crates/rlx-segformer/README.md) | SegFormer segmentation |
+| [`rlx-ast`](crates/rlx-ast/README.md) | Audio Spectrogram Transformer sound classification |
+| [`rlx-clap`](crates/rlx-clap/README.md) | CLAP audio + text, zero-shot sound classification |
 | [`rlx-siglip2`](crates/rlx-siglip2/README.md) | SigLIP 2 (fixed-resolution + NaFlex) |
 | [`rlx-neuralhash`](crates/rlx-neuralhash/README.md) | NeuralHash perceptual image hashing (vendor network read natively → rlx-ir) |
 | `rlx-embed` | embedding runtime |
@@ -241,6 +267,30 @@ Pass model CLI flags after `--`. MiniCPM5 details: [crates/rlx-minicpm5/README.m
 | `rlx-uni2` | `rlx-uni2` | `cargo run -p rlx-uni2 --bin rlx-uni2 --release -- --weights uni2h.safetensors --image tile.png` ([docs](crates/rlx-uni2/README.md)) |
 | `rlx-hoct` | `rlx-hoct` | `just fetch-hoct && just hoct -- track -m .cache/hoct/general_v0.safetensors --labels labels.raw -o /tmp/out` ([docs](crates/rlx-hoct/README.md)) |
 | `rlx-bioclip2` | `rlx-bioclip2` | `cargo run -p rlx-bioclip2 --bin rlx-bioclip2 --release -- --model-dir weights/bioclip-2 --image photo.jpg --labels "cat,dog"` |
+| `rlx-openclip` | `rlx-openclip` | `cargo run -p rlx-openclip --release -- --weights weights/ip-adapter/models/image_encoder --image a.jpg --image b.jpg` ([docs](crates/rlx-openclip/README.md)) |
+| `rlx-clip` | `rlx-clip` | `cargo run -p rlx-clip --release -- --model-dir weights/clip-b32 --image a.png --labels "a cat,a dog"` ([docs](crates/rlx-clip/README.md)) |
+| `rlx-timm` | `rlx-timm` | `cargo run -p rlx-timm --release -- --model-dir weights/vit --image a.jpg --top-k 5` ([docs](crates/rlx-timm/README.md)) |
+| `rlx-chronos` | `rlx-chronos` | `cargo run -p rlx-chronos --release -- --model-dir weights/chronos-2 --series history.csv --horizon 28` ([docs](crates/rlx-chronos/README.md)) |
+| `rlx-gpt2` | `rlx-gpt2` | `cargo run -p rlx-gpt2 --release -- --weights weights/gpt2 --prompt "Hello"` ([docs](crates/rlx-gpt2/README.md)) |
+| `rlx-t5` | `rlx-t5` | `cargo run -p rlx-t5 --release -- --model-dir weights/flan-t5-small --text "translate English to German: Hello"` ([docs](crates/rlx-t5/README.md)) |
+| `rlx-earlybird` | `rlx-earlybird` | `cargo run -p rlx-earlybird --release -- --weights earlybird/ --wav audio16k.wav --stream` ([docs](crates/rlx-earlybird/README.md)) |
+| `rlx-tinyasr` | `rlx-tinyasr` | `cargo run -p rlx-tinyasr --release -- --model tinyasr/ --lang en audio16k.wav` ([docs](crates/rlx-tinyasr/README.md)) |
+| `rlx-tiny-voca` | `rlx-tiny-voca` | `cargo run -p rlx-tiny-voca --release -- --model tiny-voca/ --text "Hello there." --out hello.wav` ([docs](crates/rlx-tiny-voca/README.md)) |
+| `rlx-paradee` | `rlx-paradee` | `cargo run -p rlx-paradee --release -- --model paradee/ --text "Hello there." --out hello.wav` ([docs](crates/rlx-paradee/README.md)) |
+| `rlx-phonon` | `rlx-phonon` | `cargo run -p rlx-phonon --release -- --model phonon-31m-en --text "Hello there." --out hello.wav` ([docs](crates/rlx-phonon/README.md)) |
+| `rlx-miskal` | `rlx-miskal` | `cargo run -p rlx-miskal --release -- --model miskal-en/ audio16k.wav` ([docs](crates/rlx-miskal/README.md)) |
+| `rlx-kirinki` | `rlx-kirinki` | `cargo run -p rlx-kirinki --release -- --model kirinki/ audio16k.wav` ([docs](crates/rlx-kirinki/README.md)) |
+| `rlx-chibi-tts` | `rlx-chibi-tts` | `cargo run -p rlx-chibi-tts --release -- --model chibi/ --text "こんにちは。" --out hello.wav` ([docs](crates/rlx-chibi-tts/README.md)) |
+| `rlx-caramel` | `rlx-caramel` | `cargo run -p rlx-caramel --release -- --model caramel-2/ --text "Hello there." --out hello.wav` ([docs](crates/rlx-caramel/README.md)) |
+| `rlx-zonos3` | `rlx-zonos3` | `cargo run -p rlx-zonos3 --release -- --model zonos3/ --text "Hello there." --out hello.wav` ([docs](crates/rlx-zonos3/README.md)) |
+| `rlx-z-image` | `rlx-z-image` | `cargo run -p rlx-z-image --release -- --model-dir Z-Image-Turbo --bf16 --prompt "a red fox in the snow" --output fox.png` ([docs](crates/rlx-z-image/README.md)) |
+| `rlx-qwen-image` | `rlx-qwen-image` | `cargo run -p rlx-qwen-image --release -- --model-dir Qwen-Image-2.1-Turbo --prompt "a red fox in the snow" --output fox.png` ([docs](crates/rlx-qwen-image/README.md)) |
+| `rlx-wan` | `rlx-wan` | `cargo run -p rlx-wan --release -- --model-dir Wan2.1-T2V-1.3B-Diffusers --prompt "a red fox in the snow" -o fox.avi` ([docs](crates/rlx-wan/README.md)) |
+| `rlx-bart` | `rlx-bart` | `cargo run -p rlx-bart --release -- --model-dir weights/distilbart-cnn-6-6 --file article.txt` ([docs](crates/rlx-bart/README.md)) |
+| `rlx-depth-anything` | `rlx-depth-anything` | `cargo run -p rlx-depth-anything --release -- --model-dir weights/da2 --image a.jpg --out depth.png` ([docs](crates/rlx-depth-anything/README.md)) |
+| `rlx-segformer` | `rlx-segformer` | `cargo run -p rlx-segformer --release -- --model-dir weights/ade --image street.jpg --out-dir out` ([docs](crates/rlx-segformer/README.md)) |
+| `rlx-ast` | `rlx-ast` | `cargo run -p rlx-ast --release -- --model-dir weights/ast --audio dog.wav` ([docs](crates/rlx-ast/README.md)) |
+| `rlx-clap` | `rlx-clap` | `cargo run -p rlx-clap --release -- --model-dir weights/clap --audio dog.wav --labels "a dog,rain"` ([docs](crates/rlx-clap/README.md)) |
 | `rlx-siglip2` | `rlx-siglip2` | `cargo run -p rlx-siglip2 --bin rlx-siglip2 --release -- --model-dir weights/siglip2-base-224 --image photo.jpg --labels "cat,dog"` |
 | `rlx-neuralhash` | `rlx-neuralhash` | `R=/System/Library/Frameworks/Vision.framework/Versions/A/Resources; cargo run -p rlx-neuralhash --bin rlx-neuralhash --release --  --seed $R/neuralhash_128x96_seed1.dat --image photo.jpg` ([docs](crates/rlx-neuralhash/README.md)) |
 | `rlx-vjepa2` | `rlx-vjepa2` | `cargo run -p rlx-vjepa2 --bin rlx-vjepa2 --release -- …` |
@@ -372,6 +422,7 @@ just fetch-minicpm5-gguf Q4_K_M
 - **`uni2`** — [MahmoodLab/UNI2-h](https://huggingface.co/MahmoodLab/UNI2-h) pathology ViT-H/14 (packed SwiGLU MLP, 8 register tokens, `no_embed_class`). CLI: `rlx-uni2`. Gated CC-BY-NC-ND weights. See [crates/rlx-uni2/README.md](crates/rlx-uni2/README.md).
 - **`hoct`** — Higher-Order Cell Tracking Transformer ([arXiv:2607.11754](https://arxiv.org/abs/2607.11754)): regionprops → kNN graph → edge transformer → HiGHS ILP → CTC/GEFF. CLI: `rlx-hoct`. See [crates/rlx-hoct/README.md](crates/rlx-hoct/README.md).
 - **`bioclip2`** — BioCLIP-2, an OpenCLIP ViT-L-14 (image + text towers → shared 768-d embeddings, zero-shot). Pure-Rust PIL preprocessing; 100% parity vs `open_clip` on CPU/Metal/MLX/wgpu. CLI: `rlx-bioclip2`. See [crates/rlx-bioclip2/README.md](crates/rlx-bioclip2/README.md).
+- **`openclip`** — OpenCLIP ViT-H/14 (LAION-2B) image encoder in the `CLIPVisionModelWithProjection` layout, as shipped by [IP-Adapter](https://huggingface.co/h94/IP-Adapter): 1024-d embedding and the hidden states of any layers. Bit-exact PIL preprocessing; `transformers` parity on the real weights, CPU only so far. CLI: `rlx-openclip`. See [crates/rlx-openclip/README.md](crates/rlx-openclip/README.md).
 - **`siglip2`** — [SigLIP 2](https://huggingface.co/blog/siglip2) sigmoid-loss image + text encoder (attention-pooling MAP head, `gelu_pytorch_tanh`, multilingual Gemma tokenizer, sigmoid zero-shot). Both the **fixed-resolution** (`siglip2-base-patch16-224`, …) and **NaFlex** (variable resolution/aspect ratio) families. Pure-Rust preprocessing; HuggingFace parity (cos = 1.0) on CPU/Metal/MLX/wgpu/CUDA. CLI: `rlx-siglip2`. See [crates/rlx-siglip2/README.md](crates/rlx-siglip2/README.md).
 - **`neuralhash`** — [NeuralHash](https://github.com/AsuharietYgvar/AppleNeuralHash2ONNX) perceptual image hashing: 225-layer MobileNetV3 (instance-norm + hard-swish + squeeze-excite) → 128 floats, then a `[96, 128]` seed projection → 96-bit hash. The architecture is read natively from the  container that installs the framework (LZFSE `pbze` decoded inline) and built as an rlx-ir graph — ONNX is a validation-only path behind the `onnx-parity` feature. **Bit-identical hashes vs. an independent PyTorch reference on the shipping macOS model**, and across all 7 backends. Model files are never redistributed. PIL-exact bicubic preprocessing (99.98% bit-exact vs Pillow). CLI: `rlx-neuralhash`. See [crates/rlx-neuralhash/README.md](crates/rlx-neuralhash/README.md).
 - **`sam`**, **`sam2`**, **`sam3`** — Segment Anything encoders + mask decoders. Optional `sam.rlx.toml` next to weights (reference: `crates/rlx-sam/src/sam.rlx.toml`).
@@ -1301,6 +1352,7 @@ Legend: ✅ supported · ⚠️ partial (host fallback or open runtime gap) · �
 | `dinov2` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [`DinoV2Runner`](crates/rlx-dinov2/src/runner.rs) `--device` |
 | `uni2` | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ | ⚠️ | [`Uni2Runner`](crates/rlx-uni2/src/runner.rs) `--device`; **CPU/Metal/MLX/wgpu bit-exact vs timm (cosine 1.0)**; wgpu correct via auto no-reuse workaround (open rlx-wgpu executor reuse bug); CUDA/ROCm/Vulkan untested (no local hw) |
 | `bioclip2` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [`BioClip2Runner`](crates/rlx-bioclip2/src/runner.rs) `--device`; 100% open_clip parity verified on cpu/metal/mlx/wgpu |
+| `openclip` | ✅ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | [`OpenClipVision`](crates/rlx-openclip/src/runner.rs) `--device`; `transformers` parity on cpu, other backends untested |
 | `sam`, `sam2`, `sam3` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | SAM v1 also accepts `tpu`; CPU/Metal/MLX most exercised in CI |
 | `qwen3` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | packed GGUF: CPU + Metal native; MLX/wgpu/CUDA prefill via CPU path (`rlx_core::packed_gguf_*`); MTP decode not wired |
 | `qwen35` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `--device` on all backends; some ops use host GDN/dequant on GPU; MoE offload may keep experts on host. Qwen3.5-0.8B (HF) is token-identical to transformers on wgpu (active-extent prefill is off there: wgpu shrinks every step, which zeroed half the exported GDN state) and on `--device opengl` — the WebGL2 planner, run natively; GatedDeltaNet unrolls on backends without it, carrying the final state out. In the browser (WebGPU) via `rlx-models-web`'s `Qwen35Generator` from a Q4_K_M or BF16 GGUF kept packed — `just fetch-qwen35-web` |

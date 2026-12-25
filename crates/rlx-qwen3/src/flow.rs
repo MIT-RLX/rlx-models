@@ -315,9 +315,22 @@ pub fn build_qwen3_prefill_built(
     build_qwen3_prefill_built_with(cfg, weights, opts, false)
 }
 
+/// The flow's first input: token ids, or (`embeds`, the hidden size) the rows a
+/// host gathered for them, which then need no embedding stage.
+fn token_input(flow: ModelFlow, batch: usize, tokens: usize, embeds: Option<usize>) -> ModelFlow {
+    match embeds {
+        Some(h) => flow.input("inputs_embeds", Shape::new(&[batch, tokens, h], DType::F32)),
+        // input_ids declared I32 — backends convert from f32 host buffers at
+        // the input boundary (Metal arena.write_from_f32, MLX mc::astype).
+        // Declaring F32 here bit-reinterpreted the float bytes as ints inside
+        // the gather kernel, producing garbled-token streams.
+        None => flow.input("input_ids", Shape::new(&[batch, tokens], DType::I32)),
+    }
+}
+
 /// [`build_qwen3_prefill_built`] with the token embedding optionally gathered
 /// on the host: `host_embed` swaps the in-graph table + gather for an
-/// `inputs_embeds` `[batch, seq, hidden]` input (`EmbedStage::host_hidden`),
+/// `inputs_embeds` `[batch, seq, hidden]` input ([`token_input`]),
 /// so the graph holds no copy of the vocab-sized table.
 pub(crate) fn build_qwen3_prefill_built_with(
     cfg: &Qwen3Config,
@@ -359,21 +372,14 @@ pub(crate) fn build_qwen3_prefill_built_with(
     let kv_sink = SideOutputs::new();
     let qk_sink = SideOutputs::new();
 
-    let mut flow = ModelFlow::new("qwen3")
-        .with_profile(profile)
-        // input_ids declared I32 — backends convert from f32 host buffers at
-        // the input boundary (Metal arena.write_from_f32, MLX mc::astype).
-        // Declaring F32 here bit-reinterpreted the float bytes as ints inside
-        // the gather kernel, producing garbled-token streams.
-        .input("input_ids", Shape::new(&[batch, seq], DType::I32))
+    let mut flow = ModelFlow::new("qwen3").with_profile(profile);
+    flow = token_input(flow, batch, seq, host_embed.then_some(h))
         .rope_tables(rope_stage(cfg))
         .zero_beta_named("zero_beta", h)
         .zero_beta_named("zero_beta.head", dh);
-    flow = if host_embed {
-        flow.embed_host("model.embed_tokens.weight", h)
-    } else {
-        flow.token_embed()
-    };
+    if !host_embed {
+        flow = flow.token_embed();
+    }
 
     flow = flow.repeat_layers(cfg.num_hidden_layers, {
         let moes: Vec<_> = (0..cfg.num_hidden_layers)
@@ -520,7 +526,7 @@ pub fn build_qwen3_check_built(
     build_qwen3_decode_tokens(cfg, weights, opts, false, tokens)
 }
 
-fn build_qwen3_decode_tokens(
+pub(crate) fn build_qwen3_decode_tokens(
     cfg: &Qwen3Config,
     weights: &mut dyn WeightLoader,
     opts: &Qwen3DecodeOpts,
@@ -619,9 +625,8 @@ fn build_qwen3_decode_tokens(
     // Ragged decode supplies one RoPE row per sequence (`[batch, half]`); the
     // default shares a single row across the batch (`[1, half]`).
     let rope_rows = if opts.ragged_rope { batch } else { tokens };
-    let mut flow = ModelFlow::new("qwen3_decode")
-        .with_profile(profile)
-        .input("input_ids", Shape::new(&[batch, tokens], DType::I32))
+    let mut flow = ModelFlow::new("qwen3_decode").with_profile(profile);
+    flow = token_input(flow, batch, tokens, host_embed.then_some(h))
         .input("rope_cos", Shape::new(&[rope_rows, half], f))
         .input("rope_sin", Shape::new(&[rope_rows, half], f));
 
@@ -644,11 +649,7 @@ fn build_qwen3_decode_tokens(
     let flow = bind_decode_inputs_for(flow, cfg.num_hidden_layers, opts, tokens)
         .zero_beta_named("zero_beta", h)
         .zero_beta_named("zero_beta.head", dh);
-    let flow = if host_embed {
-        flow.embed_host("model.embed_tokens.weight", h)
-    } else {
-        flow.token_embed()
-    };
+    let flow = if host_embed { flow } else { flow.token_embed() };
     let built = flow
         .repeat_layers(cfg.num_hidden_layers, {
             let moes: Vec<_> = (0..cfg.num_hidden_layers)

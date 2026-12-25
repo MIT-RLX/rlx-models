@@ -16,6 +16,7 @@
 //! Model registry with metadata for all supported text and image embedding models.
 
 use super::pooling::Pooling;
+use rlx_text_encoders::Family;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -33,8 +34,9 @@ pub enum EmbeddingModel {
     /// sentence-transformers/all-MiniLM-L12-v2 — 384-dim, 12 layers, mean pooling.
     AllMiniLML12V2,
     /// sentence-transformers/all-mpnet-base-v2 — 768-dim, 12 layers, mean pooling.
-    /// Note: mpnet architecture — uses different attention key naming.
     AllMpnetBaseV2,
+    /// sentence-transformers/paraphrase-mpnet-base-v2 — 768-dim, 12 layers, mean pooling.
+    ParaphraseMpnetBaseV2,
 
     // ── BGE ─────────────────────────────────────────────────────────────────
     /// BAAI/bge-small-en-v1.5 — 384-dim, 12 layers, CLS pooling.
@@ -79,6 +81,14 @@ pub enum EmbeddingModel {
     // ── Nomic ───────────────────────────────────────────────────────────────
     /// nomic-ai/nomic-embed-text-v1.5 — 768-dim, 12 layers, mean pooling, RoPE, SwiGLU.
     NomicEmbedTextV15,
+
+    // ── ModernBERT / GTE ────────────────────────────────────────────────────
+    /// ibm-granite/granite-embedding-small-english-r2 — 384-dim, 12 layers, CLS pooling.
+    GraniteEmbeddingSmallEnglishR2,
+    /// Alibaba-NLP/gte-multilingual-base — 768-dim, 12 layers, CLS pooling.
+    GteMultilingualBase,
+    /// Alibaba-NLP/gte-large-en-v1.5 — 1024-dim, 24 layers, CLS pooling.
+    GteLargeENV15,
 }
 
 /// Supported image embedding models.
@@ -129,6 +139,8 @@ pub enum ModelArch {
     Bert,
     /// NomicBERT architecture (RoPE, fused QKV, SwiGLU FFN).
     NomicBert,
+    /// MPNet, DistilBERT, ModernBERT or GTE (`rlx-text-encoders`).
+    TextEncoder(Family),
 }
 
 /// Metadata for an embedding model.
@@ -172,7 +184,7 @@ fn init_models_map() -> HashMap<EmbeddingModel, ModelInfo> {
             hf_repo: "sentence-transformers/all-MiniLM-L12-v2",
             model_file: "model.safetensors",
             pooling: Pooling::Mean,
-            max_length: 256,
+            max_length: 128,
             arch: ModelArch::Bert,
         },
         ModelInfo {
@@ -234,7 +246,47 @@ fn init_models_map() -> HashMap<EmbeddingModel, ModelInfo> {
             model_file: "model.safetensors",
             pooling: Pooling::Mean,
             max_length: 384,
-            arch: ModelArch::Bert,
+            arch: ModelArch::TextEncoder(Family::MpNet),
+        },
+        ModelInfo {
+            model: EmbeddingModel::ParaphraseMpnetBaseV2,
+            dim: 768,
+            description: "Paraphrase mpnet base v2, mean pooling",
+            hf_repo: "sentence-transformers/paraphrase-mpnet-base-v2",
+            model_file: "model.safetensors",
+            pooling: Pooling::Mean,
+            max_length: 512,
+            arch: ModelArch::TextEncoder(Family::MpNet),
+        },
+        ModelInfo {
+            model: EmbeddingModel::GraniteEmbeddingSmallEnglishR2,
+            dim: 384,
+            description: "Granite embedding small English r2, ModernBERT, 8192 context",
+            hf_repo: "ibm-granite/granite-embedding-small-english-r2",
+            model_file: "model.safetensors",
+            pooling: Pooling::Cls,
+            max_length: 8192,
+            arch: ModelArch::TextEncoder(Family::ModernBert),
+        },
+        ModelInfo {
+            model: EmbeddingModel::GteMultilingualBase,
+            dim: 768,
+            description: "GTE multilingual base, 70+ languages, 8192 context",
+            hf_repo: "Alibaba-NLP/gte-multilingual-base",
+            model_file: "model.safetensors",
+            pooling: Pooling::Cls,
+            max_length: 8192,
+            arch: ModelArch::TextEncoder(Family::Gte),
+        },
+        ModelInfo {
+            model: EmbeddingModel::GteLargeENV15,
+            dim: 1024,
+            description: "GTE large English v1.5, 8192 context",
+            hf_repo: "Alibaba-NLP/gte-large-en-v1.5",
+            model_file: "model.safetensors",
+            pooling: Pooling::Cls,
+            max_length: 8192,
+            arch: ModelArch::TextEncoder(Family::Gte),
         },
         // BGE Chinese large
         ModelInfo {
@@ -286,7 +338,7 @@ fn init_models_map() -> HashMap<EmbeddingModel, ModelInfo> {
             hf_repo: "sentence-transformers/paraphrase-multilingual-mpnet-base-v2",
             model_file: "model.safetensors",
             pooling: Pooling::Mean,
-            max_length: 384,
+            max_length: 128,
             arch: ModelArch::Bert,
         },
         // Snowflake Arctic

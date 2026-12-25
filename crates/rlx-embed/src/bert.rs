@@ -18,7 +18,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rlx_runtime::{CompiledGraph, Device, Precision, PrecisionPolicy, Session};
 
 use rlx_bert::flow::{BertFlow, build_bert_built};
@@ -31,6 +31,44 @@ use rlx_core::flow_bridge::compile_options_from_profile;
 use rlx_core::flow_util::{attach_built_params, compile_built, graph_from_built};
 use rlx_core::weight_map::WeightMap;
 use rlx_ir::logical_kernel::KernelDispatchConfig;
+use rlx_text_encoders::{Family, Task, TextEncoderConfig, build_flow};
+
+/// The encoder's description: BERT's, or another family's by `model_type`.
+#[derive(Clone)]
+enum EncoderConfig {
+    Bert(BertConfig),
+    Text(TextEncoderConfig),
+}
+
+impl EncoderConfig {
+    /// The config, and the first position id.
+    fn from_json(raw: &[u8]) -> Result<(Self, usize)> {
+        let v: serde_json::Value = serde_json::from_slice(raw)?;
+        let model_type = v.get("model_type").and_then(|m| m.as_str());
+        if model_type.and_then(Family::from_model_type).is_some() {
+            let c = TextEncoderConfig::from_json(raw)?;
+            let offset = c.position_offset();
+            return Ok((Self::Text(c), offset));
+        }
+        let c = serde_json::from_value(v)?;
+        Ok((Self::Bert(c), position_offset_of(raw)))
+    }
+
+    fn hidden_size(&self) -> usize {
+        match self {
+            Self::Bert(c) => c.hidden_size,
+            Self::Text(c) => c.hidden_size,
+        }
+    }
+
+    /// The longest sequence the position table holds.
+    fn max_seq(&self, offset: usize) -> usize {
+        match self {
+            Self::Bert(c) => c.max_position_embeddings.saturating_sub(offset),
+            Self::Text(c) => c.max_seq(),
+        }
+    }
+}
 
 /// Where a model's weights come from: an f32 safetensors file, or bytes already
 /// in memory (a browser has no filesystem), or an int8-packed checkpoint
@@ -72,20 +110,34 @@ impl WeightSrc {
     }
 
     fn weight_map(&self) -> Result<WeightMap> {
-        match self {
+        let mut w = match self {
             WeightSrc::Path(p) => WeightMap::from_file(p),
             WeightSrc::Bytes(b) => {
                 WeightMap::from_weight_loader(&mut SafetensorsBytesLoader::new(b.clone())?)
             }
             WeightSrc::Packed { w, .. } => w.to_weight_map(),
-        }
+        }?;
+        strip_roberta_prefix(&mut w);
+        Ok(w)
     }
 }
 
-/// RLX-compiled BERT model ready for inference.
+/// `rlx-bert` knows a bare encoder and one below `bert.`; RoBERTa and
+/// XLM-RoBERTa checkpoints with a head keep theirs below `roberta.`.
+pub(crate) fn strip_roberta_prefix(w: &mut WeightMap) {
+    if w.has("roberta.embeddings.word_embeddings.weight") {
+        w.remap_keys(|k| match k.strip_prefix("roberta.") {
+            Some(rest) => rest.to_string(),
+            None => k,
+        });
+    }
+}
+
+/// RLX-compiled BERT model ready for inference; also runs the encoders of
+/// `rlx-text-encoders` (MPNet, DistilBERT, ModernBERT, GTE), by `model_type`.
 pub struct RlxBertModel {
     compiled: CompiledGraph,
-    config: BertConfig,
+    config: EncoderConfig,
     weights: WeightSrc,
     /// The token-embedding table's key, when its rows are gathered here and
     /// fed as `inputs_embeds` (packed checkpoints).
@@ -138,8 +190,10 @@ impl RlxBertModel {
         precision: Precision,
         policy: Option<PrecisionPolicy>,
     ) -> Result<Self> {
-        let config = BertConfig::from_file(config_path)?;
-        let position_offset = roberta_position_offset(config_path);
+        let raw = std::fs::read(config_path)
+            .with_context(|| format!("reading {}", config_path.display()))?;
+        let (config, position_offset) = EncoderConfig::from_json(&raw)
+            .with_context(|| format!("in {}", config_path.display()))?;
         Self::assemble(
             config,
             WeightSrc::open_path(weights_path)?,
@@ -176,11 +230,11 @@ impl RlxBertModel {
         seq: usize,
         device: Device,
     ) -> Result<Self> {
-        let config: BertConfig = serde_json::from_slice(config_json)?;
+        let (config, position_offset) = EncoderConfig::from_json(config_json)?;
         Self::assemble(
             config,
             WeightSrc::open_bytes(weights.into())?,
-            position_offset_of(config_json),
+            position_offset,
             (batch, seq),
             device,
             Precision::F32,
@@ -189,7 +243,7 @@ impl RlxBertModel {
     }
 
     fn assemble(
-        config: BertConfig,
+        config: EncoderConfig,
         weights: WeightSrc,
         position_offset: usize,
         (batch, seq): (usize, usize),
@@ -199,8 +253,10 @@ impl RlxBertModel {
     ) -> Result<Self> {
         let compiled =
             Self::compile_flow(&config, &weights, batch, seq, device, precision, &policy)?;
-        let host_embed = match &weights {
-            WeightSrc::Packed { w, .. } => Some(rlx_bert::flow::word_embeddings_key(|k| w.has(k))),
+        let host_embed = match (&config, &weights) {
+            (EncoderConfig::Bert(_), WeightSrc::Packed { w, .. }) => {
+                Some(rlx_bert::flow::word_embeddings_key(|k| w.has(k)))
+            }
             _ => None,
         };
         Ok(Self {
@@ -286,7 +342,7 @@ impl RlxBertModel {
     }
 
     fn compile_flow(
-        config: &BertConfig,
+        config: &EncoderConfig,
         weights: &WeightSrc,
         batch: usize,
         seq: usize,
@@ -294,10 +350,18 @@ impl RlxBertModel {
         precision: Precision,
         policy: &Option<PrecisionPolicy>,
     ) -> Result<CompiledGraph> {
-        let built = match weights {
+        let built = match (config, weights) {
+            // these run a packed checkpoint widened to f32
+            (EncoderConfig::Text(c), _) => build_flow(
+                c,
+                &mut weights.weight_map()?,
+                Task::HiddenStates,
+                batch,
+                seq,
+            )?,
             // int8 projections as DequantMatMul; the vocabulary table stays
             // out of the graph (forward gathers its rows)
-            WeightSrc::Packed { w, int8 } => {
+            (EncoderConfig::Bert(config), WeightSrc::Packed { w, int8 }) => {
                 let flow = BertFlow::new(config, batch, seq).with_host_embeddings(true);
                 let mut w = w.clone();
                 if *int8 {
@@ -306,7 +370,9 @@ impl RlxBertModel {
                     flow.build_from(&mut crate::packed::DenseView(&mut w))?
                 }
             }
-            _ => build_bert_built(config, &mut weights.weight_map()?, batch, seq)?,
+            (EncoderConfig::Bert(config), _) => {
+                build_bert_built(config, &mut weights.weight_map()?, batch, seq)?
+            }
         };
         if device == Device::Cpu && precision == Precision::F32 && policy.is_none() {
             return compile_built(built, device);
@@ -348,7 +414,7 @@ impl RlxBertModel {
         let (Some(key), WeightSrc::Packed { w, .. }) = (&self.host_embed, &self.weights) else {
             return Vec::new();
         };
-        let h = self.config.hidden_size;
+        let h = self.config.hidden_size();
         let mut out = vec![0f32; input_ids.len() * h];
         for (row, &id) in out.chunks_exact_mut(h).zip(input_ids) {
             // an id past the table reads as [PAD] (0) rather than failing a query
@@ -413,7 +479,20 @@ impl RlxBertModel {
     }
 
     pub fn hidden_size(&self) -> usize {
-        self.config.hidden_size
+        self.config.hidden_size()
+    }
+
+    /// Rows of the token-type table.
+    pub(crate) fn type_vocab_size(&self) -> usize {
+        match &self.config {
+            EncoderConfig::Bert(c) => c.type_vocab_size,
+            EncoderConfig::Text(c) => c.type_vocab_size,
+        }
+    }
+
+    /// The longest sequence the model takes.
+    pub fn max_seq(&self) -> usize {
+        self.config.max_seq(self.position_offset)
     }
 }
 
@@ -422,6 +501,7 @@ impl RlxBertModel {
 /// [`BertConfig`] carries neither `model_type` nor `pad_token_id`, and widening
 /// a shared core type for one architecture's quirk is worse than reading the
 /// two fields here. Unknown or absent fields give 0, i.e. BERT behaviour.
+#[cfg(any(test, feature = "export"))]
 pub(crate) fn roberta_position_offset(config_path: &Path) -> usize {
     std::fs::read(config_path).map_or(0, |raw| position_offset_of(&raw))
 }

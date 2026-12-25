@@ -199,6 +199,14 @@ fn read_at(file: &std::fs::File, buf: &mut [u8], offset: u64) -> Result<()> {
             done += n;
         }
     }
+    // No positioned reads here (wasm); such targets do not share the file between threads.
+    #[cfg(not(any(unix, windows)))]
+    {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut file = file;
+        file.seek(SeekFrom::Start(offset))?;
+        file.read_exact(buf)?;
+    }
     Ok(())
 }
 

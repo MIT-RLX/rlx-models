@@ -73,7 +73,10 @@ fn auto_metal_keys() -> &'static std::sync::Mutex<std::collections::HashSet<&'st
 /// leaves an override the caller installed itself — or a real `RLX_*` process
 /// env var — untouched, since `unset` just drops our map entry.
 fn auto_metal_env(device: Device, key: &'static str, applies: bool) {
-    let want = matches!(device, Device::Metal) && applies;
+    auto_env(key, matches!(device, Device::Metal) && applies)
+}
+
+fn auto_env(key: &'static str, want: bool) {
     let mut ours = auto_metal_keys().lock().unwrap_or_else(|e| e.into_inner());
     if want {
         if rlx_ir::env::var(key).is_none() {
@@ -254,9 +257,14 @@ impl Qwen3RunnerBuilder {
         // to `Op::Attention` and skip the `repeat_kv` Expand — the Metal SDPA
         // maps query→shared-kv head internally, so the Expand only wrote 2× the
         // KV that attention re-reads. Measured +~10% F16 / +9% Q4 decode,
-        // token-identical (M4 Pro). Metal-only: the SDPA kernels do the GQA
-        // indexing; other backends still need the materialized KV, so gate it.
-        auto_metal_env(device, "RLX_QWEN3_GQA_NATIVE", true);
+        // token-identical (M4 Pro). The CPU kernels index shared heads too, to
+        // the same bits; other backends still need the materialized KV.
+        auto_env(
+            "RLX_QWEN3_GQA_NATIVE",
+            matches!(device, Device::Metal | Device::Cpu),
+        );
+        // The prompt graph too, on the CPU; not tried on Metal.
+        auto_env("RLX_QWEN3_GQA_NATIVE_PREFILL", device == Device::Cpu);
         // Bake weight-only concats on Metal: the QKV / gate-up projections lower
         // to a fused matmul fed by a Concat of their (static) weight matrices.
         // Without baking, that weight Concat re-copies every decode step (~56
@@ -272,6 +280,16 @@ impl Qwen3RunnerBuilder {
         // moved to the opt-OUT `RLX_QWEN3_NO_INPLACE_KV`, so this line enabled
         // nothing at all). `Op::KvAppend` is portable, so it is on for every
         // device; opt out with `RLX_QWEN3_NO_INPLACE_KV=1`.
+        // A packed model on the CPU reads its token rows and its LM head from the
+        // packed bytes. The f32 table and head were most of the memory (peak
+        // 2.7 GB for a 4-layer Q4_K model with Qwen3-0.6B's vocabulary, now
+        // 0.5 GB) and the head most of a decode step. A tied
+        // head needs both: it reads the packed table only where no graph embeds
+        // from an f32 copy.
+        let packed_cpu =
+            packed && rlx_core::flow_bridge::packed_gguf_execution_device(device) == Device::Cpu;
+        auto_env("RLX_QWEN3_HOST_EMBED", packed_cpu);
+        auto_env("RLX_PACKED_LM_HEAD", packed_cpu);
         validate_device(&cfg, device, packed)?;
 
         self.common.check_memory_cap(total_bytes_estimate)?;

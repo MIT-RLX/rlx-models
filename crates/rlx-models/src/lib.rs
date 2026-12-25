@@ -104,6 +104,106 @@ pub mod hoct {
 pub mod bioclip2 {
     pub use rlx_bioclip2::*;
 }
+#[cfg(feature = "openclip")]
+pub mod openclip {
+    pub use rlx_openclip::*;
+}
+#[cfg(feature = "chronos")]
+pub mod chronos {
+    pub use rlx_chronos::*;
+}
+#[cfg(feature = "gpt2")]
+pub mod gpt2 {
+    pub use rlx_gpt2::*;
+}
+#[cfg(feature = "t5")]
+pub mod t5 {
+    pub use rlx_t5::*;
+}
+#[cfg(feature = "clip")]
+pub mod clip {
+    pub use rlx_clip::*;
+}
+#[cfg(feature = "text-encoders")]
+pub mod text_encoders {
+    pub use rlx_text_encoders::*;
+}
+#[cfg(feature = "timm")]
+pub mod timm {
+    pub use rlx_timm::*;
+}
+#[cfg(feature = "tinyasr")]
+pub mod tinyasr {
+    pub use rlx_tinyasr::*;
+}
+#[cfg(feature = "earlybird")]
+pub mod earlybird {
+    pub use rlx_earlybird::*;
+}
+#[cfg(feature = "phonon")]
+pub mod phonon {
+    pub use rlx_phonon::*;
+}
+#[cfg(feature = "kirinki")]
+pub mod kirinki {
+    pub use rlx_kirinki::*;
+}
+#[cfg(feature = "miskal")]
+pub mod miskal {
+    pub use rlx_miskal::*;
+}
+#[cfg(feature = "chibi-tts")]
+pub mod chibi_tts {
+    pub use rlx_chibi_tts::*;
+}
+#[cfg(feature = "caramel")]
+pub mod caramel {
+    pub use rlx_caramel::*;
+}
+#[cfg(feature = "zonos3")]
+pub mod zonos3 {
+    pub use rlx_zonos3::*;
+}
+#[cfg(feature = "tiny-voca")]
+pub mod tiny_voca {
+    pub use rlx_tiny_voca::*;
+}
+#[cfg(feature = "paradee")]
+pub mod paradee {
+    pub use rlx_paradee::*;
+}
+#[cfg(feature = "bart")]
+pub mod bart {
+    pub use rlx_bart::*;
+}
+#[cfg(feature = "depth-anything")]
+pub mod depth_anything {
+    pub use rlx_depth_anything::*;
+}
+#[cfg(feature = "segformer")]
+pub mod segformer {
+    pub use rlx_segformer::*;
+}
+#[cfg(feature = "z-image")]
+pub mod z_image {
+    pub use rlx_z_image::*;
+}
+#[cfg(feature = "qwen-image")]
+pub mod qwen_image {
+    pub use rlx_qwen_image::*;
+}
+#[cfg(feature = "wan")]
+pub mod wan {
+    pub use rlx_wan::*;
+}
+#[cfg(feature = "ast")]
+pub mod ast {
+    pub use rlx_ast::*;
+}
+#[cfg(feature = "clap")]
+pub mod clap {
+    pub use rlx_clap::*;
+}
 #[cfg(feature = "embed")]
 pub mod embed {
     pub use rlx_embed::*;

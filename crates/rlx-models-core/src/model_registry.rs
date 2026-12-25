@@ -513,6 +513,15 @@ fn register_builtin_gguf_models() {
         family: None,
         hint: "rlx-flint (`FlintRunner::open(dir, RunnerOptions::new(device))`; experts paged from disk)",
     });
+    // GPT-2 / DistilGPT2 and OPT — learned positions, one shared decoder.
+    register_gguf_model(GgufModelRegistration {
+        id: "gpt2",
+        arches: &[],
+        hf_model_types: &["gpt2", "opt"],
+        runner: Some("gpt2"),
+        family: None,
+        hint: "rlx-gpt2 (`Gpt2Model::open(dir, device)`; safetensors or pytorch_model.bin)",
+    });
     // Kimi-K3 / K3.1 — hybrid KDA + NoPE MLA (+ DSA indexer on K3.1),
     // attention residuals, LatentMoE with MXFP4 experts. HF safetensors; the
     // runner pages the routed experts off disk.

@@ -1,0 +1,51 @@
+[package]
+name = "rlx-z-image"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Z-Image-Turbo text-to-image generation (6B diffusion transformer, 8 steps) on RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+rlx-cli = { workspace = true }
+rlx-core = { workspace = true, features = ["tokenizer"] }
+rlx-flow = { workspace = true }
+rlx-flux1 = { workspace = true }
+rlx-flux2 = { workspace = true }
+rlx-gguf = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+anyhow = { workspace = true }
+half = { workspace = true }
+image = { workspace = true }
+serde_json = { workspace = true }
+tokenizers = { workspace = true }
+
+[dev-dependencies]
+safetensors = { workspace = true }
+
+[[bin]]
+name = "rlx-z-image"
+path = "src/bin/rlx_z_image.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-flux1/metal", "rlx-flux2/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-flux1/mlx", "rlx-flux2/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-flux1/cuda", "rlx-flux2/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-flux1/rocm", "rlx-flux2/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-flux1/gpu", "rlx-flux2/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-flux1/vulkan", "rlx-flux2/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+portable-gpu = ["gpu"]

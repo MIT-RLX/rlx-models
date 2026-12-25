@@ -1,7 +1,9 @@
 # Qwen-Image 2.1 — port reconnaissance
 
-Not implemented. This is step 1–3 of [adding-a-model.md](adding-a-model.md)
-done and written down, so the port starts from facts instead of discovery.
+Ported since: [`rlx-qwen-image`](../crates/rlx-qwen-image/README.md). These are the
+notes from before the port, step 1–3 of [adding-a-model.md](adding-a-model.md)
+done and written down, so that it could start from facts instead of discovery.
+What they call missing is in that crate now.
 
 Source inspected:
 [`abenzerps/Qwen-Image-2.1-Uncensored-GGUF`](https://huggingface.co/abenzerps/Qwen-Image-2.1-Uncensored-GGUF)

@@ -30,7 +30,7 @@ use rlx_core::weight_map::WeightMap;
 use rlx_nomic::flow::build_nomic_built;
 use serde_json::{Value, json};
 
-use crate::bert::roberta_position_offset;
+use crate::bert::{roberta_position_offset, strip_roberta_prefix};
 
 pub use rlx_core::export::{ExportOptions, ExportReport};
 
@@ -151,6 +151,20 @@ fn add_classifier_head(
     Ok(labels)
 }
 
+/// `tokenizer.json` without its padding and truncation. all-MiniLM-L6-v2 pads every
+/// text to 128 tokens in it; a package takes each token it gets for a real one, and
+/// pads and cuts to its own sizes.
+fn unpadded(raw: Vec<u8>) -> Result<Vec<u8>> {
+    let mut v: Value = serde_json::from_slice(&raw).context("tokenizer.json")?;
+    let set = |k: &str| v.get(k).is_some_and(|x| !x.is_null());
+    if !set("padding") && !set("truncation") {
+        return Ok(raw);
+    }
+    v["padding"] = Value::Null;
+    v["truncation"] = Value::Null;
+    Ok(serde_json::to_vec(&v)?)
+}
+
 /// A NomicBERT config from `config.json`, under its own keys or the
 /// GPT-style ones Hugging Face's `nomic_bert` checkpoints use.
 fn nomic_config(raw: &Value) -> Result<NomicBertConfig> {
@@ -189,7 +203,11 @@ fn export(dir: &Path, out: &Path, opts: &ExportOptions, reranker: bool) -> Resul
     let config_path = dir.join("config.json");
     let weights_path = dir.join("model.safetensors");
     let raw_config: Value = serde_json::from_slice(&std::fs::read(&config_path)?)?;
-    let nomic = raw_config.get("model_type").and_then(Value::as_str) == Some("nomic_bert");
+    let model_type = raw_config.get("model_type").and_then(Value::as_str);
+    let nomic = model_type == Some("nomic_bert");
+    if let Some(f) = model_type.and_then(rlx_text_encoders::Family::from_model_type) {
+        bail!("exporting {f:?} encoders is not supported (BERT, XLM-R and NomicBERT are)");
+    }
     if nomic && reranker {
         bail!("a NomicBERT reranker is not exported");
     }
@@ -234,6 +252,7 @@ fn export(dir: &Path, out: &Path, opts: &ExportOptions, reranker: bool) -> Resul
     let mut labels = 0;
     let mut build = |seq: usize| -> Result<(rlx_ir::Graph, HashMap<String, Vec<f32>>)> {
         let mut wm = WeightMap::from_file(weights_str)?;
+        strip_roberta_prefix(&mut wm);
         let (mut g, mut params) = graph_from_built(match (&bert, &nomic_cfg) {
             (Some(b), _) => build_bert_built(b, &mut wm, opts.texts, seq)?,
             (_, Some(n)) => build_nomic_built(n, &mut wm, opts.texts, seq)?,
@@ -292,7 +311,8 @@ fn export(dir: &Path, out: &Path, opts: &ExportOptions, reranker: bool) -> Resul
         out,
         opts.embed_weights,
     )?;
-    let tokenizer = pkg.tokenizer(&ck, None)?;
+    let tokenizer = unpadded(ck.tokenizer(None)?)?;
+    let tokenizer = pkg.sidecar("tokenizer.json", "application/json", tokenizer);
     let sizes: Vec<Value> = seqs.iter().map(|s| json!({"seq": s})).collect();
     if reranker {
         pkg.entry(

@@ -54,6 +54,34 @@ members = [
     "crates/rlx-vit-elastic",
     "crates/rlx-hoct",
     "crates/rlx-bioclip2",
+    "crates/rlx-openclip",
+    "crates/rlx-chronos",
+    "crates/rlx-gpt2",
+    "crates/rlx-t5",
+    "crates/rlx-clip",
+    "crates/rlx-text-encoders",
+    "crates/rlx-timm",
+    "crates/rlx-tinyasr",
+    "crates/rlx-speech",
+    "crates/rlx-speech-web",
+    "crates/rlx-speech-ffi",
+    "crates/rlx-earlybird",
+    "crates/rlx-phonon",
+    "crates/rlx-tiny-voca",
+    "crates/rlx-paradee",
+    "crates/rlx-kirinki",
+    "crates/rlx-miskal",
+    "crates/rlx-chibi-tts",
+    "crates/rlx-caramel",
+    "crates/rlx-zonos3",
+    "crates/rlx-bart",
+    "crates/rlx-depth-anything",
+    "crates/rlx-segformer",
+    "crates/rlx-z-image",
+    "crates/rlx-qwen-image",
+    "crates/rlx-wan",
+    "crates/rlx-ast",
+    "crates/rlx-clap",
     "crates/rlx-siglip2",
     "crates/rlx-neuralhash",
     "crates/rlx-orthoslam",
@@ -410,6 +438,32 @@ rlx-uni2 = { path = "crates/rlx-uni2", version = "0.2.20" }
 rlx-hoct = { path = "crates/rlx-hoct", version = "0.2.20" }
 rlx-grounding-dino = { path = "crates/rlx-grounding-dino", version = "0.2.20" }
 rlx-bioclip2 = { path = "crates/rlx-bioclip2", version = "0.2.20" }
+rlx-openclip = { path = "crates/rlx-openclip", version = "0.2.20" }
+rlx-chronos = { path = "crates/rlx-chronos", version = "0.2.20" }
+rlx-gpt2 = { path = "crates/rlx-gpt2", version = "0.2.20" }
+rlx-t5 = { path = "crates/rlx-t5", version = "0.2.20" }
+rlx-clip = { path = "crates/rlx-clip", version = "0.2.20" }
+rlx-text-encoders = { path = "crates/rlx-text-encoders", version = "0.2.20" }
+rlx-timm = { path = "crates/rlx-timm", version = "0.2.20" }
+rlx-tinyasr = { path = "crates/rlx-tinyasr", version = "0.2.20" }
+rlx-speech = { path = "crates/rlx-speech", version = "0.2.20" }
+rlx-earlybird = { path = "crates/rlx-earlybird", version = "0.2.20" }
+rlx-phonon = { path = "crates/rlx-phonon", version = "0.2.20" }
+rlx-kirinki = { path = "crates/rlx-kirinki", version = "0.2.20" }
+rlx-miskal = { path = "crates/rlx-miskal", version = "0.2.20" }
+rlx-chibi-tts = { path = "crates/rlx-chibi-tts", version = "0.2.20" }
+rlx-caramel = { path = "crates/rlx-caramel", version = "0.2.20" }
+rlx-zonos3 = { path = "crates/rlx-zonos3", version = "0.2.20" }
+rlx-tiny-voca = { path = "crates/rlx-tiny-voca", version = "0.2.20" }
+rlx-paradee = { path = "crates/rlx-paradee", version = "0.2.20" }
+rlx-bart = { path = "crates/rlx-bart", version = "0.2.20" }
+rlx-depth-anything = { path = "crates/rlx-depth-anything", version = "0.2.20" }
+rlx-segformer = { path = "crates/rlx-segformer", version = "0.2.20" }
+rlx-z-image = { path = "crates/rlx-z-image", version = "0.2.20" }
+rlx-qwen-image = { path = "crates/rlx-qwen-image", version = "0.2.20" }
+rlx-wan = { path = "crates/rlx-wan", version = "0.2.20" }
+rlx-ast = { path = "crates/rlx-ast", version = "0.2.20" }
+rlx-clap = { path = "crates/rlx-clap", version = "0.2.20" }
 rlx-embed = { path = "crates/rlx-embed", version = "0.2.20" }
 rlx-sam = { path = "crates/rlx-sam", version = "0.2.20" }
 rlx-sam2 = { path = "crates/rlx-sam2", version = "0.2.20" }

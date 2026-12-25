@@ -34,6 +34,31 @@ rlx-trellis2 = { workspace = true, optional = true }
 rlx-uni2 = { workspace = true, optional = true }
 rlx-hoct = { workspace = true, optional = true }
 rlx-bioclip2 = { workspace = true, optional = true }
+rlx-openclip = { workspace = true, optional = true }
+rlx-chronos = { workspace = true, optional = true }
+rlx-gpt2 = { workspace = true, optional = true }
+rlx-t5 = { workspace = true, optional = true }
+rlx-clip = { workspace = true, optional = true }
+rlx-text-encoders = { workspace = true, optional = true }
+rlx-timm = { workspace = true, optional = true }
+rlx-tinyasr = { workspace = true, optional = true }
+rlx-earlybird = { workspace = true, optional = true }
+rlx-phonon = { workspace = true, optional = true }
+rlx-kirinki = { workspace = true, optional = true }
+rlx-miskal = { workspace = true, optional = true }
+rlx-chibi-tts = { workspace = true, optional = true }
+rlx-caramel = { workspace = true, optional = true }
+rlx-zonos3 = { workspace = true, optional = true }
+rlx-tiny-voca = { workspace = true, optional = true }
+rlx-paradee = { workspace = true, optional = true }
+rlx-bart = { workspace = true, optional = true }
+rlx-depth-anything = { workspace = true, optional = true }
+rlx-segformer = { workspace = true, optional = true }
+rlx-z-image = { workspace = true, optional = true }
+rlx-qwen-image = { workspace = true, optional = true }
+rlx-wan = { workspace = true, optional = true }
+rlx-ast = { workspace = true, optional = true }
+rlx-clap = { workspace = true, optional = true }
 rlx-embed = { workspace = true, optional = true }
 rlx-sam = { workspace = true, optional = true }
 rlx-sam2 = { workspace = true, optional = true }
@@ -247,6 +272,31 @@ trellis2 = ["dep:rlx-trellis2"]
 uni2 = ["dep:rlx-uni2"]
 hoct = ["dep:rlx-hoct"]
 bioclip2 = ["dep:rlx-bioclip2"]
+openclip = ["dep:rlx-openclip"]
+chronos = ["dep:rlx-chronos"]
+gpt2 = ["dep:rlx-gpt2"]
+t5 = ["dep:rlx-t5"]
+clip = ["dep:rlx-clip"]
+text-encoders = ["dep:rlx-text-encoders"]
+timm = ["dep:rlx-timm"]
+tinyasr = ["dep:rlx-tinyasr"]
+earlybird = ["dep:rlx-earlybird"]
+phonon = ["dep:rlx-phonon"]
+kirinki = ["dep:rlx-kirinki"]
+miskal = ["dep:rlx-miskal"]
+chibi-tts = ["dep:rlx-chibi-tts"]
+caramel = ["dep:rlx-caramel"]
+zonos3 = ["dep:rlx-zonos3"]
+tiny-voca = ["dep:rlx-tiny-voca"]
+paradee = ["dep:rlx-paradee"]
+bart = ["dep:rlx-bart"]
+depth-anything = ["dep:rlx-depth-anything"]
+segformer = ["dep:rlx-segformer"]
+z-image = ["dep:rlx-z-image"]
+qwen-image = ["dep:rlx-qwen-image"]
+wan = ["dep:rlx-wan"]
+ast = ["dep:rlx-ast"]
+clap = ["dep:rlx-clap"]
 embed = ["dep:rlx-embed", "rlx-embed/embed"]
 flux1 = ["dep:rlx-flux1"]
 flux3 = ["dep:rlx-flux3"]
@@ -564,6 +614,11 @@ encoders = [
     "dinov2",
     "uni2",
     "bioclip2",
+    "openclip",
+    "clip",
+    "ast",
+    "clap",
+    "text-encoders",
 ]
 llm = [
     "runner",
@@ -591,11 +646,18 @@ llm = [
     "inkling",
     "laguna",
     "llama-base",
+    "gpt2",
+    "t5",
+    "bart",
 ]
 asr = [
     "whisper",
     "moonshine",
     "moonshine-streaming",
+    "tinyasr",
+    "earlybird",
+    "kirinki",
+    "miskal",
     "cohere-asr",
     "wav2vec2-bert",
     "wav2vec2-asr",
@@ -620,7 +682,7 @@ asr = [
     "voice-gender",
     "nmfp",
 ]
-tts = ["kyutai-tts", "kittentts", "rlx-tts", "kokoro", "supertonic", "luxtts", "zipvoice", "moss-nano", "maya1", "miratts", "f5tts", "piper", "orpheus", "neutts", "qwen3-tts", "voxtral-tts", "tsac", "melotts", "openvoice", "parlertts", "metavoice", "chatterbox", "gepard"]
+tts = ["kyutai-tts", "kittentts", "rlx-tts", "kokoro", "supertonic", "luxtts", "zipvoice", "moss-nano", "maya1", "miratts", "f5tts", "piper", "orpheus", "neutts", "qwen3-tts", "voxtral-tts", "tsac", "melotts", "openvoice", "parlertts", "metavoice", "chatterbox", "gepard", "phonon", "tiny-voca", "paradee", "chibi-tts", "caramel", "zonos3"]
 vision-models = [
     "sam",
     "sam2",
@@ -639,6 +701,14 @@ vision-models = [
     "dinov2",
     "uni2",
     "bioclip2",
+    "openclip",
+    "clip",
+    "timm",
+    "depth-anything",
+    "segformer",
+    "z-image",
+    "qwen-image",
+    "wan",
 ]
 all-models = ["encoders", "llm", "asr", "tts", "vision-models", "ocr", "runner"]
 
@@ -699,6 +769,31 @@ metal = [
     "rlx-uni2?/metal",
     "rlx-hoct?/metal",
     "rlx-bioclip2?/metal",
+    "rlx-openclip?/metal",
+    "rlx-chronos?/metal",
+    "rlx-gpt2?/metal",
+    "rlx-t5?/metal",
+    "rlx-clip?/metal",
+    "rlx-text-encoders?/metal",
+    "rlx-timm?/metal",
+    "rlx-tinyasr?/metal",
+    "rlx-earlybird?/metal",
+    "rlx-phonon?/metal",
+    "rlx-kirinki?/metal",
+    "rlx-miskal?/metal",
+    "rlx-chibi-tts?/metal",
+    "rlx-caramel?/metal",
+    "rlx-zonos3?/metal",
+    "rlx-tiny-voca?/metal",
+    "rlx-paradee?/metal",
+    "rlx-bart?/metal",
+    "rlx-depth-anything?/metal",
+    "rlx-segformer?/metal",
+    "rlx-z-image?/metal",
+    "rlx-qwen-image?/metal",
+    "rlx-wan?/metal",
+    "rlx-ast?/metal",
+    "rlx-clap?/metal",
     "rlx-embed?/metal",
     "rlx-flux1?/metal",
     "rlx-flux3?/metal",
@@ -804,6 +899,31 @@ mlx = [
     "rlx-uni2?/mlx",
     "rlx-hoct?/mlx",
     "rlx-bioclip2?/mlx",
+    "rlx-openclip?/mlx",
+    "rlx-chronos?/mlx",
+    "rlx-gpt2?/mlx",
+    "rlx-t5?/mlx",
+    "rlx-clip?/mlx",
+    "rlx-text-encoders?/mlx",
+    "rlx-timm?/mlx",
+    "rlx-tinyasr?/mlx",
+    "rlx-earlybird?/mlx",
+    "rlx-phonon?/mlx",
+    "rlx-kirinki?/mlx",
+    "rlx-miskal?/mlx",
+    "rlx-chibi-tts?/mlx",
+    "rlx-caramel?/mlx",
+    "rlx-zonos3?/mlx",
+    "rlx-tiny-voca?/mlx",
+    "rlx-paradee?/mlx",
+    "rlx-bart?/mlx",
+    "rlx-depth-anything?/mlx",
+    "rlx-segformer?/mlx",
+    "rlx-z-image?/mlx",
+    "rlx-qwen-image?/mlx",
+    "rlx-wan?/mlx",
+    "rlx-ast?/mlx",
+    "rlx-clap?/mlx",
     "rlx-embed?/mlx",
     "rlx-flux1?/mlx",
     "rlx-flux3?/mlx",
@@ -945,6 +1065,31 @@ gpu = [
     "rlx-uni2?/gpu",
     "rlx-hoct?/gpu",
     "rlx-bioclip2?/gpu",
+    "rlx-openclip?/gpu",
+    "rlx-chronos?/gpu",
+    "rlx-gpt2?/gpu",
+    "rlx-t5?/gpu",
+    "rlx-clip?/gpu",
+    "rlx-text-encoders?/gpu",
+    "rlx-timm?/gpu",
+    "rlx-tinyasr?/gpu",
+    "rlx-earlybird?/gpu",
+    "rlx-phonon?/gpu",
+    "rlx-kirinki?/gpu",
+    "rlx-miskal?/gpu",
+    "rlx-chibi-tts?/gpu",
+    "rlx-caramel?/gpu",
+    "rlx-zonos3?/gpu",
+    "rlx-tiny-voca?/gpu",
+    "rlx-paradee?/gpu",
+    "rlx-bart?/gpu",
+    "rlx-depth-anything?/gpu",
+    "rlx-segformer?/gpu",
+    "rlx-z-image?/gpu",
+    "rlx-qwen-image?/gpu",
+    "rlx-wan?/gpu",
+    "rlx-ast?/gpu",
+    "rlx-clap?/gpu",
     "rlx-embed?/gpu",
     "rlx-flux1?/gpu",
     "rlx-flux3?/gpu",
@@ -1052,6 +1197,31 @@ vulkan = [
     "rlx-uni2?/vulkan",
     "rlx-hoct?/vulkan",
     "rlx-bioclip2?/vulkan",
+    "rlx-openclip?/vulkan",
+    "rlx-chronos?/vulkan",
+    "rlx-gpt2?/vulkan",
+    "rlx-t5?/vulkan",
+    "rlx-clip?/vulkan",
+    "rlx-text-encoders?/vulkan",
+    "rlx-timm?/vulkan",
+    "rlx-tinyasr?/vulkan",
+    "rlx-earlybird?/vulkan",
+    "rlx-phonon?/vulkan",
+    "rlx-kirinki?/vulkan",
+    "rlx-miskal?/vulkan",
+    "rlx-chibi-tts?/vulkan",
+    "rlx-caramel?/vulkan",
+    "rlx-zonos3?/vulkan",
+    "rlx-tiny-voca?/vulkan",
+    "rlx-paradee?/vulkan",
+    "rlx-bart?/vulkan",
+    "rlx-depth-anything?/vulkan",
+    "rlx-segformer?/vulkan",
+    "rlx-z-image?/vulkan",
+    "rlx-qwen-image?/vulkan",
+    "rlx-wan?/vulkan",
+    "rlx-ast?/vulkan",
+    "rlx-clap?/vulkan",
     "rlx-embed?/vulkan",
     "rlx-flux1?/vulkan",
     "rlx-flux3?/vulkan",
@@ -1141,6 +1311,31 @@ cuda = [
     "rlx-uni2?/cuda",
     "rlx-hoct?/cuda",
     "rlx-bioclip2?/cuda",
+    "rlx-openclip?/cuda",
+    "rlx-chronos?/cuda",
+    "rlx-gpt2?/cuda",
+    "rlx-t5?/cuda",
+    "rlx-clip?/cuda",
+    "rlx-text-encoders?/cuda",
+    "rlx-timm?/cuda",
+    "rlx-tinyasr?/cuda",
+    "rlx-earlybird?/cuda",
+    "rlx-phonon?/cuda",
+    "rlx-kirinki?/cuda",
+    "rlx-miskal?/cuda",
+    "rlx-chibi-tts?/cuda",
+    "rlx-caramel?/cuda",
+    "rlx-zonos3?/cuda",
+    "rlx-tiny-voca?/cuda",
+    "rlx-paradee?/cuda",
+    "rlx-bart?/cuda",
+    "rlx-depth-anything?/cuda",
+    "rlx-segformer?/cuda",
+    "rlx-z-image?/cuda",
+    "rlx-qwen-image?/cuda",
+    "rlx-wan?/cuda",
+    "rlx-ast?/cuda",
+    "rlx-clap?/cuda",
     "rlx-embed?/cuda",
     "rlx-flux1?/cuda",
     "rlx-flux3?/cuda",
@@ -1243,6 +1438,31 @@ rocm = [
     "rlx-uni2?/rocm",
     "rlx-hoct?/rocm",
     "rlx-bioclip2?/rocm",
+    "rlx-openclip?/rocm",
+    "rlx-chronos?/rocm",
+    "rlx-gpt2?/rocm",
+    "rlx-t5?/rocm",
+    "rlx-clip?/rocm",
+    "rlx-text-encoders?/rocm",
+    "rlx-timm?/rocm",
+    "rlx-tinyasr?/rocm",
+    "rlx-earlybird?/rocm",
+    "rlx-phonon?/rocm",
+    "rlx-kirinki?/rocm",
+    "rlx-miskal?/rocm",
+    "rlx-chibi-tts?/rocm",
+    "rlx-caramel?/rocm",
+    "rlx-zonos3?/rocm",
+    "rlx-tiny-voca?/rocm",
+    "rlx-paradee?/rocm",
+    "rlx-bart?/rocm",
+    "rlx-depth-anything?/rocm",
+    "rlx-segformer?/rocm",
+    "rlx-z-image?/rocm",
+    "rlx-qwen-image?/rocm",
+    "rlx-wan?/rocm",
+    "rlx-ast?/rocm",
+    "rlx-clap?/rocm",
     "rlx-embed?/rocm",
     "rlx-flux1?/rocm",
     "rlx-flux3?/rocm",

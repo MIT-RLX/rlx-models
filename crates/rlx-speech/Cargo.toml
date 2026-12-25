@@ -1,0 +1,46 @@
+[package]
+name = "rlx-speech"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "One interface over the small RLX speech models (recognition and synthesis) that run in browsers and on phones"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+anyhow = { workspace = true }
+rlx-core = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-tinyasr = { workspace = true, optional = true }
+rlx-earlybird = { workspace = true, optional = true }
+rlx-phonon = { workspace = true, optional = true }
+rlx-tiny-voca = { workspace = true, optional = true }
+rlx-paradee = { workspace = true, optional = true }
+rlx-kirinki = { workspace = true, optional = true }
+rlx-miskal = { workspace = true, optional = true }
+rlx-chibi-tts = { workspace = true, optional = true }
+rlx-caramel = { workspace = true, optional = true }
+rlx-zonos3 = { workspace = true, optional = true }
+
+[features]
+default = ["asr", "tts"]
+# Models of 6 to 84 MB. caramel and zonos3 are far larger and have to be asked for.
+asr = ["tinyasr", "earlybird", "kirinki", "miskal"]
+tts = ["phonon", "tiny-voca", "paradee", "chibi-tts"]
+tinyasr = ["dep:rlx-tinyasr"]
+earlybird = ["dep:rlx-earlybird"]
+phonon = ["dep:rlx-phonon"]
+tiny-voca = ["dep:rlx-tiny-voca"]
+paradee = ["dep:rlx-paradee"]
+kirinki = ["dep:rlx-kirinki"]
+miskal = ["dep:rlx-miskal"]
+chibi-tts = ["dep:rlx-chibi-tts"]
+caramel = ["dep:rlx-caramel"]
+zonos3 = ["dep:rlx-zonos3"]
+
+[lints]
+workspace = true

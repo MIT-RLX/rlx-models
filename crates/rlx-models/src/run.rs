@@ -558,6 +558,8 @@ pub fn register_builtin_lm_runners() {
         for reg in regs {
             register_lm_runner(reg);
         }
+        #[cfg(feature = "gpt2")]
+        rlx_gpt2::register();
     });
 }
 

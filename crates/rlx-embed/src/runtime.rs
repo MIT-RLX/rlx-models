@@ -32,7 +32,8 @@ use super::arch::default_pooling;
 use super::arch::{Arch, detect_arch, detect_arch_from_gguf};
 use super::pooling::Pooling;
 
-/// High-level embedding model — auto-detects BERT / NomicBERT / NomicVision.
+/// High-level embedding model — auto-detects BERT / NomicBERT / NomicVision and
+/// the `rlx-text-encoders` families.
 pub struct RlxEmbed {
     compiled: CompiledGraph,
     arch: Arch,
@@ -156,6 +157,17 @@ impl RlxEmbed {
         seq: usize,
     ) -> Result<Vec<f32>> {
         self.ensure_compiled(batch, seq)?;
+        // callers feed BERT's four inputs; these graphs declare what they use
+        let used: Vec<(&str, &[f32])>;
+        let inputs = match self.arch {
+            Arch::TextEncoder(_) => {
+                let names = self.compiled.inputs();
+                let known = |n: &str| names.iter().any(|t| t.name == n);
+                used = inputs.iter().filter(|(n, _)| known(n)).copied().collect();
+                &used[..]
+            }
+            _ => inputs,
+        };
         let outputs = self.compiled.run(inputs);
         Ok(outputs.into_iter().next().unwrap_or_default())
     }
@@ -219,6 +231,7 @@ pub fn compile_model(
     let (built, hidden_size) = match arch {
         Arch::Bert => {
             let cfg = load_bert_config(config_path, weights_path)?;
+            super::bert::strip_roberta_prefix(&mut wm);
             let hs = cfg.hidden_size;
             let built = rlx_bert::flow::build_bert_built(&cfg, &mut wm, batch, seq)?;
             (built, hs)
@@ -235,6 +248,13 @@ pub fn compile_model(
             let hs = cfg.hidden_size;
             let built = rlx_vision::flow::build_nomic_vision_built(&cfg, &mut wm, batch)?;
             (built.model, hs)
+        }
+        Arch::TextEncoder(_) => {
+            let cfg_path = config_path.context("this architecture requires config.json")?;
+            let cfg = rlx_text_encoders::TextEncoderConfig::from_file(cfg_path)?;
+            let task = rlx_text_encoders::Task::HiddenStates;
+            let built = rlx_text_encoders::build_flow(&cfg, &mut wm, task, batch, seq)?;
+            (built, cfg.hidden_size)
         }
     };
 

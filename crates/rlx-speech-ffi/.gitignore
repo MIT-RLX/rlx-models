@@ -1,0 +1,5 @@
+swift/RlxSpeechFFI.xcframework/
+android/src/main/jniLibs/
+android/build/
+android/.gradle/
+swift/.build/

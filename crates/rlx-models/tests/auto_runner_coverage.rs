@@ -128,7 +128,7 @@ fn the_recently_verified_architectures_resolve() {
 fn an_unknown_architecture_resolves_to_nothing() {
     assert_eq!(runner_for_gguf_arch("definitely-not-a-model"), None);
     assert_eq!(runner_for_hf_model_type("definitely-not-a-model"), None);
-    // qwen_image21 is a real architecture this repo does not implement; it
+    // qwen_image21 draws pictures (rlx-qwen-image, with its own command line); it
     // must not be silently routed to a text runner.
     assert_eq!(
         runner_for_gguf_arch("qwen_image21"),
@@ -387,4 +387,25 @@ fn a_deberta_checkpoint_is_sent_to_its_crate() {
         Err(e) => e.to_string(),
     };
     assert!(err.contains("rlx-deberta"), "{err}");
+}
+
+/// GPT-2 and OPT share a runner that registers itself: the sniff must reach its
+/// constructor, which then fails on the empty weights.
+#[cfg(all(feature = "runner", feature = "gpt2"))]
+#[test]
+fn gpt2_and_opt_checkpoints_reach_their_runner() {
+    for model_type in ["gpt2", "opt"] {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("config.json"),
+            format!(r#"{{"model_type": "{model_type}"}}"#),
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("model.safetensors"), b"").unwrap();
+        let err = match rlx_models::run::auto_runner(dir.path()) {
+            Ok(_) => panic!("built a runner without weights"),
+            Err(e) => format!("{e:#}"),
+        };
+        assert!(!err.contains("no registered"), "{model_type}: {err}");
+    }
 }

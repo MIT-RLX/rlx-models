@@ -1,0 +1,54 @@
+[package]
+name = "rlx-paradee"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Paradee multilingual text-to-speech (7.9M parameters, distilled from Kokoro) on RLX, for browsers and phones"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+rlx-core = { workspace = true }
+rlx-flow = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-spacy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+flate2 = { workspace = true }
+rmpv = "1"
+unicode-general-category = "1.1"
+unicode-normalization = "0.1"
+
+# The command line only, so that a page does not carry it.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rlx-cli = { workspace = true }
+
+[[bin]]
+name = "rlx-paradee"
+path = "src/bin/rlx_paradee.rs"
+
+[dev-dependencies]
+safetensors = { workspace = true }
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal"]
+mlx = ["rlx-runtime/mlx"]
+cuda = ["rlx-runtime/cuda"]
+rocm = ["rlx-runtime/rocm"]
+gpu = ["rlx-runtime/gpu"]
+vulkan = ["rlx-runtime/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+portable-gpu = ["gpu"]

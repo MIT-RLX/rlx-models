@@ -14,14 +14,46 @@ let vecs = embed_with_rlx(&mut model, &tok, &["hello", "world"], Pooling::Mean)?
 # anyhow::Ok(())
 ```
 
+A sentence-transformers folder, with the pooling, normalization, length limit and
+default prompt its files declare; a classifier; a masked-LM:
+
+```rust,ignore
+let mut m = SentenceEncoder::from_dir("all-mpnet-base-v2".as_ref(), Device::Cpu)?;
+let vecs = m.embed(&["hello", "world"])?;
+
+let mut c = TextClassifier::from_dir("distilbert-base-uncased-finetuned-sst-2-english".as_ref(), Device::Cpu)?;
+let p = c.classify("A fine film.")?; // one probability per c.labels()
+
+let mut f = MaskFiller::from_dir("ModernBERT-base".as_ref(), Device::Cpu)?;
+let top = f.fill("The capital of France is [MASK].", 3)?;
+```
+
+`RlxReranker` scores (query, passage) pairs. Compared with `transformers` on two
+pairs, largest difference of the logits:
+
+| Cross-encoder | Architecture | Difference |
+|---|---|---|
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | BERT | 2.1e-6 |
+| `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | XLM-RoBERTa | 1.5e-5 |
+| `BAAI/bge-reranker-v2-m3` | XLM-RoBERTa | 5.3e-6 |
+| `Alibaba-NLP/gte-reranker-modernbert-base` | ModernBERT | 1.2e-6 |
+| `Alibaba-NLP/gte-multilingual-reranker-base` | GTE | 2.6e-6 |
+
+bge-reranker-v2-m3 took 4.7 GB of memory to load and score single pairs. `rerank`
+compiles for its batch while the previous graph is alive, so it needs more.
+
 ## Supported models
 
-Auto-detected via `detect_arch` (from `config.json` / GGUF metadata) into one of three architectures — `Bert`, `NomicBert`, `NomicVision`:
+Auto-detected via `detect_arch` (from `config.json` / GGUF metadata) into `Bert`, `NomicBert`, `NomicVision`, or by `model_type` a family of [`rlx-text-encoders`](../rlx-text-encoders):
 
 | Model | Arch | Notes |
 |---|---|---|
 | `sentence-transformers/all-MiniLM-L6-v2`, `-L12-v2` | Bert | mean pooling |
 | `BAAI/bge-{small,base,large}-en-v1.5`, `bge-small-zh-v1.5` | Bert | CLS pooling |
+| `sentence-transformers/paraphrase-multilingual-mpnet-base-v2` | Bert | XLM-RoBERTa despite its name; mean pooling |
+| `sentence-transformers/{all,paraphrase}-mpnet-base-v2` | MPNet | mean pooling |
+| `ibm-granite/granite-embedding-small-english-r2` | ModernBERT | CLS pooling |
+| `Alibaba-NLP/gte-multilingual-base`, `gte-large-en-v1.5` | GTE | CLS pooling |
 | `nomic-ai/nomic-embed-text-v1.5` | NomicBert | 768-dim, RoPE + SwiGLU, mean pooling |
 | `nomic-ai/nomic-embed-vision-v1.5` | NomicVision | 768-dim ViT, 224px, CLS pooling |
 
@@ -44,6 +76,13 @@ Lower-level entry points: `RlxEmbed`, `compile_model` / `compile_model_cpu`, `as
 cargo test -p rlx-embed
 cargo build -p rlx-embed --features macos-gpu --release
 ```
+
+`RLX_TEXT_ENCODERS=<folder of checkpoints>` makes `--test text_encoders` compare
+tokens, embeddings, labels, reranker scores and filled masks with `transformers`
+(references from `scripts/text_encoders_dump_reference.py real`).
+
+Limits: `SentenceEncoder` runs CLS and mean pooling and no dense modules, and
+`export` does not cover the `rlx-text-encoders` families.
 
 ## Export as an `.rlxp` package
 
