@@ -301,7 +301,24 @@ const focusInput = () => { if (!touch) $("input").focus(); };
 
 // Positions per decode step: 4 with "Speculate", else one.
 const rowsPerStep = () => ($("spec").checked ? 4 : 1);
+// WebGPU where the browser has an adapter (much faster for an LM), else
+// WebGL2, which every current browser has. `?backend=webgl|webgpu` forces one.
+let gpuBackend = null;
+async function pickBackend() {
+  const forced = q.get("backend");
+  if (forced === "webgl" || forced === "webgpu") return forced;
+  if (gpuBackend) return gpuBackend;
+  let adapter = null;
+  try {
+    adapter = navigator.gpu && (await navigator.gpu.requestAdapter());
+  } catch {
+    adapter = null;
+  }
+  return (gpuBackend = adapter ? "webgpu" : "webgl");
+}
+
 async function load() {
+  const backend = await pickBackend();
   MAX_SEQ = Number($("ctx").value);
   const workers = Number($("workers").value);
   mode = $("mode").value;
@@ -336,7 +353,7 @@ async function load() {
     if (mode === "layers") {
       let next = 0;
       pipelines = [await Qwen35Pipeline.create({
-        ...src, workers, backend: "webgpu", maxSeq: MAX_SEQ, onDownload, rows: rowsPerStep(),
+        ...src, workers, backend, maxSeq: MAX_SEQ, onDownload, rows: rowsPerStep(),
         onProgress: (msg) => cardReady(next++, msg),
       })];
     } else {
@@ -344,7 +361,7 @@ async function load() {
       pipelines = [];
       for (let i = 0; i < workers; i++) {
         pipelines.push(await Qwen35Pipeline.create({
-          ...src, workers: 1, backend: "webgpu", maxSeq: MAX_SEQ, rows: rowsPerStep(),
+          ...src, workers: 1, backend, maxSeq: MAX_SEQ, rows: rowsPerStep(),
           onDownload: (_, f, t) => onDownload(i, f, t),
           onProgress: (msg) => cardReady(i, msg),
         }));
@@ -358,7 +375,7 @@ async function load() {
     const fetched = sum("fetchedMb"), cached = sum("cachedMb");
     const source = cached >= fetched ? `${fetched} MB read from this browser's cache`
       : cached ? `${fetched - cached} MB downloaded + ${cached} MB from cache` : `${fetched} MB downloaded`;
-    status(`Ready: ${plural(workers, "worker")}, ${mode === "layers" ? "layers split" : "a full model each"}; ` +
+    status(`Ready on ${backend === "webgl" ? "WebGL2" : "WebGPU"}: ${plural(workers, "worker")}, ${mode === "layers" ? "layers split" : "a full model each"}; ` +
       `${source}, ${mem.reduce((a, b) => a + b, 0)} MB of wasm memory.`);
     focusInput();
   } catch (e) {

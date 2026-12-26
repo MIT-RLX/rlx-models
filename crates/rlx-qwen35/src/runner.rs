@@ -5972,16 +5972,13 @@ impl Qwen35Runner {
     /// on-device token output computes; sampling reads the logits back
     /// instead (~1 MB per token for a 248k vocabulary). Small models need it:
     /// greedy Qwen3.5-0.8B often repeats itself and never ends its turn.
-    /// Needs the in-graph LM head (not `fast_greedy_lm_head`).
+    /// With the host LM head (`fast_greedy_lm_head`: WebGL, which cannot hold
+    /// the vocabulary table in a texture) the logits are computed on the host
+    /// from the step's hidden output — the same vocab scan greedy already does.
     pub fn set_sampling(&mut self, opts: Option<(rlx_runtime::SampleOpts, u64)>) -> Result<()> {
         self.stage_sampler = match opts {
             None => None,
             Some((o, seed)) => {
-                if self.fast_greedy_lm_head && !self.residual_out {
-                    bail!(
-                        "qwen35: sampling needs the in-graph LM head (fast_greedy_lm_head is on)"
-                    );
-                }
                 Some(StageSampler {
                     chain: o.into_chain(),
                     state: rlx_runtime::samplers::SamplerState::new(),
@@ -5999,6 +5996,16 @@ impl Qwen35Runner {
     /// `token` when the graph produced one, else a host argmax.
     fn pick_token(&mut self, out0: Vec<f32>, token: Option<u32>) -> Result<u32> {
         let vocab = self.lm_vocab_size();
+        // Host LM head: the output is the normed hidden state, not logits.
+        let out0 = if self.stage_sampler.is_some() && self.fast_greedy_lm_head && !self.residual_out {
+            let n_embd = self.cfg.hidden_size;
+            let h = out0
+                .get(..n_embd)
+                .ok_or_else(|| anyhow!("qwen35: hidden output shorter than n_embd"))?;
+            lm_head_logits_row(&self.weights, &self.cfg, h, self.lm_loader())?
+        } else {
+            out0
+        };
         if let Some(s) = self.stage_sampler.as_mut() {
             let mut logits = out0;
             logits.truncate(vocab);

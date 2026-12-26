@@ -475,6 +475,18 @@
 
 ### Fixed
 
+- **The browser Qwen3.5 chat (`rlx-models-web/web/chat.html`) on WebGL2.**
+  It asked for WebGPU only and failed without it; it now uses WebGPU where the
+  browser has an adapter and WebGL2 otherwise (`?backend=webgl|webgpu` forces
+  one). WebGL2 also needed rlx's integer casts (`Activation::Trunc`) and
+  sampling with the host LM head: `Qwen35Runner::set_sampling` refused
+  `fast_greedy_lm_head`, which WebGL must use (its vocabulary table does not
+  fit a texture); the logits are now computed on the host from the step's
+  hidden output (`lm_head_logits_row`) and sampled as usual. The chat input is
+  usable before the model loads (the first question loads it, with progress
+  in the conversation), on phones too; streamed text no longer shows `�` for
+  characters split across tokens.
+
 - A fresh clone (and CI) could not load the workspace: `rlx-orthoslam`'s
   optional `colmap-rs` dependency was a path to a sibling `../colmap-rs`
   checkout, and cargo reads every path dependency's manifest, optional or not
