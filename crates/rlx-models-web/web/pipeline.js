@@ -22,6 +22,10 @@
 // every stage — so more workers buy memory headroom per worker, not speed.
 import init, { TextTokenizer } from "./pkg/rlx_models_web.js";
 
+// One wasm init for every pipeline in the page: pipelines created at once
+// (the chat's "copies" mode loads them in parallel) must not instantiate twice.
+let initOnce = null;
+
 // Requests in flight across all workers, by id: a pipeline step is sent to
 // the first worker but answered by the last (or by whichever one fails).
 class Requests {
@@ -84,7 +88,8 @@ export class Qwen35Pipeline {
    * @param {string} [o.backend="webgpu"]  "webgpu" or "cpu"
    * @param {number} [o.maxSeq=256] tokens a conversation may hold (prompts + answers)
    * @param {boolean} [o.parallelLoad=false]  load every stage at once rather than one
-   *   after another; faster, at the cost of every stage's load-time peak at once
+   *   after another; faster, at the cost of every stage's load-time peak at once.
+   *   `onProgress(msg, index)` then arrives in whatever order the stages finish
    * @param {number} [o.rows=1]     positions per decode step. Above 1 every step
    *   runs that many rows (at somewhat more than one row's cost): prompts past
    *   the prefill go in `rows`-token chunks, and `generate({ speculate })`
@@ -101,7 +106,7 @@ export class Qwen35Pipeline {
   static async create({ base, modelUrl, tokenizerUrl, workers = 2, backend = "webgpu", maxSeq = 256, parallelLoad = false,
     rows = 1, prefill = 128, settings = {}, onProgress = () => {}, onDownload = () => {}, workerUrl = new URL("./pipeline_worker.js", import.meta.url) }) {
     if (!(Number.isInteger(workers) && workers >= 1)) throw new Error(`workers must be a positive integer, got ${workers}`);
-    await init();
+    await (initOnce ??= init());
     modelUrl ??= `${base}/model.gguf`;
     tokenizerUrl ??= `${base}/tokenizer.json`;
     const tokRes = await fetch(tokenizerUrl);
@@ -123,7 +128,7 @@ export class Qwen35Pipeline {
       p.layers[index] = r.layers;
       onProgress(`stage ${index + 1}/${workers} ready (${r.layers ? `layers ${r.layers[0]}–${r.layers[1] - 1}, ` : ""}${p.loadMs[index]} ms, build ${r.build_ms} ms, ` +
         `fetched ${r.fetched_mb} MB${r.ranged ? " by Range" : " (whole file)"}` +
-        `${r.cached_mb ? ` — ${r.cached_mb} MB from cache, ${r.downloaded_mb} MB downloaded` : ""}, wasm memory ${r.memory_mb} MB)`);
+        `${r.cached_mb ? ` — ${r.cached_mb} MB from cache, ${r.downloaded_mb} MB downloaded` : ""}, wasm memory ${r.memory_mb} MB)`, index);
     };
     try {
       if (parallelLoad) await Promise.all(stages.map((_, i) => load(i)));

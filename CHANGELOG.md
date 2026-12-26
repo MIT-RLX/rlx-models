@@ -475,6 +475,13 @@
 
 ### Fixed
 
+- **The browser chat renders math.** LaTeX in answers (`$…$`, `\(…\)`,
+  `$$…$$`, `\[…\]`, multi-line display blocks) went through as raw text; it is
+  now typeset with KaTeX 0.19.2, vendored in `web/vendor/katex` (MIT; `.woff2`
+  fonts only) and loaded in the background. Prices stay text (Pandoc's `$`
+  rule), code spans are left alone, unclosed blocks show as source while
+  streaming. The chat's workers also load in parallel (`parallelLoad`, both
+  modes): 3 stages ready in 2.4 s from cache, ~4 s one after another.
 - **The browser Qwen3.5 chat (`rlx-models-web/web/chat.html`) on WebGL2.**
   It asked for WebGPU only and failed without it; it now uses WebGPU where the
   browser has an adapter and WebGL2 otherwise (`?backend=webgl|webgpu` forces

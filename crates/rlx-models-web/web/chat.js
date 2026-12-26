@@ -276,8 +276,6 @@ function cardReady(i, msg) {
   card.querySelector(".dl").textContent = mb ? `${mb} MB${cachedMb ? ` (${cachedMb} cached)` : ""}` : "done";
   card.querySelector(".mem").textContent = mem ? `${mem} MB` : "–";
   card.classList.add("ready");
-  const following = $(`w${i + 1}`);
-  if (following) following.querySelector(".dl").textContent = "loading…";
 }
 
 function setLoaded(on) {
@@ -328,15 +326,16 @@ async function load() {
   $("send").querySelector("span").textContent = "Loading…";
   // Filled in from each worker's header as it loads.
   workerCards(workers, () => (mode === "copies" ? "all" : "…"));
-  $("w0").querySelector(".dl").textContent = "loading…";
+  // Every worker loads at once (its own slice, or its own copy).
+  for (let i = 0; i < workers; i++) $(`w${i}`).querySelector(".dl").textContent = "loading…";
   status(src.hub ? `Streaming ${src.label} from the Hugging Face Hub…` : "Loading…");
   // Live download progress on each worker's card.
   const progress = new Map();
   const onDownload = (i, fetched, total) => {
     progress.set(i, [fetched, total]);
     if (loadNote) {
-      // Workers start one after another, so a byte total would grow as each
-      // begins; the bar is the mean of every worker's fraction instead.
+      // A worker reports its total only once its download starts, so a byte
+      // total would grow as they begin; the bar is the mean of their fractions.
       let mb = 0, frac = 0;
       for (const [f, t] of progress.values()) (mb += f / 1e6), (frac += f / t);
       loadNote.querySelector(".bar > i").style.width = `${Math.round((100 * frac) / workers)}%`;
@@ -350,23 +349,25 @@ async function load() {
   };
   const t0 = performance.now();
   try {
+    // All workers load at once: downloads and graph builds overlap, at the
+    // cost of every worker's load-time memory peak at the same time.
     if (mode === "layers") {
-      let next = 0;
       pipelines = [await Qwen35Pipeline.create({
         ...src, workers, backend, maxSeq: MAX_SEQ, onDownload, rows: rowsPerStep(),
-        onProgress: (msg) => cardReady(next++, msg),
+        parallelLoad: true,
+        onProgress: (msg, i) => cardReady(i, msg),
       })];
     } else {
-      // One after another: each copy's download peaks while it loads.
-      pipelines = [];
-      for (let i = 0; i < workers; i++) {
-        pipelines.push(await Qwen35Pipeline.create({
+      let loaded = 0;
+      pipelines = await Promise.all(Array.from({ length: workers }, (_, i) =>
+        Qwen35Pipeline.create({
           ...src, workers: 1, backend, maxSeq: MAX_SEQ, rows: rowsPerStep(),
           onDownload: (_, f, t) => onDownload(i, f, t),
-          onProgress: (msg) => cardReady(i, msg),
-        }));
-        status(`Loaded ${i + 1} of ${plural(workers, "worker")}…`);
-      }
+          onProgress: (msg) => {
+            cardReady(i, msg);
+            status(`Loaded ${++loaded} of ${plural(workers, "worker")}…`);
+          },
+        })));
     }
     $("sLoad").textContent = fmtMs(performance.now() - t0);
     const mem = (await Promise.all(pipelines.map((p) => p.memoryMb()))).flat();
