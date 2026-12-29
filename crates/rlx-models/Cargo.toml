@@ -45,6 +45,7 @@ rlx-gemma = { workspace = true, optional = true }
 rlx-llada2 = { workspace = true, optional = true }
 rlx-qwen35 = { workspace = true, optional = true }
 rlx-qwen4exp = { workspace = true, optional = true }
+rlx-lastkv = { workspace = true, optional = true }
 rlx-flint = { workspace = true, optional = true }
 rlx-kimi-k3 = { workspace = true, optional = true }
 rlx-mistral-large4 = { workspace = true, optional = true }
@@ -281,6 +282,8 @@ mmap-kv = ["qwen3", "rlx-qwen3?/mmap-kv"]
 dual-encoder = ["mmap-kv", "rlx-qwen3?/dual-encoder"]
 qwen35 = ["dep:rlx-qwen35"]
 qwen4exp = ["dep:rlx-qwen4exp"]
+# LastKV (final-layer KV reuse) language models — safetensors checkpoint dirs.
+lastkv = ["dep:rlx-lastkv"]
 flint = ["dep:rlx-flint"]
 kimi-k3 = ["dep:rlx-kimi-k3"]
 mistral-large4 = ["dep:rlx-mistral-large4"]
@@ -567,6 +570,7 @@ encoders = [
 ]
 llm = [
     "runner",
+    "lastkv",
     "qwen3",
     "qwen35",
     "fara",
@@ -707,6 +711,7 @@ metal = [
     "rlx-granite?/metal",
     "rlx-llada2?/metal",
     "rlx-flint?/metal",
+    "rlx-lastkv?/metal",
     "rlx-kimi-k3?/metal",
     "rlx-mistral-large4?/metal",
     "rlx-inkling?/metal",
@@ -812,6 +817,7 @@ mlx = [
     "rlx-granite?/mlx",
     "rlx-llada2?/mlx",
     "rlx-flint?/mlx",
+    "rlx-lastkv?/mlx",
     "rlx-kimi-k3?/mlx",
     "rlx-mistral-large4?/mlx",
     "rlx-inkling?/mlx",

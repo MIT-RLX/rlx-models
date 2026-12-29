@@ -98,6 +98,7 @@ members = [
     "crates/rlx-diffusiongemma",
     "crates/rlx-qwen35",
     "crates/rlx-qwen4exp",
+    "crates/rlx-lastkv",
     "crates/rlx-fara",
     "crates/rlx-qwen25-vl",
     "crates/rlx-flux1",
@@ -444,6 +445,7 @@ rlx-motif = { path = "crates/rlx-motif", version = "0.2.20" }
 rlx-diffusiongemma = { path = "crates/rlx-diffusiongemma", version = "0.2.20" }
 rlx-qwen35 = { path = "crates/rlx-qwen35", version = "0.2.20" }
 rlx-qwen4exp = { path = "crates/rlx-qwen4exp", version = "0.2.20" }
+rlx-lastkv = { path = "crates/rlx-lastkv", version = "0.2.20" }
 rlx-fara = { path = "crates/rlx-fara", version = "0.2.20" }
 rlx-qwen25-vl = { path = "crates/rlx-qwen25-vl", version = "0.2.20" }
 rlx-flux1 = { path = "crates/rlx-flux1", version = "0.2.20" }

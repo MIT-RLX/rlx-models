@@ -1,0 +1,42 @@
+[package]
+name = "rlx-lastkv"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "LastKV (Last Layer KV Cache is All You Need) language models for RLX — chunk recurrence over one shared final-layer KV history"
+keywords.workspace = true
+categories.workspace = true
+readme = "README.md"
+
+[dependencies]
+anyhow = { workspace = true }
+rlx-core = { workspace = true }
+rlx-flow = { workspace = true }
+rlx-ir = { workspace = true }
+# Config schema (`Llama32Config`, Llama-3 `rope_scaling`) and the RoPE
+# inverse-frequency code: the released checkpoints are Marin/Llama-3 shaped.
+rlx-llama32 = { workspace = true }
+rlx-runtime = { workspace = true }
+# NVS: the released `model.pt` (a torch.save training checkpoint) and scene images.
+rlx-torch-ckpt = { workspace = true }
+image = { workspace = true }
+# Video: the UMT5 tokenizer (`google/umt5-xxl/tokenizer.json`).
+tokenizers = { workspace = true, features = ["onig"] }
+safetensors = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-llama32/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-llama32/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-llama32/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-llama32/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-llama32/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-llama32/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]

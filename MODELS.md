@@ -2,7 +2,7 @@
 
 Every model family in this workspace, one crate per architecture. This catalog is generated from each crate's `Cargo.toml` (`description` + backend feature set).
 
-**244 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
+**245 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
 
 ## Backends
 
@@ -19,7 +19,7 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 
 | Category | Count |
 |---|--:|
-| [Language models (text LLMs & reasoning)](#language-models-text-llms--reasoning) | 48 |
+| [Language models (text LLMs & reasoning)](#language-models-text-llms--reasoning) | 49 |
 | [Vision-language & multimodal (VLM / omni)](#vision-language--multimodal-vlm--omni) | 16 |
 | [Vision encoders, detection & segmentation](#vision-encoders-detection--segmentation) | 16 |
 | [Biomedical & scientific](#biomedical--scientific) | 5 |
@@ -36,7 +36,7 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 | [Neural audio codecs](#neural-audio-codecs) | 13 |
 | [Speech front-end, wake-word & DSP](#speech-front-end-wake-word--dsp) | 36 |
 | [Robotics (vision-language-action)](#robotics-vision-language-action) | 1 |
-| **Total** | **244** |
+| **Total** | **245** |
 
 ## Language models (text LLMs & reasoning)
 
@@ -66,6 +66,7 @@ Decoder LMs, MoE, hybrid SSM/attention, ternary, diffusion LMs, and speculative 
 | `rlx-jamba` | Jamba (Mamba-1 + attention + MoE hybrid) for RLX | **All 7** (+CoreML) |
 | `rlx-kev` | Kev / Jev-style System One decision models (Qwen3.5 backbone + merged rank-16 LoRA + pointer head) — typed questions in, calibrated probabilities out, no generation | CPU / Metal / MLX — end-to-end parity with the reference impl on real weights (max abs(Δp) 1.4e-5); CoreML refused up front (MPSGraph miscompiles the GDN narrow-then-reshape; rlx-coreml now errors instead of aborting); state-prefix cache 5.5x warm; LoRA + pointer-head training (`train` feature) |
 | `rlx-laguna` | Laguna MoE (poolside Laguna S/XS) for RLX — packed GGUF generate + synth reference | CPU, Metal, MLX, CUDA, wgpu, Vulkan (+CoreML) |
+| `rlx-lastkv` | LastKV ([Last Layer KV Cache is All You Need](https://github.com/Zefan-Cai/LastKV)): LLM-8B-Base, a Llama-3 trunk whose KV cache is a 1024-token chunk recurrence over one shared final-layer K/V history; the NVS-DL3DV/Objaverse view transformers with a last-block K/V history; and block-causal Wan 2.1 text-to-video (UMT5-XXL, VAE, UniPC) whose history reuses the final layer's K/V. Against the PyTorch reference: 8B argmax 100% over 2200 tokens with identical greedy tokens; NVS 512² within 3.8e-5; UMT5-XXL within 3.8e-6; VAE 99.994% identical 8-bit pixels | CPU + Metal validated; CUDA, MLX, ROCm, Vulkan, wgpu build (untested) |
 | `rlx-lfm` | LiquidAI LFM2.5 runner (text) — LFM SSM LM (decode-step + state wiring) | **All 7** |
 | `rlx-ling` | Ling 3.0 / BailingMoeV3 (inclusionAI) — hybrid KDA + MLA attention, fine-grained MoE, MXFP4 — for RLX | **All 7** (CPU/Metal/MLX/CoreML/wgpu/CUDA/ROCm parity-checked); real weights on CPU/Metal/MLX/CUDA. `--mxfp4` on all but CoreML |
 | `rlx-llada2` | LLaDA2 MoE diffusion LM + TIDE offload for RLX | **All 7** |

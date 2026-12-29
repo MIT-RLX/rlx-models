@@ -236,6 +236,16 @@ fn register_builtin_gguf_models() {
         hint: "rlx-qwen4exp (Qwen3.8-Flash-Next / Qwen4-35B-A3B; needs the n-gram table \
                shard — see RunnerOptions::ple_table)",
     });
+    // LastKV (`Zefan-Cai/LastKV`) — a Llama-3 trunk whose KV cache is a
+    // chunk recurrence over the final layer's KV. Safetensors only.
+    register_gguf_model(GgufModelRegistration {
+        id: "lastkv",
+        arches: &[],
+        hf_model_types: &["custom_recurrent_marin_akv254_reusekv"],
+        runner: Some("lastkv"),
+        family: None,
+        hint: "rlx-lastkv (LastKV-LLM-8B-Base; HF checkpoint directory)",
+    });
     register_gguf_model(GgufModelRegistration {
         id: "qwen3-vl",
         arches: &["qwen3vl", "qwen3vlmoe", "qwen3_vl", "qwen3-vl"],

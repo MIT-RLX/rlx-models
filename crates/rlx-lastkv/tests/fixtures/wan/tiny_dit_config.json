@@ -1,0 +1,1 @@
+{"model_type": "t2v", "patch_size": [1, 2, 2], "dim": 16, "ffn_dim": 32, "num_heads": 2, "num_layers": 3, "text_dim": 8, "text_len": 5, "freq_dim": 16, "in_dim": 2, "out_dim": 2, "qk_norm": true, "cross_attn_norm": true, "akv_mode": "reusekv", "v_gap": 95, "num_frame_per_block": 3, "force_first_local_kv_tokens": 3, "eps": 1e-06, "_class_name": "AKV2541ReuseKVCausalWanModel"}

@@ -5976,18 +5976,13 @@ impl Qwen35Runner {
     /// the vocabulary table in a texture) the logits are computed on the host
     /// from the step's hidden output — the same vocab scan greedy already does.
     pub fn set_sampling(&mut self, opts: Option<(rlx_runtime::SampleOpts, u64)>) -> Result<()> {
-        self.stage_sampler = match opts {
-            None => None,
-            Some((o, seed)) => {
-                Some(StageSampler {
-                    chain: o.into_chain(),
-                    state: rlx_runtime::samplers::SamplerState::new(),
-                    rng: rlx_ir::Philox4x32::new(seed),
-                    history: Vec::new(),
-                    greedy: o.is_greedy(),
-                })
-            }
-        };
+        self.stage_sampler = opts.map(|(o, seed)| StageSampler {
+            chain: o.into_chain(),
+            state: rlx_runtime::samplers::SamplerState::new(),
+            rng: rlx_ir::Philox4x32::new(seed),
+            history: Vec::new(),
+            greedy: o.is_greedy(),
+        });
         Ok(())
     }
 

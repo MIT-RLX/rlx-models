@@ -124,6 +124,7 @@ crates/rlx-whisper/fixtures/
 !crates/rlx-tada/tests/fixtures/*.json
 !crates/rlx-glm5next/tests/fixtures/*.json
 !crates/rlx-qwen4exp/tests/fixtures/*.json
+!crates/rlx-lastkv/tests/fixtures/*.json
 !crates/rlx-minicpm-sala/tests/fixtures/*.json
 !crates/rlx-qwen35/tests/fixtures/*.json
 !crates/rlx-gemma/tests/fixtures/*.json

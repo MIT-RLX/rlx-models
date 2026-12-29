@@ -336,6 +336,24 @@ fn build_builtin(name: &str, path: &Path, opts: &AutoOptions) -> Result<Box<dyn 
                 );
             }
         }
+        "lastkv" => {
+            #[cfg(feature = "lastkv")]
+            {
+                use rlx_lastkv::{LastKvRunner, RunnerOptions};
+                let mut ro = RunnerOptions::new(device);
+                if let Some(n) = opts.max_seq {
+                    ro = ro.max_ctx(n);
+                }
+                Box::new(LastKvRunner::open(weights, ro)?) as Box<dyn LmRunner>
+            }
+            #[cfg(not(feature = "lastkv"))]
+            {
+                bail!(
+                    "auto_runner: runner `lastkv` requires feature `lastkv` \
+                     (enable rlx-models/lastkv)"
+                );
+            }
+        }
         "gemma" => {
             let mut b = GemmaRunner::builder()
                 .weights(weights)
@@ -494,6 +512,7 @@ macro_rules! builtin_ctor {
 builtin_ctor!(ctor_qwen3, "qwen3");
 builtin_ctor!(ctor_qwen35, "qwen35");
 builtin_ctor!(ctor_qwen4exp, "qwen4exp");
+builtin_ctor!(ctor_lastkv, "lastkv");
 builtin_ctor!(ctor_gemma, "gemma");
 builtin_ctor!(ctor_llama32, "llama32");
 builtin_ctor!(ctor_mistral, "mistral");
@@ -529,6 +548,8 @@ pub fn register_builtin_lm_runners() {
                 "qwen4exp multimodal needs the vision seam (rlx_qwen4exp::vision), which this \
                  entry point does not wire",
             ),
+            LmRunnerRegistration::new("lastkv", ctor_lastkv)
+                .mmproj_note("LastKV language models are text-only"),
             LmRunnerRegistration::new("gemma", ctor_gemma).with_mmproj(),
             LmRunnerRegistration::new("llama32", ctor_llama32)
                 .mmproj_note("llama32 has no multimodal path"),

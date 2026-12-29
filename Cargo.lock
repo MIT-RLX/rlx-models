@@ -8997,6 +8997,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-lastkv"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-llama32",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
+]
+
+[[package]]
 name = "rlx-lfm"
 version = "0.2.20"
 dependencies = [
@@ -9727,6 +9744,7 @@ dependencies = [
  "rlx-kraken",
  "rlx-kyutai-tts",
  "rlx-laguna",
+ "rlx-lastkv",
  "rlx-lfm",
  "rlx-lfm-vl",
  "rlx-lfm3-audio",
