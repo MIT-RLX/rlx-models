@@ -24,6 +24,10 @@ fn find_node(
 fn scatter_nd_matches_ort_layout() {
     kitten_tts_mini_rlx::bundle_compile::ensure_kernels_registered();
     let bundle_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("weights/rlx_bundle");
+    if !bundle_dir.join("manifest.json").exists() {
+        eprintln!("skip: {}", bundle_dir.display());
+        return;
+    }
     let seq = 8usize;
     let opts = GraphOptions {
         sequence_length: seq,

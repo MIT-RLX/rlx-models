@@ -1,0 +1,48 @@
+[package]
+name = "rlx-sdxl"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Stable Diffusion XL text-to-image and image-to-image on RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+anyhow = { workspace = true }
+half = { workspace = true }
+image = { workspace = true }
+rlx-cli = { workspace = true }
+rlx-clip = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-z-image = { workspace = true }
+rayon = "1.10"
+serde_json = { workspace = true }
+
+[dev-dependencies]
+safetensors = { workspace = true }
+
+[[bin]]
+name = "rlx-sdxl"
+path = "src/bin/rlx_sdxl.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-clip/metal", "rlx-z-image/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-clip/mlx", "rlx-z-image/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-clip/cuda", "rlx-z-image/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-clip/rocm", "rlx-z-image/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-clip/gpu", "rlx-z-image/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-clip/vulkan", "rlx-z-image/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+portable-gpu = ["gpu"]

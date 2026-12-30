@@ -13,7 +13,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-//! Z-Image-Turbo text-to-image generation (6B diffusion transformer, 8 steps) on RLX.
 //! Qwen-Image 2.1: pictures from text and from other pictures, with transparency (7B diffusion
 //! transformer), on RLX.
 //!

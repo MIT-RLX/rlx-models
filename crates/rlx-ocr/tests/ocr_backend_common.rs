@@ -123,6 +123,10 @@ where
         eprintln!("skip ocr {label} on {device:?}: backend not available in this build");
         return;
     }
+    if model_dir().is_none() {
+        eprintln!("skip ocr {label}: set OCR_MODEL_DIR to a directory with ocr-*-full.safetensors");
+        return;
+    }
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
         Ok(Ok(())) => {}
         Ok(Err(e)) if is_skip_error(&e) => {

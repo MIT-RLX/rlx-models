@@ -119,7 +119,7 @@ def main() -> int:
     )
 
     scores = torch.tensor(
-        [[0.1, 0.9, 0.2, 0.8], [0.5, 0.5, 0.5, 0.5]],
+        [[0.1, 0.9, 0.2, 0.8], [0.3, 0.6, 0.7, 0.4]],
         dtype=torch.float32,
     )
     probs, idx = group_limited_topk(scores, n_group=2, topk_group=1, top_k=2)

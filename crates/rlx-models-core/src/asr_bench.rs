@@ -79,7 +79,7 @@ pub struct AsrBenchRow {
     pub text: String,
 }
 
-/// Process peak resident set size in MB via `getrusage(RUSAGE_SELF)`.
+/// Process peak resident set size in MB via `getrusage(RUSAGE_SELF)`, or `/proc` on Linux.
 /// Returns 0 if unavailable.
 pub fn peak_rss_mb() -> u64 {
     peak_rss_bytes() / (1024 * 1024)
@@ -87,6 +87,18 @@ pub fn peak_rss_mb() -> u64 {
 
 #[cfg(unix)]
 fn peak_rss_bytes() -> u64 {
+    // On Linux `ru_maxrss` starts at the size of the program that started this one: it survives
+    // `exec`. `VmHWM` is of this program alone.
+    #[cfg(target_os = "linux")]
+    if let Ok(status) = std::fs::read_to_string("/proc/self/status")
+        && let Some(line) = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))
+        && let Some(kb) = line
+            .split_whitespace()
+            .next()
+            .and_then(|n| n.parse::<u64>().ok())
+    {
+        return kb.saturating_mul(1024);
+    }
     // SAFETY: getrusage only writes into the zeroed rusage we hand it.
     unsafe {
         let mut ru: libc::rusage = std::mem::zeroed();

@@ -56,6 +56,12 @@ rlx-depth-anything = { workspace = true, optional = true }
 rlx-segformer = { workspace = true, optional = true }
 rlx-z-image = { workspace = true, optional = true }
 rlx-qwen-image = { workspace = true, optional = true }
+rlx-muse-glimmer = { workspace = true, optional = true }
+rlx-moss-image = { workspace = true, optional = true }
+rlx-krea2 = { workspace = true, optional = true }
+rlx-sdxl = { workspace = true, optional = true }
+rlx-dory = { workspace = true, optional = true }
+rlx-kronos = { workspace = true, optional = true }
 rlx-wan = { workspace = true, optional = true }
 rlx-ast = { workspace = true, optional = true }
 rlx-clap = { workspace = true, optional = true }
@@ -294,6 +300,12 @@ depth-anything = ["dep:rlx-depth-anything"]
 segformer = ["dep:rlx-segformer"]
 z-image = ["dep:rlx-z-image"]
 qwen-image = ["dep:rlx-qwen-image"]
+muse-glimmer = ["dep:rlx-muse-glimmer"]
+moss-image = ["dep:rlx-moss-image"]
+krea2 = ["dep:rlx-krea2"]
+sdxl = ["dep:rlx-sdxl"]
+dory = ["dep:rlx-dory"]
+kronos = ["dep:rlx-kronos"]
 wan = ["dep:rlx-wan"]
 ast = ["dep:rlx-ast"]
 clap = ["dep:rlx-clap"]
@@ -708,6 +720,12 @@ vision-models = [
     "segformer",
     "z-image",
     "qwen-image",
+    "muse-glimmer",
+    "moss-image",
+    "krea2",
+    "sdxl",
+    "dory",
+    "kronos",
     "wan",
 ]
 all-models = ["encoders", "llm", "asr", "tts", "vision-models", "ocr", "runner"]
@@ -791,6 +809,12 @@ metal = [
     "rlx-segformer?/metal",
     "rlx-z-image?/metal",
     "rlx-qwen-image?/metal",
+    "rlx-muse-glimmer?/metal",
+    "rlx-moss-image?/metal",
+    "rlx-krea2?/metal",
+    "rlx-sdxl?/metal",
+    "rlx-dory?/metal",
+    "rlx-kronos?/metal",
     "rlx-wan?/metal",
     "rlx-ast?/metal",
     "rlx-clap?/metal",
@@ -921,6 +945,12 @@ mlx = [
     "rlx-segformer?/mlx",
     "rlx-z-image?/mlx",
     "rlx-qwen-image?/mlx",
+    "rlx-muse-glimmer?/mlx",
+    "rlx-moss-image?/mlx",
+    "rlx-krea2?/mlx",
+    "rlx-sdxl?/mlx",
+    "rlx-dory?/mlx",
+    "rlx-kronos?/mlx",
     "rlx-wan?/mlx",
     "rlx-ast?/mlx",
     "rlx-clap?/mlx",
@@ -1087,6 +1117,12 @@ gpu = [
     "rlx-segformer?/gpu",
     "rlx-z-image?/gpu",
     "rlx-qwen-image?/gpu",
+    "rlx-muse-glimmer?/gpu",
+    "rlx-moss-image?/gpu",
+    "rlx-krea2?/gpu",
+    "rlx-sdxl?/gpu",
+    "rlx-dory?/gpu",
+    "rlx-kronos?/gpu",
     "rlx-wan?/gpu",
     "rlx-ast?/gpu",
     "rlx-clap?/gpu",
@@ -1219,6 +1255,12 @@ vulkan = [
     "rlx-segformer?/vulkan",
     "rlx-z-image?/vulkan",
     "rlx-qwen-image?/vulkan",
+    "rlx-muse-glimmer?/vulkan",
+    "rlx-moss-image?/vulkan",
+    "rlx-krea2?/vulkan",
+    "rlx-sdxl?/vulkan",
+    "rlx-dory?/vulkan",
+    "rlx-kronos?/vulkan",
     "rlx-wan?/vulkan",
     "rlx-ast?/vulkan",
     "rlx-clap?/vulkan",
@@ -1333,6 +1375,12 @@ cuda = [
     "rlx-segformer?/cuda",
     "rlx-z-image?/cuda",
     "rlx-qwen-image?/cuda",
+    "rlx-muse-glimmer?/cuda",
+    "rlx-moss-image?/cuda",
+    "rlx-krea2?/cuda",
+    "rlx-sdxl?/cuda",
+    "rlx-dory?/cuda",
+    "rlx-kronos?/cuda",
     "rlx-wan?/cuda",
     "rlx-ast?/cuda",
     "rlx-clap?/cuda",
@@ -1460,6 +1508,12 @@ rocm = [
     "rlx-segformer?/rocm",
     "rlx-z-image?/rocm",
     "rlx-qwen-image?/rocm",
+    "rlx-muse-glimmer?/rocm",
+    "rlx-moss-image?/rocm",
+    "rlx-krea2?/rocm",
+    "rlx-sdxl?/rocm",
+    "rlx-dory?/rocm",
+    "rlx-kronos?/rocm",
     "rlx-wan?/rocm",
     "rlx-ast?/rocm",
     "rlx-clap?/rocm",

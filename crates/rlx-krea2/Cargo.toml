@@ -1,0 +1,46 @@
+[package]
+name = "rlx-krea2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Krea 2 text-to-image generation with LoRAs and style references (12B diffusion transformer) on RLX"
+keywords.workspace = true
+categories.workspace = true
+repository.workspace = true
+readme = "README.md"
+
+[dependencies]
+rlx-cli = { workspace = true }
+rlx-ir = { workspace = true }
+rlx-runtime = { workspace = true }
+rlx-wan = { workspace = true }
+rlx-z-image = { workspace = true }
+anyhow = { workspace = true }
+image = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+safetensors = { workspace = true }
+
+[[bin]]
+name = "rlx-krea2"
+path = "src/bin/rlx_krea2.rs"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+metal = ["rlx-runtime/metal", "rlx-z-image/metal", "rlx-wan/metal"]
+mlx = ["rlx-runtime/mlx", "rlx-z-image/mlx", "rlx-wan/mlx"]
+cuda = ["rlx-runtime/cuda", "rlx-z-image/cuda", "rlx-wan/cuda"]
+rocm = ["rlx-runtime/rocm", "rlx-z-image/rocm", "rlx-wan/rocm"]
+gpu = ["rlx-runtime/gpu", "rlx-z-image/gpu", "rlx-wan/gpu"]
+vulkan = ["rlx-runtime/vulkan", "rlx-z-image/vulkan", "rlx-wan/vulkan"]
+all-backends = ["metal", "mlx", "cuda", "rocm", "gpu", "vulkan"]
+macos-gpu = ["metal", "mlx", "gpu"]
+nvidia-gpu = ["cuda"]
+amd-gpu = ["rocm"]
+portable-gpu = ["gpu"]

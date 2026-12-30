@@ -192,6 +192,30 @@ pub mod z_image {
 pub mod qwen_image {
     pub use rlx_qwen_image::*;
 }
+#[cfg(feature = "muse-glimmer")]
+pub mod muse_glimmer {
+    pub use rlx_muse_glimmer::*;
+}
+#[cfg(feature = "moss-image")]
+pub mod moss_image {
+    pub use rlx_moss_image::*;
+}
+#[cfg(feature = "krea2")]
+pub mod krea2 {
+    pub use rlx_krea2::*;
+}
+#[cfg(feature = "sdxl")]
+pub mod sdxl {
+    pub use rlx_sdxl::*;
+}
+#[cfg(feature = "dory")]
+pub mod dory {
+    pub use rlx_dory::*;
+}
+#[cfg(feature = "kronos")]
+pub mod kronos {
+    pub use rlx_kronos::*;
+}
 #[cfg(feature = "wan")]
 pub mod wan {
     pub use rlx_wan::*;

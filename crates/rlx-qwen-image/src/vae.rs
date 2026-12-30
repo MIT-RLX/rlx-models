@@ -13,7 +13,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-//! Z-Image-Turbo text-to-image generation (6B diffusion transformer, 8 steps) on RLX.
 //! The autoencoder: 64 channels of 16 x 16 pixels each, for pictures with an opacity channel.
 //!
 //! It is a video autoencoder reduced to its first frame. A picture goes through a list of small

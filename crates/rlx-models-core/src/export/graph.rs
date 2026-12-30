@@ -20,7 +20,7 @@
 //!
 //! ```no_run
 //! # use std::collections::HashMap;
-//! # use rlx_core::export::{ExportOptions, graph::{Stage, export_stages}};
+//! # use rlx_models_core::export::{ExportOptions, graph::{Stage, export_stages}};
 //! # fn build() -> (rlx_ir::Graph, HashMap<String, Vec<f32>>) { unimplemented!() }
 //! let (g, params) = build();
 //! let stage = Stage::new(g); // its inputs and outputs by their own names

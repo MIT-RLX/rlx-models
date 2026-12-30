@@ -32,6 +32,7 @@ pub fn pcen_inplace(frames: &mut [f32], n_mels: usize, m: &mut alloc::vec::Vec<f
             m.clear();
             m.extend(fr.iter().map(|&v| energy(v)));
         }
+        #[cfg_attr(not(target_arch = "aarch64"), allow(unused_mut))]
         let mut b = 0;
         #[cfg(target_arch = "aarch64")]
         while b + 4 <= n_mels {

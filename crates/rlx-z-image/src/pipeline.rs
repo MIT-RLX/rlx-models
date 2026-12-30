@@ -208,7 +208,10 @@ impl ZImage {
             Some(path) => Shift::from_file(path)?,
             None => Shift::default(),
         };
-        let gguf = files.text_encoder.extension().is_some_and(|e| e == "gguf");
+        let gguf = files
+            .text_encoder
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("gguf"));
         let tokenizer = match &files.tokenizer {
             Some(path) => path,
             None if gguf => &files.text_encoder,

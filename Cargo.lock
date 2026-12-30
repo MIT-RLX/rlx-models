@@ -4921,6 +4921,7 @@ version = "2.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86886cf6dbf4e614b19c9a1eec9775f021869d7eadde0fc73921a81b90c9b4c9"
 dependencies = [
+ "indexmap",
  "memo-map",
  "serde",
 ]
@@ -7992,6 +7993,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-dory"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-text",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
+]
+
+[[package]]
 name = "rlx-dpdfnet"
 version = "0.2.20"
 dependencies = [
@@ -9110,6 +9129,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-krea2"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-ir",
+ "rlx-runtime",
+ "rlx-wan",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-kroko"
 version = "0.2.20"
 dependencies = [
@@ -9127,6 +9161,21 @@ version = "0.2.20"
 dependencies = [
  "libm",
  "rlx-mcu",
+]
+
+[[package]]
+name = "rlx-kronos"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-rng",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -9893,6 +9942,7 @@ dependencies = [
  "rlx-diarize",
  "rlx-dinov2",
  "rlx-dinov3",
+ "rlx-dory",
  "rlx-dpdfnet",
  "rlx-earlybird",
  "rlx-embed",
@@ -9930,6 +9980,8 @@ dependencies = [
  "rlx-kittentts2",
  "rlx-kokoro",
  "rlx-kraken",
+ "rlx-krea2",
+ "rlx-kronos",
  "rlx-kyutai-tts",
  "rlx-laguna",
  "rlx-lfm",
@@ -9963,7 +10015,9 @@ dependencies = [
  "rlx-moonshine",
  "rlx-moonshine-streaming",
  "rlx-moshi",
+ "rlx-moss-image",
  "rlx-moss-nano",
+ "rlx-muse-glimmer",
  "rlx-nanbeige",
  "rlx-nanocodec",
  "rlx-nanowakeword",
@@ -10010,6 +10064,7 @@ dependencies = [
  "rlx-sam2",
  "rlx-sam3",
  "rlx-sanotts",
+ "rlx-sdxl",
  "rlx-segformer",
  "rlx-sesame",
  "rlx-siglip2",
@@ -10244,6 +10299,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-moss-image"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-flux1",
+ "rlx-flux2",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-qwen35",
+ "rlx-runtime",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-moss-nano"
 version = "0.2.20"
 dependencies = [
@@ -10287,6 +10362,26 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "rlx-muse-glimmer"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "minijinja",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-llama32",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-text",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
 ]
 
 [[package]]
@@ -11505,6 +11600,23 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "unicode-normalization",
+]
+
+[[package]]
+name = "rlx-sdxl"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "image",
+ "rayon",
+ "rlx-cli",
+ "rlx-clip",
+ "rlx-ir",
+ "rlx-runtime",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -13484,6 +13596,8 @@ version = "1.0.154"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
 dependencies = [
+ "foldhash 0.2.0",
+ "indexmap",
  "itoa",
  "memchr",
  "serde",

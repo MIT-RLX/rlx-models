@@ -2,7 +2,7 @@
 
 Concrete model graph builders + weight loaders for RLX — the "what actually runs" layer.
 
-**[269 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
+**[275 model families](MODELS.md)** across 17 categories — language & multimodal LLMs, vision, speech (ASR/TTS), audio codecs, and more — each a standalone crate under `crates/`. See **[MODELS.md](MODELS.md)** for the complete catalog with per-model backend support.
 
 Standalone repo: [github.com/MIT-RLX/rlx-models](https://github.com/MIT-RLX/rlx-models). Clone next to [`rlx`](https://github.com/MIT-RLX/rlx):
 
@@ -51,7 +51,7 @@ Agent-oriented quick reference: [AGENTS.md](AGENTS.md).
 
 ## Model catalog
 
-This workspace ships **269 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
+This workspace ships **275 model families** (one crate per architecture), plus 6 training crates and shared infrastructure. Highlights:
 
 - **51 language models** — Qwen3 / 3.5 / 3.6 / 3.8 / 3.8-Flash-Next, Qwen4-35B-A3B, Llama 3.2 / 4, Gemma, DeepSeek-V3 / V4 / V4.1, GLM-4.x / GLM-5.3, Mistral Large 4, MiniMax, Jamba, Mamba, Phi, gpt-oss, Ling 3.0, Motif-3, MiniCPM5 / MiniCPM-SALA, Recursive Flint, ZAYA, Voltron Mini, Laguna, Bonsai, TinyLlama, NLLB-200, … plus three **diffusion LMs** (DiffusionGemma, LLaDA2, FLUNG flow-map) and speculative-decoding drafters (EAGLE3, DFlash).
 - **16 vision-language / omni** — Fara1.5, Qwen2.5-VL, Qwen3-VL, MiniCPM-V, Molmo3, Llama-3.2-Vision, Llama 4, Florence-2, LocateAnything, Kimi-K3, Nemotron-Omni, Inkling-2-Mini, LFM3-Audio, …
@@ -98,7 +98,7 @@ rlx-models/
 
 ### Crates
 
-The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 269 families, with backends) see **[MODELS.md](MODELS.md)**.
+The table below highlights shared infrastructure and a selection of model crates; for the **complete** model list (all 275 families, with backends) see **[MODELS.md](MODELS.md)**.
 
 | Crate | Model / role |
 |---|---|
@@ -116,6 +116,9 @@ The table below highlights shared infrastructure and a selection of model crates
 | [`rlx-minimax-h3`](crates/rlx-minimax-h3/README.md) | MiniMax-H3 (Hailuo 3.0) omni-modal video+audio generation (joint 33B flow DiT) |
 | [`rlx-z-image`](crates/rlx-z-image/README.md) | Z-Image-Turbo text-to-image in 8 steps |
 | [`rlx-qwen-image`](crates/rlx-qwen-image/README.md) | Qwen-Image 2.1 text-to-image and picture editing with transparency |
+| [`rlx-moss-image`](crates/rlx-moss-image/README.md) | MOSS-Image text-to-image, with edit and colour-and-depth LoRAs |
+| [`rlx-sdxl`](crates/rlx-sdxl/README.md) | Stable Diffusion XL text-to-image and image-to-image |
+| [`rlx-krea2`](crates/rlx-krea2/README.md) | Krea 2 text-to-image, with LoRAs and style references |
 | [`rlx-wan`](crates/rlx-wan/README.md) | Wan 2.1 / 2.2 text-to-video and image-to-video |
 | [`rlx-uni2`](crates/rlx-uni2/README.md) | UNI2-h pathology ViT-H/14 (packed SwiGLU + registers) |
 | [`rlx-hoct`](crates/rlx-hoct/README.md) | HOCT cell tracking (regionprops → edge transformer → ILP) |
@@ -125,6 +128,7 @@ The table below highlights shared infrastructure and a selection of model crates
 | [`rlx-text-encoders`](crates/rlx-text-encoders/README.md) | MPNet, DistilBERT, ModernBERT, GTE (behind `rlx-embed`) |
 | [`rlx-timm`](crates/rlx-timm/README.md) | ViT, ResNet and EfficientNetV2 image classifiers |
 | [`rlx-chronos`](crates/rlx-chronos/README.md) | Chronos-Bolt and Chronos-2 forecasting |
+| [`rlx-kronos`](crates/rlx-kronos/README.md) | Kronos candlestick forecasting |
 | [`rlx-gpt2`](crates/rlx-gpt2/README.md) | GPT-2, DistilGPT2, OPT |
 | [`rlx-t5`](crates/rlx-t5/README.md) | T5, Flan-T5, mT5, UMT5 |
 | [`rlx-speech`](crates/rlx-speech/README.md) | Ten of the speech models below behind one interface, with [browser](crates/rlx-speech-web/README.md) and [iOS / Android](crates/rlx-speech-ffi/README.md) bindings |
@@ -150,6 +154,8 @@ The table below highlights shared infrastructure and a selection of model crates
 | `rlx-sam-ir` | shared mask-decoder IR |
 | `rlx-qwen3` | Qwen3 LM |
 | `rlx-qwen35` | Qwen3.5 / 3.6 |
+| [`rlx-dory`](crates/rlx-dory/README.md) | NVIDIA Nemotron Labs Dory 2.0 / 1.0 looped language models |
+| [`rlx-muse-glimmer`](crates/rlx-muse-glimmer/README.md) | Meta Muse Glimmer 1.0 / 1.5 30B: text, pictures and videos |
 | [`rlx-qwen4exp`](crates/rlx-qwen4exp/README.md) | Qwen3.8-Flash-Next, Qwen4-35B-A3B incl. Ora 2.6/3.5bpw (PLE + GDN/QSA + MoE, decode, MTP, native ViT) |
 | [`rlx-s1`](crates/rlx-s1/README.md) | S1-mini by Superwhisper ([superwhisper/s1-mini](https://huggingface.co/superwhisper/s1-mini)); ASR transcript text normalization on a Qwen3-0.6B fine-tune — fillers, self-corrections, punctuation, spoken numbers/dates/currency/emails; token-identical to `transformers` greedy |
 | [`rlx-fara`](crates/rlx-fara/README.md) | Microsoft Fara1.5 CUA ([Fara1.5-4B](https://huggingface.co/microsoft/Fara1.5-4B) / [9B](https://huggingface.co/microsoft/Fara1.5-9B); Qwen3.5 multimodal) |
@@ -222,7 +228,7 @@ Each model crate with a CLI has `src/cli.rs` (`pub fn run`) and `src/bin/rlx-<na
 
 **SAM unified runner:** `SamRunner` (SAM1/2/3) stays on the facade (`rlx-models/src/sam_runner.rs`) because `rlx-sam2` depends on `rlx-sam`. Per-arch CLIs are on `rlx-sam`, `rlx-sam2`, `rlx-sam3`.
 
-Published `rlx*` crates (`rlx-runtime`, `rlx-flow`, …) are pinned at **0.2.8** in root `[workspace.dependencies]`; every crate uses `{ workspace = true }`. **Local dev** with a sibling `../rlx` checkout: `cp .cargo/config.toml.example .cargo/config.toml` (gitignored patches). **Publish / CI** uses crates.io only — no `.cargo/config.toml`, no `[patch.crates-io]` in committed `Cargo.toml`.
+Published `rlx*` crates (`rlx-runtime`, `rlx-flow`, …) are pinned at **0.2.20** in root `[workspace.dependencies]`; every crate uses `{ workspace = true }`. **Local dev** with a sibling `../rlx` checkout: `cp .cargo/config.toml.example .cargo/config.toml` (gitignored patches). **Publish / CI** uses crates.io only — no `.cargo/config.toml`, no `[patch.crates-io]` in committed `Cargo.toml`.
 
 ## Running models
 
@@ -285,6 +291,12 @@ Pass model CLI flags after `--`. MiniCPM5 details: [crates/rlx-minicpm5/README.m
 | `rlx-zonos3` | `rlx-zonos3` | `cargo run -p rlx-zonos3 --release -- --model zonos3/ --text "Hello there." --out hello.wav` ([docs](crates/rlx-zonos3/README.md)) |
 | `rlx-z-image` | `rlx-z-image` | `cargo run -p rlx-z-image --release -- --model-dir Z-Image-Turbo --bf16 --prompt "a red fox in the snow" --output fox.png` ([docs](crates/rlx-z-image/README.md)) |
 | `rlx-qwen-image` | `rlx-qwen-image` | `cargo run -p rlx-qwen-image --release -- --model-dir Qwen-Image-2.1-Turbo --prompt "a red fox in the snow" --output fox.png` ([docs](crates/rlx-qwen-image/README.md)) |
+| `rlx-sdxl` | `rlx-sdxl` | `cargo run -p rlx-sdxl --release -- --model stable-diffusion-xl-base-1.0 --prompt "a red fox in the snow" --output fox.png` ([docs](crates/rlx-sdxl/README.md)) |
+| `rlx-krea2` | `rlx-krea2` | `cargo run -p rlx-krea2 --release -- --model-dir Krea-2-Turbo --prompt "a red fox in the snow" --output fox.png` ([docs](crates/rlx-krea2/README.md)) |
+| `rlx-moss-image` | `rlx-moss-image` | `cargo run -p rlx-moss-image --release -- --model-dir MOSS-Image-SFT --prompt "a red fox in the snow" --output fox.png` ([docs](crates/rlx-moss-image/README.md)) |
+| `rlx-dory` | `rlx-dory` | `cargo run -p rlx-dory --release -- --model Dory2.0-4B-Q4_K_M.gguf --prompt "What is the capital of France?" --loops 2` ([docs](crates/rlx-dory/README.md)) |
+| `rlx-kronos` | `rlx-kronos` | `cargo run -p rlx-kronos --release -- --model-dir Kronos-small --tokenizer-dir Kronos-Tokenizer-base --csv history.csv --horizon 24 --out forecast.csv` ([docs](crates/rlx-kronos/README.md)) |
+| `rlx-muse-glimmer` | `rlx-muse-glimmer` | `cargo run -p rlx-muse-glimmer --release -- --model Muse-Glimmer-1.5-30B-Q4_K.gguf --mmproj mmproj.gguf --image cat.jpg --prompt "What is this?"` ([docs](crates/rlx-muse-glimmer/README.md)) |
 | `rlx-wan` | `rlx-wan` | `cargo run -p rlx-wan --release -- --model-dir Wan2.1-T2V-1.3B-Diffusers --prompt "a red fox in the snow" -o fox.avi` ([docs](crates/rlx-wan/README.md)) |
 | `rlx-bart` | `rlx-bart` | `cargo run -p rlx-bart --release -- --model-dir weights/distilbart-cnn-6-6 --file article.txt` ([docs](crates/rlx-bart/README.md)) |
 | `rlx-depth-anything` | `rlx-depth-anything` | `cargo run -p rlx-depth-anything --release -- --model-dir weights/da2 --image a.jpg --out depth.png` ([docs](crates/rlx-depth-anything/README.md)) |
@@ -524,16 +536,16 @@ Per-model runbooks: [Qwen3-TTS](#qwen3-tts), [Voxtral TTS](#voxtral-tts), and cr
 
 ```toml
 [dependencies]
-rlx-models = "0.2.8"
+rlx-models = "0.2.20"
 ```
 
 HF-hub download:
 
 ```toml
-rlx-models = { version = "0.2.8", features = ["hf-download"] }
+rlx-models = { version = "0.2.20", features = ["hf-download"] }
 ```
 
-Workspace and published model crates are **0.2.8**, pinned to upstream **`rlx*`** **0.2.8** on crates.io (`[workspace.dependencies]`). Local sibling `../rlx`: `cp .cargo/config.toml.example .cargo/config.toml` (gitignored).
+Workspace and published model crates are **0.2.20**, pinned to upstream **`rlx*`** **0.2.20** on crates.io (`[workspace.dependencies]`). Local sibling `../rlx`: `cp .cargo/config.toml.example .cargo/config.toml` (gitignored).
 
 ## Quickstart — embeddings
 

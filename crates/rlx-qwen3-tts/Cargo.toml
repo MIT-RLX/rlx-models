@@ -25,7 +25,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 safetensors = { workspace = true }
 tokenizers = { workspace = true }
-ndarray = { version = "0.16", features = ["matrixmultiply-threading", "rayon", "blas"] }
+ndarray = { version = "0.16", features = ["matrixmultiply-threading", "rayon"] }
 rayon = "1.10"
 memmap2 = "0.9"
 rand = "0.8"
@@ -37,6 +37,11 @@ tokio = { version = "1", features = ["sync", "rt"], optional = true, default-fea
 # Live mic capture + speaker playback for the `qwen_voice_chat` example. Optional:
 # off by default so the WAV-driven path (used by tests) needs no audio backend.
 cpal = { version = "0.15", optional = true }
+
+# Accelerate is always there on Apple. Elsewhere a BLAS library may be missing, and `rlx-cpu` then
+# links none: see the `ndarray-blas` feature.
+[target.'cfg(target_vendor = "apple")'.dependencies]
+ndarray = { version = "0.16", features = ["blas"] }
 
 [[bin]]
 name = "rlx-qwen3-tts"
@@ -74,6 +79,9 @@ path = "src/bin/speaker_cosine.rs"
 # `export::export_rlxp`: Qwen3-TTS CustomVoice as an `.rlxp` package rlx runs alone.
 export = ["rlx-core/export"]
 default = []
+# ndarray's products through CBLAS, off Apple. Needs the OpenBLAS (or `RLX_BLAS_LINK` library) that
+# `rlx-cpu` links.
+ndarray-blas = ["ndarray/blas"]
 metal = ["rlx-runtime/metal"]
 mlx = ["rlx-runtime/mlx"]
 cuda = ["rlx-runtime/cuda"]

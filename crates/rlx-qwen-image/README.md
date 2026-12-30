@@ -99,6 +99,12 @@ no tuned BLAS:
 | 256x256 | 5 to 6 s | 3 to 4 s | 189 s | 4.2 GB |
 | 256x256, edit of one picture | 5.6 to 7.8 s, the first 14 s | 10 s | 205 s | 4.7 GB |
 | 512x512 | 20 to 38 s | 13 s | 289 s | 4.5 GB |
+| 1024x1024 | 111 to 152 s | 55 s | 1171 s | 6.6 GB |
+| 256x256, base model in Q4_K_M, 40 steps, guidance 4 | 10 to 16 s | 6 s | 523 s | 4.2 GB |
+| 256x256, ComfyUI's int8 Turbo and its autoencoder | 8 s, the first 31 s | 5 s | 337 s | 7.5 GB |
+
+The last three were judged by eye only: they show what the prompt says, with the right words on
+the sign.
 
 Small random models of every part and their pipelines (Turbo, base, guided, several prompts, edits
 with one and two pictures) agree with diffusers and transformers, the pictures to one level of 255.
@@ -120,10 +126,9 @@ the reference. Tests whose files are not there print a note and pass.
 
 ## Gaps
 
-- Of the files above, the Turbo and Qwen3-VL Q4_K_M files, the F16 `mmproj` and the published
-  autoencoder have been run. The base model, guidance and edits with several pictures were run
-  with small models only.
-- ComfyUI's files have not been run. The names and shapes in the headers of its int8 files and
-  autoencoder were compared with what is read here.
-- 1024x1024, the default size, has not been run or measured.
+- Of the files above, the Turbo, base and Qwen3-VL Q4_K_M files, the F16 `mmproj`, the published
+  autoencoder, and ComfyUI's int8 Turbo and autoencoder have been run. ComfyUI's int8 text encoder
+  was compared by names and shapes only, and its bf16 transformers and encoder not at all.
+- Only Turbo at 256x256 was compared with diffusers on published weights. Edits with several
+  pictures were run with small models only.
 - Only the CPU backend has been run. The other backend features only forward to `rlx-runtime`.

@@ -227,7 +227,7 @@ impl TransformerConfig {
 /// Frames per latent frame after the first, for both autoencoders.
 pub const VAE_TIME_STRIDE: usize = 4;
 
-/// `AutoencoderKLWan`.
+/// `AutoencoderKLWan`, or `AutoencoderKLQwenImage`, which has the same layout.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VaeConfig {
     pub base_dim: usize,
@@ -300,8 +300,8 @@ impl VaeConfig {
     pub fn from_json(v: &Value) -> Result<Self> {
         let class = v["_class_name"].as_str().unwrap_or("AutoencoderKLWan");
         ensure!(
-            class == "AutoencoderKLWan",
-            "config: `{class}` is not supported (AutoencoderKLWan is)"
+            matches!(class, "AutoencoderKLWan" | "AutoencoderKLQwenImage"),
+            "config: `{class}` is not supported (AutoencoderKLWan and AutoencoderKLQwenImage are)"
         );
         let list = |key: &str| -> Result<Vec<Value>> {
             Ok(v[key]
@@ -723,6 +723,15 @@ mod tests {
             "latents_mean": MEAN_21, "latents_std": STD_21, "scale_factor_spatial": 8
         });
         assert_eq!(VaeConfig::from_json(&good).unwrap(), VaeConfig::wan21());
+        for (class, known) in [
+            ("AutoencoderKLWan", true),
+            ("AutoencoderKLQwenImage", true),
+            ("AutoencoderKL", false),
+        ] {
+            let mut v = good.clone();
+            v["_class_name"] = json!(class);
+            assert_eq!(VaeConfig::from_json(&v).is_ok(), known, "{class}");
+        }
         let mut deep = vec![json!(false); 98];
         deep.extend([json!(true), json!(true)]);
         for (key, value, want) in [

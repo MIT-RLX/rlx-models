@@ -151,6 +151,42 @@ fn register_builtins() {
         "Generate or edit an image with Qwen-Image 2.1",
         rlx_qwen_image::cli::run,
     );
+    #[cfg(feature = "muse-glimmer")]
+    register_cli(
+        "muse-glimmer",
+        "Chat with Muse Glimmer about text and pictures",
+        rlx_muse_glimmer::cli::run,
+    );
+    #[cfg(feature = "moss-image")]
+    register_cli(
+        "moss-image",
+        "Generate an image from text with MOSS-Image",
+        rlx_moss_image::cli::run,
+    );
+    #[cfg(feature = "krea2")]
+    register_cli(
+        "krea2",
+        "Generate an image from text with Krea 2",
+        rlx_krea2::cli::run,
+    );
+    #[cfg(feature = "sdxl")]
+    register_cli(
+        "sdxl",
+        "Generate an image from text with Stable Diffusion XL",
+        rlx_sdxl::cli::run,
+    );
+    #[cfg(feature = "dory")]
+    register_cli(
+        "dory",
+        "Generate text with Nemotron Labs Dory",
+        rlx_dory::cli::run,
+    );
+    #[cfg(feature = "kronos")]
+    register_cli(
+        "kronos",
+        "Forecast candlesticks (OHLCV) with Kronos",
+        rlx_kronos::cli::run,
+    );
     #[cfg(feature = "wan")]
     register_cli(
         "wan",

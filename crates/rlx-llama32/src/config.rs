@@ -516,9 +516,15 @@ pub fn llama32_cfg_from_gguf(raw: &GgufFile) -> anyhow::Result<Llama32Config> {
     let sliding_window = get_u32("llama.attention.sliding_window")
         .ok()
         .map(|v| v as usize);
-    let sliding_window_pattern = get_u32("llama.attention.sliding_window_pattern")
-        .ok()
-        .map(|v| v as usize);
+    let sliding_window_pattern = match get_meta("llama.attention.sliding_window_pattern") {
+        // The converter of Muse Glimmer writes one flag per layer.
+        Some(MetaValue::Array(flags)) if arch_prefix == "muse-glimmer" => {
+            Some(swa_period(flags, get_u32("llama.block_count")? as usize)?)
+        }
+        // llama.cpp's default for the arch.
+        None if arch_prefix == "muse-glimmer" => Some(4),
+        v => v.and_then(MetaValue::as_u32).map(|v| v as usize),
+    };
     let final_logit_softcap = get_f32("llama.final_logit_softcapping");
 
     // RoPE flavor: the HF→GGUF converter permutes Q/K for llama.cpp's
@@ -576,6 +582,27 @@ pub fn llama32_cfg_from_gguf(raw: &GgufFile) -> anyhow::Result<Llama32Config> {
         sliding_window_pattern,
         final_logit_softcap,
     })
+}
+
+/// The period `p` of per-layer sliding-window flags, where layer `i` slides if `i % p < p - 1`.
+fn swa_period(flags: &[MetaValue], layers: usize) -> anyhow::Result<usize> {
+    let flags: Option<Vec<bool>> = flags
+        .iter()
+        .map(|f| match f {
+            MetaValue::Bool(b) => Some(*b),
+            _ => None,
+        })
+        .collect();
+    let flags = flags.filter(|f| f.len() == layers);
+    let flags = flags.ok_or_else(|| {
+        anyhow::anyhow!(
+            "attention.sliding_window_pattern is not one flag for each of {layers} layers"
+        )
+    })?;
+    let period = flags.iter().position(|slides| !slides).map(|i| i + 1);
+    period
+        .filter(|&p| p > 1 && flags.iter().enumerate().all(|(i, &s)| s == (i % p < p - 1)))
+        .ok_or_else(|| anyhow::anyhow!("unsupported attention.sliding_window_pattern: {flags:?}"))
 }
 
 /// Resolve vocab size from GGUF metadata / tensors. Llama-3 GGUF carries
@@ -946,6 +973,27 @@ mod tests {
         assert!(cfg.uses_attn_out_gate());
         assert!(cfg.normalizes_input_embeddings());
         assert!(cfg.needs_arch_packed_builder());
+
+        // The published files hold one flag per layer instead of the period.
+        let mut raw = raw;
+        let key = "muse-glimmer.attention.sliding_window_pattern";
+        let flags = |n: usize, p: usize| {
+            MetaValue::Array((0..n).map(|i| MetaValue::Bool(i % p < p - 1)).collect())
+        };
+        raw.metadata.insert(key.into(), flags(52, 4));
+        let cfg = llama32_cfg_from_gguf(&raw).expect("flags");
+        assert_eq!(cfg.sliding_window_pattern, Some(4));
+        raw.metadata.remove(key);
+        let cfg = llama32_cfg_from_gguf(&raw).expect("default");
+        assert_eq!(cfg.sliding_window_pattern, Some(4));
+        // Another number of layers, no global layer, and an uneven pattern.
+        raw.metadata.insert(key.into(), flags(51, 4));
+        assert!(llama32_cfg_from_gguf(&raw).is_err());
+        raw.metadata.insert(key.into(), flags(52, 100));
+        assert!(llama32_cfg_from_gguf(&raw).is_err());
+        let uneven = (0..52).map(|i| MetaValue::Bool(i != 3 && i != 9)).collect();
+        raw.metadata.insert(key.into(), MetaValue::Array(uneven));
+        assert!(llama32_cfg_from_gguf(&raw).is_err());
     }
 
     /// llama.cpp `set_swa_pattern(4)` ⇒ layers 0,1,2 sliding-window (with RoPE)

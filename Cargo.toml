@@ -79,6 +79,12 @@ members = [
     "crates/rlx-segformer",
     "crates/rlx-z-image",
     "crates/rlx-qwen-image",
+    "crates/rlx-muse-glimmer",
+    "crates/rlx-moss-image",
+    "crates/rlx-krea2",
+    "crates/rlx-sdxl",
+    "crates/rlx-dory",
+    "crates/rlx-kronos",
     "crates/rlx-wan",
     "crates/rlx-ast",
     "crates/rlx-clap",
@@ -461,6 +467,12 @@ rlx-depth-anything = { path = "crates/rlx-depth-anything", version = "0.2.20" }
 rlx-segformer = { path = "crates/rlx-segformer", version = "0.2.20" }
 rlx-z-image = { path = "crates/rlx-z-image", version = "0.2.20" }
 rlx-qwen-image = { path = "crates/rlx-qwen-image", version = "0.2.20" }
+rlx-muse-glimmer = { path = "crates/rlx-muse-glimmer", version = "0.2.20" }
+rlx-moss-image = { path = "crates/rlx-moss-image", version = "0.2.20" }
+rlx-krea2 = { path = "crates/rlx-krea2", version = "0.2.20" }
+rlx-sdxl = { path = "crates/rlx-sdxl", version = "0.2.20" }
+rlx-dory = { path = "crates/rlx-dory", version = "0.2.20" }
+rlx-kronos = { path = "crates/rlx-kronos", version = "0.2.20" }
 rlx-wan = { path = "crates/rlx-wan", version = "0.2.20" }
 rlx-ast = { path = "crates/rlx-ast", version = "0.2.20" }
 rlx-clap = { path = "crates/rlx-clap", version = "0.2.20" }

@@ -198,6 +198,11 @@ impl Qwen25VlRunnerBuilder {
                 128,
                 max_seq.max(128) as u64,
             )),
+            probe_graphs: Some(BucketedCompileCache::power_of_two_ladder(
+                device,
+                128,
+                max_seq.max(128) as u64,
+            )),
             decode_graphs: Some(BucketedCompileCache::power_of_two_ladder(
                 device,
                 64,
@@ -273,6 +278,8 @@ pub struct Qwen25VlRunner {
     /// every weight: ~20 s before the first token *per message*, and ~12 GB of
     /// fresh allocation each time.
     prefill_graphs: Option<BucketedCompileCache>,
+    /// The same with the Q/K outputs of a probe, which a plain prefill must not be given.
+    probe_graphs: Option<BucketedCompileCache>,
     /// Compiled decode graphs, one per range of context lengths.
     ///
     /// Without this every token rebuilt and recompiled the whole decode graph:
@@ -829,8 +836,11 @@ impl Qwen25VlRunner {
         // and whatever that produces reaches the real positions. A copy of a
         // row the model already produced is finite and ordinary, and then
         // causality does the rest: the answer is identical to the unpadded one.
-        let padded = self
-            .prefill_graphs
+        let graphs = match opts.export_aif_qk {
+            true => &mut self.probe_graphs,
+            false => &mut self.prefill_graphs,
+        };
+        let padded = graphs
             .as_ref()
             .and_then(|c| c.bucket_upper_for_key(seq as u64))
             .map(|u| u as usize)
@@ -860,8 +870,7 @@ impl Qwen25VlRunner {
         let build_opts = opts.clone();
         let build_sections = sections.clone();
         let options = rlx_runtime::CompileOptions::default();
-        let cache = self
-            .prefill_graphs
+        let cache = graphs
             .as_mut()
             .ok_or_else(|| anyhow::anyhow!("prefill: no compile cache"))?;
         let t_prefill = std::time::Instant::now();
@@ -899,10 +908,7 @@ impl Qwen25VlRunner {
         if rlx_ir::env::var_os("RLX_VL_DECODE_TRACE").is_some() {
             eprintln!(
                 "vl prefill: seq={seq} padded={padded} compiled {compiled_before}->{} in {:.0} ms",
-                self.prefill_graphs
-                    .as_ref()
-                    .map(|c| c.compiled_count())
-                    .unwrap_or(0),
+                cache.compiled_count(),
                 t_prefill.elapsed().as_secs_f64() * 1e3
             );
         }
@@ -919,7 +925,10 @@ impl Qwen25VlRunner {
             layout.expected_outputs()
         );
         let (hidden, mut layers_k, mut layers_v, qk) = layout.parse_kv_qk(outputs.into_iter())?;
-        if let Some((q_layers, k_layers)) = qk {
+        if let Some((mut q_layers, mut k_layers)) = qk {
+            for layer in q_layers.iter_mut().chain(k_layers.iter_mut()) {
+                layer.truncate(layer.len() / padded * seq);
+            }
             self.last_prefill_qk_layers = Some((q_layers, k_layers));
         } else {
             self.last_prefill_qk_layers = None;

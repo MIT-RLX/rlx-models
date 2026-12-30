@@ -22,22 +22,19 @@ use std::path::PathBuf;
 use rlx_core::export::ExportOptions;
 use rlx_wake::export::export_family;
 use rlx_wake::{
-    MelConfig, MelFrontend, OWW_CHUNK_SAMPLES, WakeCnn, WakeCnnWeights, parse_wav_mono_f32,
-    resample_linear,
+    MelConfig, MelFrontend, OWW_CHUNK_SAMPLES, WakeCnn, WakeCnnConfig, WakeCnnWeights,
+    parse_wav_mono_f32, resample_linear,
 };
 use serde_json::json;
 
 #[test]
 fn an_exported_wake_cnn_scores_as_the_engine_does() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    // `student_lite`'s shapes with weights of both signs: as shipped they
-    // are the stub's, all negative, so every ReLU is dead and every push
-    // scores sigmoid(fc2.bias).
+    // `student_lite`'s shapes with weights of both signs: the stub's own are
+    // all negative, so every ReLU is dead and every push scores
+    // sigmoid(fc2.bias).
     let tmp = tempfile::tempdir().unwrap();
-    let mut w = WakeCnnWeights::load(
-        &root.join("crates/rlx-nanowakeword/weights/student_lite.safetensors"),
-    )
-    .unwrap();
+    let mut w = WakeCnnWeights::stub(WakeCnnConfig::lite());
     let mut state = 0x9E37_79B9_7F4A_7C15u64;
     for v in [
         &mut w.conv1_w,

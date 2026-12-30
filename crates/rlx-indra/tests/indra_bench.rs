@@ -51,7 +51,7 @@ struct Case {
     name: String,
     net: Compiled,
     key: Vec<usize>,
-    native_in: Vec<(&'static str, Vec<f32>)>,
+    native_in: Vec<(String, Vec<f32>)>,
     ort: Session,
     ort_in: Vec<(&'static str, DynValue)>,
 }
@@ -92,7 +92,7 @@ fn bench_networks() {
         name: format!("det {h}×{wd}"),
         net: Compiled::new(w("det"), device, |w, k| graph::det::build(w, k[0], k[1])),
         key: vec![h, wd],
-        native_in: vec![("x", x.clone())],
+        native_in: vec![("x".into(), x.clone())],
         ort: sess("det"),
         ort_in: vec![("x", t32(vec![1, 1, h, wd], x))],
     });
@@ -104,11 +104,20 @@ fn bench_networks() {
         let x = ink(b * rows * wd, 2);
         let widths = vec![wd; b];
         let (mask, inv) = graph::rec::line_masks(&widths, wd / graph::rec::STRIDE);
+        let mut native_in = vec![
+            ("x".into(), x.clone()),
+            ("mask".into(), mask),
+            ("inv_count".into(), inv),
+        ];
+        if graph::rec::has_context(&wt) {
+            let t = wd / graph::rec::STRIDE;
+            native_in.push(("edge".into(), graph::rec::edge(t, t)));
+        }
         cases.push(Case {
             name: format!("{net} B={b} W={wd}"),
             net: Compiled::new(wt, device, |w, k| graph::rec::build(w, k[0], k[1])),
             key: vec![b, wd],
-            native_in: vec![("x", x.clone()), ("mask", mask), ("inv_count", inv)],
+            native_in,
             ort: sess(net),
             ort_in: vec![
                 ("x", t32(vec![b, 1, rows, wd], x)),
@@ -119,15 +128,15 @@ fn bench_networks() {
     // Script router: 64 lines.
     let (b, wd) = (64, 512);
     let x = ink(b * 32 * wd, 3);
-    let (mask, inv) =
-        graph::classifier::script_masks(&vec![wd; b], wd / graph::classifier::SCRIPT_STRIDE);
+    let mut native_in = vec![("x".to_string(), x.clone())];
+    native_in.extend(graph::classifier::script_inputs(&vec![wd; b], wd, wd));
     cases.push(Case {
         name: format!("script B={b} W={wd}"),
         net: Compiled::new(w("script"), device, |w, k| {
             graph::classifier::build_script(w, k[0], k[1])
         }),
         key: vec![b, wd],
-        native_in: vec![("x", x.clone()), ("mask", mask), ("inv_count", inv)],
+        native_in,
         ort: sess("script"),
         ort_in: vec![
             ("x", t32(vec![b, 1, 32, wd], x)),
@@ -142,7 +151,7 @@ fn bench_networks() {
             graph::classifier::build_orient(w, 1, k[0])
         }),
         key: vec![768],
-        native_in: vec![("x", x.clone())],
+        native_in: vec![("x".into(), x.clone())],
         ort: sess("orient"),
         ort_in: vec![("x", t32(vec![1, 1, 768, 768], x))],
     });
@@ -153,21 +162,35 @@ fn bench_networks() {
         .enumerate()
         .map(|(i, v)| v + (i % 16) as f32 * 0.03)
         .collect();
+    let wt = w("order");
+    let mut native_in = vec![
+        ("feats".into(), feats.clone()),
+        ("key_bias".into(), vec![0.0; n]),
+    ];
+    let mut ort_in = vec![
+        ("feats", t32(vec![1, n, 16], feats)),
+        (
+            "mask",
+            Tensor::from_array(([1usize, n], vec![true; n]))
+                .unwrap()
+                .into_dyn(),
+        ),
+    ];
+    if graph::order::has_thumbs(&wt) {
+        let (th, tw) = (graph::order::THUMB_H, graph::order::THUMB_W);
+        let thumbs = ink(n * th * tw, 6);
+        native_in.push(("thumbs".into(), thumbs.clone()));
+        native_in.push(("has_img".into(), vec![1.0; n]));
+        ort_in.push(("thumbs", t32(vec![1, n, 1, th, tw], thumbs)));
+        ort_in.push(("has_img", t32(vec![1, n], vec![1.0; n])));
+    }
     cases.push(Case {
         name: format!("order N={n}"),
-        net: Compiled::new(w("order"), device, |w, k| graph::order::build(w, k[0])),
+        net: Compiled::new(wt, device, |w, k| graph::order::build(w, k[0])),
         key: vec![n],
-        native_in: vec![("feats", feats.clone()), ("key_bias", vec![0.0; n])],
+        native_in,
         ort: sess("order"),
-        ort_in: vec![
-            ("feats", t32(vec![1, n, 16], feats)),
-            (
-                "mask",
-                Tensor::from_array(([1usize, n], vec![true; n]))
-                    .unwrap()
-                    .into_dyn(),
-            ),
-        ],
+        ort_in,
     });
 
     eprintln!("device {device:?}, {iters} iterations, median / p90 ms");
@@ -184,7 +207,10 @@ fn bench_networks() {
             ort,
             ort_in,
         } = c;
-        let ins: Vec<(&str, &[f32])> = native_in.iter().map(|(k, v)| (*k, v.as_slice())).collect();
+        let ins: Vec<(&str, &[f32])> = native_in
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_slice()))
+            .collect();
         let t = Instant::now();
         net.run(key, &ins).unwrap();
         let compile = t.elapsed().as_secs_f64() * 1e3;

@@ -166,6 +166,10 @@ pub fn nfc(text: &str) -> String {
     text.nfc().collect()
 }
 
+pub fn nfkc(text: &str) -> String {
+    text.nfkc().collect()
+}
+
 // ── right to left ───────────────────────────────────────────────────────────
 
 pub fn is_rtl(c: char) -> bool {

@@ -27,7 +27,8 @@
 //! ```no_run
 //! use rlx_melotts::{MeloTts, InferOpts};
 //! let tts = MeloTts::load(rlx_melotts::resolve_bundle_dir()?)?;
-//! let wav = tts.synthesize("The quick brown fox.", &InferOpts::default())?;
+//! let opts = InferOpts::from_config(tts.config());
+//! let wav = tts.synthesize("The quick brown fox.", &opts)?;
 //! # Ok::<(), anyhow::Error>(())
 //! ```
 

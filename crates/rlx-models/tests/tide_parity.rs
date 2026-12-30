@@ -26,8 +26,11 @@ use rlx_runtime::Device;
 
 #[test]
 fn llada2_config_loads_from_tide_json() {
-    let json = std::fs::read_to_string("/Users/Shared/TIDE/model/config.json")
-        .expect("read /Users/Shared/TIDE/model/config.json");
+    let path = "/Users/Shared/TIDE/model/config.json";
+    let Ok(json) = std::fs::read_to_string(path) else {
+        eprintln!("SKIP: no {path}");
+        return;
+    };
     let cfg = LLaDA2MoeConfig::from_json_str(&json).expect("parse");
     assert_eq!(cfg.num_experts, 256);
     assert_eq!(cfg.num_experts_per_tok, 8);

@@ -172,6 +172,7 @@ TIERS=(
     "rlx-aec rlx-voltron rlx-odesa rlx-flung rlx-zaya rlx-magenta-rt rlx-bonsai rlx-carbon rlx-chatterbox rlx-cohere rlx-d1 rlx-eagle3 rlx-embeddinggemma rlx-f0 rlx-f5tts rlx-fireredaudio rlx-flux3 rlx-z-image rlx-genmoji rlx-gepard rlx-glm rlx-gpt-oss rlx-granite rlx-hviske rlx-hy-mt rlx-jina-v5 rlx-kittentts rlx-kittentts2 rlx-lfm-vl rlx-liquid-codec rlx-melotts rlx-metavoice rlx-mimi rlx-minicpm5 rlx-miotts rlx-miratts rlx-mistral rlx-mllama rlx-moonshine rlx-moss-nano rlx-nanbeige rlx-nemotron rlx-nemotron-omni rlx-neutts rlx-nllb rlx-openai rlx-openvoice rlx-orpheus rlx-parlertts rlx-phi rlx-pocket-tts rlx-qwen3-asr rlx-soprano rlx-supertonic rlx-tada rlx-tinyllama rlx-translategemma rlx-voxtral rlx-voxtral-tts rlx-openwakeword"
     "rlx-tinyasr rlx-earlybird rlx-kirinki rlx-miskal rlx-tiny-voca rlx-paradee rlx-phonon rlx-chibi-tts rlx-caramel rlx-zonos3 rlx-t5 rlx-depth-anything rlx-kokoro rlx-kyutai-tts rlx-luxtts rlx-maya1 rlx-mistral-vl rlx-moonshine-streaming rlx-moshi rlx-piper rlx-qwen3-tts rlx-sesame rlx-voice-gender rlx-voxtral-tts-train rlx-zonos rlx-wakeword"
     "rlx-qwen3-tts-train rlx-styletts2 rlx-zipvoice rlx-bart rlx-wan rlx-qwen-image rlx-speech"
+    "rlx-kronos rlx-dory rlx-sdxl rlx-krea2 rlx-moss-image rlx-muse-glimmer"
     "rlx-models"
     "rlx-models-plugin"
 )

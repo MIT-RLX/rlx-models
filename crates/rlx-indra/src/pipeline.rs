@@ -25,12 +25,16 @@ use crate::layout::{self, Block, MarkdownExtras, round_to, round1, union};
 use crate::lines::{self, LineBox, PAD_X, WIDTH_MULTIPLE, py_round};
 use crate::lm::{BeamParams, NgramLm, beam_search};
 use crate::order::{self, GRID_LABELS, Rect, class_id, median};
+use crate::table::{self, Spans, TableReader};
 use crate::text::{Vocab, flip, has_rtl, is_alpha, is_rtl, nfc, squash_spaces};
+use crate::verify::{Candidate, TableVerifier};
 use anyhow::{Context, Result, bail};
 use rlx_runtime::Device;
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 /// Median line height (input px) under which detection runs again, larger.
@@ -45,6 +49,23 @@ const GUTTER_EDGES: usize = 3;
 const ORIENT_SIDE: usize = 768;
 /// A turn is applied only above this probability.
 const ORIENT_MIN: f32 = 0.95;
+/// An unsure page with this much probability on "text runs top to bottom" is
+/// read each way, a few of its longest lines, and the surest reading wins.
+const SIDEWAYS_MASS: f32 = 0.8;
+const SIDEWAYS_LINES: usize = 8;
+/// Large pages whose lines are still tiny after the adaptive pass are detected
+/// again in overlapping tiles, where the first pass saw text.
+const TILE_MIN_SIDE: usize = 4096;
+const TILE_SCALE: f64 = 0.75;
+const TILE: usize = 1024;
+const TILE_OVERLAP: usize = 128;
+const TILE_REGION_P: f32 = 0.15;
+/// A base line goes to the handwriting recognizer at this probability.
+const HW_ROUTE_MIN: f64 = 0.5;
+/// Order-model line thumbnails: page context above and below, in line heights.
+const THUMB_CONTEXT: f64 = 0.25;
+/// Narrowest batch a network is given.
+const MIN_BATCH_WIDTH: usize = 32;
 /// Orientation class: the page is set in vertical columns.
 const VERTICAL: usize = 4;
 /// A recognized line under this confidence gets no text.
@@ -147,7 +168,45 @@ struct Recognizer {
     net: Compiled,
     vocab: Vocab,
     height: usize,
-    lm: Option<(NgramLm, BeamParams, f64)>,
+    /// Lines are widened by this before they are read.
+    xscale: f64,
+    lm: Option<(Arc<NgramLm>, BeamParams, f64)>,
+}
+
+/// The handwriting recognizer, its line classifier and its own crop size.
+struct Handwriting {
+    rec: Recognizer,
+    classifier: Compiled,
+    min: f64,
+    height: usize,
+    window: usize,
+}
+
+/// One detector pass: line boxes and picture map in input pixels, scale, and
+/// the text logits `[h, w]`.
+struct Detection {
+    boxes: Vec<LineBox>,
+    scale: f64,
+    pic: Option<Vec<f32>>,
+    text: Vec<f32>,
+    h: usize,
+    w: usize,
+}
+
+/// Which crop of a line a recognizer reads.
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    Band,
+    Tall,
+    Handwriting,
+}
+
+/// Lines for one recognizer.
+struct Job<'a> {
+    rec: &'a Recognizer,
+    lines: Vec<usize>,
+    as_chars: bool,
+    source: Source,
 }
 
 /// The Indra page reader.
@@ -159,6 +218,11 @@ pub struct Indra {
     script_groups: Vec<String>,
     orient: Option<Compiled>,
     order: Option<Compiled>,
+    /// Resize mode of the order model's line thumbnails, when it reads them.
+    thumbs: Option<Interp>,
+    handwriting: Option<Handwriting>,
+    tables: Option<TableReader>,
+    verifier: Option<TableVerifier>,
     long_side: usize,
     height: usize,
     window: usize,
@@ -172,6 +236,11 @@ fn batch_bucket(n: usize) -> usize {
     } else {
         n.div_ceil(8) * 8
     }
+}
+
+/// Columns upstream pads a batch to whose widest line has `w`.
+fn batch_width(w: usize) -> usize {
+    (w.div_ceil(WIDTH_MULTIPLE) * WIDTH_MULTIPLE).max(MIN_BATCH_WIDTH)
 }
 
 /// Compile width of a batch padded to `w` columns (multiples of 32 so every
@@ -224,7 +293,7 @@ impl Recognizer {
             Some((file, params)) if dir.join(file).exists() => {
                 let get = |k: &str, d: f64| params.get(k).and_then(Value::as_f64).unwrap_or(d);
                 Some((
-                    NgramLm::load(&dir.join(file))?,
+                    Arc::new(NgramLm::load(&dir.join(file))?),
                     BeamParams {
                         alpha: get("alpha", LM_ALPHA),
                         beta: get("beta", LM_BETA),
@@ -241,6 +310,7 @@ impl Recognizer {
             net: Compiled::new(w, device, |w, k| graph::rec::build(w, k[0], k[1])),
             vocab,
             height: spec.height,
+            xscale: 1.0,
             lm,
         })
     }
@@ -309,13 +379,13 @@ fn arange(lo: f64, hi: f64, step: f64) -> Vec<f64> {
 }
 
 /// Degrees (counter-clockwise) that straighten the text rows: a 2° search over
-/// ±45° on a half-size thumbnail, then 0.5° and 0.1° refinements.
+/// ±45° on a small thumbnail, then 0.5° and 0.1° refinements.
 pub fn estimate_skew(gray: &Gray) -> f64 {
     let fine = ink_thumb(gray, SKEW_SIDE);
     if fine.mean() < 0.003 * 255.0 {
         return 0.0;
     }
-    let coarse = ink_thumb(gray, SKEW_SIDE / 2);
+    let coarse = ink_thumb(gray, SKEW_SIDE * 3 / 16);
     let grid = arange(-DESKEW_MAX, DESKEW_MAX, 2.0);
     let scores = score_all(&coarse, &grid);
     let mut idx: Vec<usize> = (0..grid.len()).collect();
@@ -462,13 +532,16 @@ impl Indra {
             }
             let vocab = Vocab::from_json(s(&key)?)?;
             let lm_file = format!("lm_{g}.safetensors");
-            let rec = Recognizer::load(
+            let mut rec = Recognizer::load(
                 dir,
                 &format!("rec_{g}"),
                 vocab,
                 Some((lm_file.as_str(), lm_params.get(g).unwrap_or(&empty))),
                 dev,
             )?;
+            if let Some(x) = meta.get(format!("rec_xscale_{g}")).and_then(Value::as_f64) {
+                rec.xscale = x;
+            }
             groups.push((g.to_string(), rec));
         }
         let opt_net =
@@ -502,60 +575,212 @@ impl Indra {
                     .collect()
             })
             .unwrap_or_else(|| DEFAULT_GROUPS.iter().map(|s| s.to_string()).collect());
+        let height = u("rec_height").unwrap_or(lines::LINE_HEIGHT);
+        let window = u("rec_window").unwrap_or(1);
+        // Without its classifier no line would go to the handwriting recognizer.
+        let hw = opt_net("hw", |w, k| graph::classifier::build_script(w, k[0], k[1]))?;
+        let handwriting = match hw {
+            Some(classifier) if dir.join("rec_hw.safetensors").exists() => {
+                let vocab = Vocab::from_json(s("vocab")?)?;
+                let mut rec = Recognizer::load(dir, "rec_hw", vocab, None, dev)?;
+                rec.lm = base.lm.clone();
+                Some(Handwriting {
+                    rec,
+                    classifier,
+                    min: meta
+                        .get("hw_route_min")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(HW_ROUTE_MIN),
+                    height: u("rec_hw_height").unwrap_or(height),
+                    window: u("rec_hw_window").unwrap_or(window),
+                })
+            }
+            _ => None,
+        };
+        let order = opt_net("order", |w, k| graph::order::build(w, k[0]))?;
+        let thumbs = order
+            .as_ref()
+            .filter(|o| graph::order::has_thumbs(o.weights()))
+            .map(
+                |_| match meta.get("order_thumbs_interp").and_then(Value::as_str) {
+                    Some("linear") => Interp::Linear,
+                    _ => Interp::Area,
+                },
+            );
+        let spans = meta.get("tsr_rel_span").and_then(Value::as_str);
+        let verify = dir.join("table_verify.json");
         Ok(Self {
+            thumbs,
+            handwriting,
+            tables: TableReader::load(dir, Spans::parse(spans.unwrap_or("geo")), dev)?,
+            verifier: verify
+                .exists()
+                .then(|| TableVerifier::load(&verify))
+                .transpose()?,
             det,
             base,
             groups,
             script,
             script_groups,
             orient: opt_net("orient", |w, k| graph::classifier::build_orient(w, 1, k[0]))?,
-            order: opt_net("order", |w, k| graph::order::build(w, k[0]))?,
+            order,
             long_side: u("det_long_side").context("meta.json lacks det_long_side")?,
-            height: u("rec_height").unwrap_or(lines::LINE_HEIGHT),
-            window: u("rec_window").unwrap_or(1),
+            height,
+            window,
             opts,
         })
     }
 
     // ── detection ───────────────────────────────────────────────────────────
 
-    fn detect_at(
-        &self,
-        gray: &Gray,
-        long_side: usize,
-    ) -> Result<(Vec<LineBox>, f64, Option<(Vec<f32>, usize, usize)>)> {
+    fn detect_at(&self, gray: &Gray, long_side: usize) -> Result<Detection> {
         let (x, h, w, s) = lines::page_to_input(gray, long_side);
         let out = &self.det.run(&[h, w], &[("x", &x)])?[0];
         let (oh, ow) = (h / graph::det::OUT_STRIDE, w / graph::det::OUT_STRIDE);
         let channels = out.len() / (oh * ow);
-        let pic = (channels > 3).then(|| (out[3 * oh * ow..4 * oh * ow].to_vec(), oh, ow));
-        Ok((lines::decode(out, oh, ow), s, pic))
+        Ok(Detection {
+            boxes: lines::decode(out, oh, ow),
+            scale: s,
+            pic: (channels > 3).then(|| out[3 * oh * ow..4 * oh * ow].to_vec()),
+            text: out[..oh * ow].to_vec(),
+            h: oh,
+            w: ow,
+        })
+    }
+
+    /// Line boxes in page pixels from overlapping detector tiles over the text
+    /// regions of the whole-page pass `d`. A tile keeps the boxes centred in its
+    /// core; pieces of one line from two tiles are joined.
+    fn detect_tiled(&self, gray: &Gray, d: &Detection) -> Result<Vec<LineBox>> {
+        let thr = (TILE_REGION_P / (1.0 - TILE_REGION_P)).ln();
+        // The text regions grown by 2 map pixels each way.
+        let mut region = vec![false; d.h * d.w];
+        for (i, _) in d.text.iter().enumerate().filter(|(_, v)| **v > thr) {
+            let (y, x) = (i / d.w, i % d.w);
+            for yy in y.saturating_sub(2)..(y + 3).min(d.h) {
+                region[yy * d.w + x.saturating_sub(2)..yy * d.w + (x + 3).min(d.w)].fill(true);
+            }
+        }
+        let (w, h) = (gray.width as f64, gray.height as f64);
+        let step = TILE - TILE_OVERLAP;
+        let span = TILE as f64 / TILE_SCALE;
+        let sides = |v: f64| {
+            let n = (v * TILE_SCALE).ceil() as usize;
+            let end = n.saturating_sub(TILE_OVERLAP).max(1);
+            (end, (0..end).step_by(step).collect::<Vec<_>>())
+        };
+        let ((h_end, ys), (w_end, xs)) = (sides(h), sides(w));
+        let to_map = d.scale / graph::det::OUT_STRIDE as f64;
+        let margin = TILE_OVERLAP as f64 / 2.0 / TILE_SCALE;
+        // (tile, box, reaches the tile's core edge)
+        let mut found: Vec<((usize, usize), LineBox, bool)> = Vec::new();
+        for &ty in &ys {
+            for &tx in &xs {
+                let (py0, px0) = (ty as f64 / TILE_SCALE, tx as f64 / TILE_SCALE);
+                let (py1, px1) = (h.min(py0 + span), w.min(px0 + span));
+                let lo = |v: f64| (v * to_map) as usize;
+                let hi = |v: f64, n: usize| ((v * to_map).ceil() as usize + 1).min(n);
+                let (mx0, mx1) = (lo(px0), hi(px1, d.w));
+                let any = (lo(py0)..hi(py1, d.h))
+                    .any(|y| mx0 < mx1 && region[y * d.w + mx0..y * d.w + mx1].contains(&true));
+                if !any {
+                    continue;
+                }
+                let crop = gray.crop(
+                    px0 as usize,
+                    py0 as usize,
+                    px1.ceil() as usize,
+                    py1.ceil() as usize,
+                );
+                let side = crop.width.max(crop.height) as f64;
+                let t = self.detect_at(&crop, py_round(side * TILE_SCALE) as usize)?;
+                let edge =
+                    |on: bool, v: f64, m: f64| (v + if on { m } else { -m.signum() * 1e9 }) as f32;
+                let (cx0, cy0) = (edge(tx > 0, px0, margin), edge(ty > 0, py0, margin));
+                let cx1 = edge(tx + step < w_end, px1, -margin);
+                let cy1 = edge(ty + step < h_end, py1, -margin);
+                let (s, ox, oy) = (t.scale as f32, px0 as f32, py0 as f32);
+                for b in t.boxes {
+                    let b = LineBox {
+                        x0: b.x0 / s + ox,
+                        y0: b.y0 / s + oy,
+                        x1: b.x1 / s + ox,
+                        y1: b.y1 / s + oy,
+                        score: b.score,
+                    };
+                    let (cx, cy) = ((b.x0 + b.x1) / 2.0, (b.y0 + b.y1) / 2.0);
+                    if !(cx >= cx0 && cx < cx1 && cy >= cy0 && cy < cy1) {
+                        continue;
+                    }
+                    let lh = b.height();
+                    let cut =
+                        b.x0 < cx0 + lh || b.x1 > cx1 - lh || b.y0 < cy0 + lh || b.y1 > cy1 - lh;
+                    found.push(((ty, tx), b, cut));
+                }
+            }
+        }
+        let mut alive = vec![true; found.len()];
+        let edge: Vec<usize> = (0..found.len()).filter(|&i| found[i].2).collect();
+        for &a in &edge {
+            for &c in &edge {
+                if !alive[a] || c == a || !alive[c] || found[c].0 == found[a].0 {
+                    continue;
+                }
+                let (p, q) = (found[a].1, found[c].1);
+                let height = p.height().min(q.height());
+                let overlap = p.y1.min(q.y1) - p.y0.max(q.y0);
+                let gap = p.x0.max(q.x0) - p.x1.min(q.x1);
+                if height > 0.0 && overlap > 0.5 * height && gap < height {
+                    found[a].1 = LineBox {
+                        x0: p.x0.min(q.x0),
+                        y0: p.y0.min(q.y0),
+                        x1: p.x1.max(q.x1),
+                        y1: p.y1.max(q.y1),
+                        score: p.score.max(q.score),
+                    };
+                    alive[c] = false;
+                }
+            }
+        }
+        Ok(found
+            .into_iter()
+            .zip(alive)
+            .filter_map(|((_, b, _), ok)| ok.then_some(b))
+            .collect())
     }
 
     /// Line boxes in page pixels, and picture regions.
     pub fn detect(&self, gray: &Gray) -> Result<(Vec<LineBox>, Vec<Rect>)> {
-        let (mut boxes, mut s, mut pic) = self.detect_at(gray, self.long_side)?;
-        if self.opts.adaptive && boxes.len() >= 8 {
-            let med_h = median(boxes.iter().map(|b| b.y1 - b.y0));
+        let mut d = self.detect_at(gray, self.long_side)?;
+        let line_h = |d: &Detection| median(d.boxes.iter().map(LineBox::height));
+        if self.opts.adaptive && d.boxes.len() >= 8 {
+            let med_h = line_h(&d);
             if med_h < ADAPTIVE_MIN_H {
                 let t = ADAPTIVE_MAX_SIDE
                     .min(self.long_side as f64 * ADAPTIVE_TARGET_H / (med_h as f64).max(1.0));
                 let ls = (t as usize) / 32 * 32;
                 if ls > self.long_side {
-                    (boxes, s, pic) = self.detect_at(gray, ls)?;
+                    d = self.detect_at(gray, ls)?;
                 }
             }
         }
         let (w, h) = (gray.width as f32, gray.height as f32);
-        let sf = s as f32;
+        let tiny = gray.width.max(gray.height) > TILE_MIN_SIDE
+            && d.boxes.len() >= 8
+            && line_h(&d) < ADAPTIVE_MIN_H;
+        let (mut boxes, sf) = if tiny {
+            (self.detect_tiled(gray, &d)?, 1.0)
+        } else {
+            (std::mem::take(&mut d.boxes), d.scale as f32)
+        };
         for b in &mut boxes {
             b.x0 = (b.x0 / sf).clamp(0.0, w);
             b.x1 = (b.x1 / sf).clamp(0.0, w);
             b.y0 = (b.y0 / sf).clamp(0.0, h);
             b.y1 = (b.y1 / sf).clamp(0.0, h);
         }
-        let pictures = match pic {
-            Some((logit, ph, pw)) => picture_boxes(&logit, ph, pw, s, gray.width, gray.height),
+        let pictures = match &d.pic {
+            Some(logit) => picture_boxes(logit, d.h, d.w, d.scale, gray.width, gray.height),
             None => Vec::new(),
         };
         Ok((boxes, pictures))
@@ -563,71 +788,59 @@ impl Indra {
 
     // ── recognition ─────────────────────────────────────────────────────────
 
-    fn crops(&self, gray: &Gray, boxes: &[LineBox], window: usize, dark: &[bool]) -> Vec<Crop> {
+    fn crops(
+        gray: &Gray,
+        boxes: &[LineBox],
+        height: usize,
+        window: usize,
+        dark: &[bool],
+    ) -> Vec<Crop> {
         boxes
             .iter()
             .zip(dark)
             .map(|(b, &d)| {
-                let (ink, rows, width) = lines::crop_line(gray, &b.rect(), self.height, window, d);
+                let (ink, rows, width) = lines::crop_line(gray, &b.rect(), height, window, d);
                 Crop { ink, rows, width }
             })
             .collect()
     }
 
-    /// Per line crop, the group whose recognizer reads it and whether the
-    /// router is sure.
-    fn line_groups(&self, crops: &[Crop]) -> Result<(Vec<String>, Vec<bool>)> {
-        let mut names = vec!["base".to_string(); crops.len()];
-        let mut sure = vec![true; crops.len()];
-        let Some(script) = &self.script else {
-            return Ok((names, sure));
-        };
+    /// Class probabilities per line crop from a line classifier.
+    fn classify(&self, net: &Compiled, crops: &[Crop]) -> Result<Vec<Vec<f32>>> {
+        let mut out = vec![Vec::new(); crops.len()];
         let widths: Vec<usize> = crops.iter().map(|c| c.width).collect();
         for idx in lines::width_batches(&widths, REC_BATCH) {
-            let wm = idx
-                .iter()
-                .map(|&j| widths[j])
-                .max()
-                .unwrap()
-                .div_ceil(WIDTH_MULTIPLE)
-                * WIDTH_MULTIPLE;
-            if wm < graph::classifier::SCRIPT_STRIDE {
-                // Upstream pools such a batch to nothing: a NaN reading, base, unsure.
-                for &j in &idx {
-                    sure[j] = false;
-                }
-                continue;
-            }
-            let (bb, wb) = (batch_bucket(idx.len()), width_bucket(wm));
             let sel: Vec<&Crop> = idx.iter().map(|&j| &crops[j]).collect();
+            let wm = sel.iter().map(|c| c.width).max().unwrap_or(0);
+            let (bb, wb) = (batch_bucket(idx.len()), width_bucket(wm));
             let x = pad_batch(&sel, self.height, bb, wb);
-            let mut ws: Vec<usize> = idx.iter().map(|&j| widths[j]).collect();
+            let mut ws: Vec<usize> = sel.iter().map(|c| c.width).collect();
             ws.resize(bb, WIDTH_MULTIPLE);
-            let (mask, inv) =
-                graph::classifier::script_masks(&ws, wb / graph::classifier::SCRIPT_STRIDE);
-            let p = &script.run(
-                &[bb, wb],
-                &[("x", &x), ("mask", &mask), ("inv_count", &inv)],
-            )?[0];
-            let g = p.len() / bb;
-            for (k, &j) in idx.iter().enumerate() {
-                let row = &p[k * g..(k + 1) * g];
-                let mut best = 0;
-                for c in 1..g {
-                    if row[c] > row[best] {
-                        best = c;
-                    }
-                }
-                let name = self.script_groups.get(best).cloned().unwrap_or_default();
-                names[j] = if self.groups.iter().any(|(n, _)| *n == name) {
-                    name
-                } else {
-                    "base".into()
-                };
-                sure[j] = row[best] > ROUTE_SURE;
+            let extra = graph::classifier::script_inputs(&ws, batch_width(wm), wb);
+            let mut inputs: Vec<(&str, &[f32])> = vec![("x", &x)];
+            inputs.extend(extra.iter().map(|(n, v)| (n.as_str(), &v[..])));
+            let p = &net.run(&[bb, wb], &inputs)?[0];
+            for (&j, row) in idx.iter().zip(p.chunks_exact(p.len() / bb)) {
+                out[j] = row.to_vec();
             }
         }
-        Ok((names, sure))
+        Ok(out)
+    }
+
+    /// Per line crop, the group whose recognizer reads it and whether the
+    /// router is sure.
+    fn line_groups(&self, script: &Compiled, crops: &[Crop]) -> Result<(Vec<String>, Vec<bool>)> {
+        let probs = self.classify(script, crops)?;
+        Ok(probs
+            .iter()
+            .map(|row| {
+                let best = argmax(row);
+                let name = self.script_groups.get(best).map_or("", String::as_str);
+                let known = self.groups.iter().any(|(n, _)| n == name);
+                let name = if known { name } else { "base" };
+                (name.to_string(), row[best] > ROUTE_SURE)
+            })
+            .unzip())
     }
 
     /// (text, confidence, tokens) per line; tokens carry the page x of their
@@ -643,9 +856,9 @@ impl Indra {
             .iter()
             .map(|b| lines::is_dark_line(gray, &b.rect()))
             .collect();
-        let crops = self.crops(gray, boxes, 1, &dark);
+        let crops = Self::crops(gray, boxes, self.height, 1, &dark);
         let tall = if self.window > 1 {
-            self.crops(gray, boxes, self.window, &dark)
+            Self::crops(gray, boxes, self.height, self.window, &dark)
         } else {
             crops.clone()
         };
@@ -660,41 +873,95 @@ impl Indra {
         if n == 0 {
             return Ok(out);
         }
-        // (recognizer, lines, tokens as characters, reads the tall window)
-        let mut plan: Vec<(&Recognizer, Vec<usize>, bool, bool)> = Vec::new();
+        let base = |lines: Vec<usize>| Job {
+            rec: &self.base,
+            lines,
+            as_chars: false,
+            source: Source::Tall,
+        };
+        let group = |rec, lines| Job {
+            rec,
+            lines,
+            as_chars: true,
+            source: Source::Band,
+        };
         let cjk = self.groups.iter().find(|(g, _)| g == "cjk");
+        let mut plan: Vec<Job<'_>> = Vec::new();
         if let (true, Some((_, r))) = (vertical, cjk) {
-            plan.push((r, (0..n).collect(), true, false));
-        } else if self.script.is_some() {
-            let (names, sure) = self.line_groups(&crops)?;
-            plan.push((
-                &self.base,
+            plan.push(group(r, (0..n).collect()));
+        } else if let Some(script) = &self.script {
+            // A line the router is not sure about is read by base as well.
+            let (names, sure) = self.line_groups(script, &crops)?;
+            plan.push(base(
                 (0..n).filter(|&j| names[j] == "base" || !sure[j]).collect(),
-                false,
-                true,
             ));
             for (g, r) in &self.groups {
-                plan.push((r, (0..n).filter(|&j| names[j] == *g).collect(), true, false));
+                plan.push(group(r, (0..n).filter(|&j| names[j] == *g).collect()));
             }
         } else {
-            plan.push((&self.base, (0..n).collect(), false, true));
+            plan.push(base((0..n).collect()));
+        }
+        // Handwritten base lines go to their own recognizer, at its crop size:
+        // the line band and the window it reads, by line.
+        let mut hw_crops: HashMap<usize, (Crop, Crop)> = HashMap::new();
+        if let (false, Some(hw)) = (vertical, &self.handwriting) {
+            let p = self.classify(&hw.classifier, &crops)?;
+            let (moved, kept): (Vec<usize>, Vec<usize>) = std::mem::take(&mut plan[0].lines)
+                .into_iter()
+                .partition(|&j| f64::from(p[j][0]) >= hw.min);
+            plan[0].lines = kept;
+            let b: Vec<LineBox> = moved.iter().map(|&j| boxes[j]).collect();
+            let d: Vec<bool> = moved.iter().map(|&j| dark[j]).collect();
+            let band = Self::crops(gray, &b, hw.height, 1, &d);
+            let read = Self::crops(gray, &b, hw.height, hw.window, &d);
+            hw_crops.extend(moved.iter().copied().zip(band.into_iter().zip(read)));
+            plan.push(Job {
+                rec: &hw.rec,
+                lines: moved,
+                as_chars: false,
+                source: Source::Handwriting,
+            });
         }
         let mut best_conf = vec![-1f64; n];
-        for (rec, sel, as_chars, use_tall) in plan {
-            let widths: Vec<usize> = sel.iter().map(|&j| crops[j].width).collect();
+        for Job {
+            rec,
+            lines: sel,
+            as_chars,
+            source,
+        } in plan
+        {
+            // The line band sets the batches and the text scale.
+            let band = |j: usize| match source {
+                Source::Handwriting => &hw_crops[&j].0,
+                _ => &crops[j],
+            };
+            let widths: Vec<usize> = sel.iter().map(|&j| band(j).width).collect();
             for part in lines::width_batches(&widths, REC_BATCH) {
                 let idx: Vec<usize> = part.iter().map(|&i| sel[i]).collect();
-                let src: Vec<&Crop> = idx
+                let mut src: Vec<&Crop> = idx
                     .iter()
-                    .map(|&j| if use_tall { &tall[j] } else { &crops[j] })
+                    .map(|&j| match source {
+                        Source::Band => &crops[j],
+                        Source::Tall => &tall[j],
+                        Source::Handwriting => &hw_crops[&j].1,
+                    })
                     .collect();
-                let wm = src
-                    .iter()
-                    .map(|c| c.width)
-                    .max()
-                    .unwrap()
-                    .div_ceil(WIDTH_MULTIPLE)
-                    * WIDTH_MULTIPLE;
+                let wide: Vec<Crop>;
+                if rec.xscale != 1.0 {
+                    wide = src
+                        .iter()
+                        .map(|c| {
+                            let (ink, width) = lines::widen(&c.ink, c.width, rec.xscale);
+                            Crop {
+                                ink,
+                                rows: c.rows,
+                                width,
+                            }
+                        })
+                        .collect();
+                    src = wide.iter().collect();
+                }
+                let wm = batch_width(src.iter().map(|c| c.width).max().unwrap_or(0));
                 let (bb, wb) = (batch_bucket(idx.len()), width_bucket(wm));
                 let rows = rec.height;
                 let x = pad_batch(&src, rows, bb, wb);
@@ -702,10 +969,13 @@ impl Indra {
                 let mut ws: Vec<usize> = src.iter().map(|c| c.width).collect();
                 ws.resize(bb, WIDTH_MULTIPLE);
                 let (mask, inv) = graph::rec::line_masks(&ws, t_all);
-                let outs = rec.net.run(
-                    &[bb, wb],
-                    &[("x", &x), ("mask", &mask), ("inv_count", &inv)],
-                )?;
+                let edge = graph::rec::edge(wm / graph::rec::STRIDE, t_all);
+                let mut inputs: Vec<(&str, &[f32])> =
+                    vec![("x", &x), ("mask", &mask), ("inv_count", &inv)];
+                if graph::rec::has_context(rec.net.weights()) {
+                    inputs.push(("edge", &edge));
+                }
+                let outs = rec.net.run(&[bb, wb], &inputs)?;
                 let (best, lse, feats) = (&outs[0], &outs[1], &outs[2]);
                 let head = graph::rec::Head::new(rec.net.weights())?;
                 let c = head.channels();
@@ -728,7 +998,7 @@ impl Indra {
                     let h = ((b.y1 - b.y0) as f64).max(1.0);
                     let ix0 = (x0 - PAD_X * h).floor();
                     let cw = (x1 + PAD_X * h).ceil() - ix0;
-                    let f = cw / crops[j].width as f64;
+                    let f = cw / (band(j).width as f64 * rec.xscale);
                     let mut ids: Vec<u32> = keep.iter().map(|&t| seq[t]).collect();
                     let mut ts: Vec<usize> = keep.clone();
                     let conf = if keep.is_empty() {
@@ -808,17 +1078,77 @@ impl Indra {
         Ok(Some(net.run(&[ORIENT_SIDE], &[("x", &x)])?.swap_remove(0)))
     }
 
-    fn orientation(&self, gray: &Gray) -> Result<usize> {
-        let Some(p) = self.orientation_probs(gray)? else {
+    /// Mean confidence of a page's longest lines.
+    fn reading_conf(&self, gray: &Gray, boxes: &[LineBox]) -> Result<f64> {
+        let rec = self.recognize(gray, boxes, false)?;
+        Ok(rec.iter().map(|r| r.conf).sum::<f64>() / rec.len().max(1) as f64)
+    }
+
+    fn longest_lines(&self, gray: &Gray) -> Result<Vec<LineBox>> {
+        let mut b = self.detect(gray)?.0;
+        b.sort_by(|a, b| (b.x1 - b.x0).total_cmp(&(a.x1 - a.x0)));
+        b.truncate(SIDEWAYS_LINES);
+        Ok(b)
+    }
+
+    /// The turn (orientation class) of a page tilted by `a`. The model's choice
+    /// stands above [`ORIENT_MIN`], except that a half turn is checked by reading;
+    /// an unsure page that looks sideways is read each way.
+    fn orientation(&self, gray: &Gray, a: f64, small: &Gray) -> Result<usize> {
+        let level;
+        let input = if a.abs() >= DESKEW_MIN {
+            level = rotate_page(small, a);
+            &level
+        } else {
+            small
+        };
+        let Some(p) = self.orientation_probs(input)? else {
             return Ok(0);
         };
-        let mut k = 0;
-        for i in 1..p.len() {
-            if p[i] > p[k] {
-                k = i;
+        let k = argmax(&p);
+        let vertical = p.get(VERTICAL).copied().unwrap_or(0.0);
+        if p[k] > ORIENT_MIN {
+            if k != 2 {
+                return Ok(k);
+            }
+            let conf = |k| -> Result<f64> {
+                let (g, _) = self.turn(gray, k, a, small);
+                self.reading_conf(&g, &self.longest_lines(&g)?)
+            };
+            return Ok(if conf(2)? > conf(0)? { 2 } else { 0 });
+        }
+        if p[1] + p[3] + vertical < SIDEWAYS_MASS {
+            return Ok(0);
+        }
+        let (up, _) = self.turn(gray, 0, a, small);
+        let (ccw, _) = self.turn(gray, 3, a, small);
+        let sel = self.longest_lines(&ccw)?;
+        // The page turned clockwise: the counter-clockwise one half round.
+        let cw = rot90(&ccw, 2);
+        let (w, h) = (ccw.width as f32, ccw.height as f32);
+        let sel_cw: Vec<LineBox> = sel
+            .iter()
+            .map(|b| LineBox {
+                x0: w - b.x1,
+                y0: h - b.y1,
+                x1: w - b.x0,
+                y1: h - b.y0,
+                score: b.score,
+            })
+            .collect();
+        // A quarter turn and vertical columns give the same crops: the model,
+        // which sees the characters' shape, picks between them.
+        let side = if vertical > p[3] { VERTICAL } else { 3 };
+        let mut best = (0, self.reading_conf(&up, &self.longest_lines(&up)?)?);
+        for (k, c) in [
+            (1, self.reading_conf(&cw, &sel_cw)?),
+            (side, self.reading_conf(&ccw, &sel)?),
+        ] {
+            if c > best.1 {
+                best = (k, c);
             }
         }
-        Ok(if p[k] > ORIENT_MIN { k } else { 0 })
+        Ok(best.0)
     }
 
     fn turn(&self, gray: &Gray, k: usize, mut a: f64, small: &Gray) -> (Gray, f64) {
@@ -849,12 +1179,7 @@ impl Indra {
         let small = preview(gray, PREVIEW_SIDE);
         let a = estimate_skew(&small);
         let k = if turn {
-            let s = if a.abs() >= DESKEW_MIN {
-                rotate_page(&small, a)
-            } else {
-                small.clone()
-            };
-            self.orientation(&s)?
+            self.orientation(gray, a, &small)?
         } else {
             0
         };
@@ -872,7 +1197,7 @@ impl Indra {
         timings.insert("rec_ms".into(), ms(t0));
         let rects: Vec<Rect> = boxes.iter().map(LineBox::rect).collect();
         let mut page = self.assemble(
-            (g.width, g.height),
+            &g,
             rects,
             rec,
             timings,
@@ -1033,12 +1358,15 @@ impl Indra {
 
     /// Reading order, the layout heads `(cls, same, tab)` when the order model
     /// has them.
+    /// `boxes` may be mirrored for a right-to-left page; `page_boxes` are the
+    /// same lines on the image `gray`.
     #[allow(clippy::type_complexity)]
     fn reading_order(
         &self,
         boxes: &[Rect],
         texts: &[String],
-        wh: (usize, usize),
+        gray: &Gray,
+        page_boxes: &[Rect],
     ) -> Result<(Vec<usize>, Option<(Vec<f32>, Vec<f32>, Option<Vec<f32>>)>)> {
         let n = boxes.len();
         let Some(net) = self.order.as_ref().filter(|_| n >= 2) else {
@@ -1051,13 +1379,22 @@ impl Indra {
                 None,
             ));
         };
-        let feats = order::line_features(boxes, wh.0 as f32, wh.1 as f32, texts);
+        let feats = order::line_features(boxes, gray.width as f32, gray.height as f32, texts);
         let np = n.div_ceil(16) * 16;
         let mut pf = feats;
         pf.resize(np * 16, 0.0);
         let mut bias = vec![0f32; np];
         bias[n..].fill(graph::order::PAD_BIAS);
-        let outs = net.run(&[np], &[("feats", &pf), ("key_bias", &bias)])?;
+        let (mut thumbs, mut has_img);
+        let mut inputs: Vec<(&str, &[f32])> = vec![("feats", &pf), ("key_bias", &bias)];
+        if let Some(interp) = self.thumbs {
+            thumbs = line_thumbs(gray, page_boxes, interp);
+            thumbs.resize(np * graph::order::THUMB_H * graph::order::THUMB_W, 0.0);
+            has_img = vec![1f32; n];
+            has_img.resize(np, 0.0);
+            inputs.extend([("thumbs", &thumbs[..]), ("has_img", &has_img[..])]);
+        }
+        let outs = net.run(&[np], &inputs)?;
         let crop = |m: &[f32], planes: usize| -> Vec<f32> {
             let mut out = Vec::with_capacity(planes * n * n);
             for p in 0..planes {
@@ -1076,9 +1413,42 @@ impl Indra {
         Ok((order, Some((cls, same, tab))))
     }
 
+    /// HTML per table block (keyed by its lines) from the table model; a block
+    /// it cannot read is left out.
+    fn table_blocks(
+        &self,
+        reader: &TableReader,
+        gray: &Gray,
+        boxes: &[Rect],
+        rec: &[Reading],
+        blocks: &[Vec<usize>],
+        page_rtl: bool,
+    ) -> Result<HashMap<Vec<usize>, String>> {
+        let mut out = HashMap::new();
+        for blk in blocks.iter().filter(|b| b.len() >= 2) {
+            let mut words = Vec::new();
+            for (li, &i) in blk.iter().enumerate() {
+                let runs: Vec<(String, Vec<f64>)> = rec[i]
+                    .toks
+                    .split(|(t, _)| self.is_space(t))
+                    .filter(|r| !r.is_empty())
+                    .map(|r| {
+                        let xs = r.iter().map(|(_, x)| *x).collect();
+                        (self.decode_toks(r, page_rtl), xs)
+                    })
+                    .collect();
+                words.extend(table::line_words(li, &boxes[i], &runs));
+            }
+            if let Some(html) = reader.read(gray, words, page_rtl)? {
+                out.insert(blk.clone(), html);
+            }
+        }
+        Ok(out)
+    }
+
     fn assemble(
         &self,
-        wh: (usize, usize),
+        gray: &Gray,
         boxes: Vec<Rect>,
         rec: Vec<Reading>,
         mut timings: std::collections::BTreeMap<String, f64>,
@@ -1093,7 +1463,7 @@ impl Indra {
             .collect();
         let n_rtl = letters.iter().filter(|&&c| is_rtl(c)).count();
         let page_rtl = n_rtl > letters.len() - n_rtl;
-        let width = wh.0 as f32;
+        let width = gray.width as f32;
         let geo = |b: &Rect| -> Rect {
             if page_rtl {
                 [width - b[2], b[1], width - b[0], b[3]]
@@ -1117,7 +1487,7 @@ impl Indra {
         let (mut boxes, mut rec) = tidy_lines(nb, nrec, page_rtl, self.base.vocab.space());
         let mut texts: Vec<String> = rec.iter().map(|r| r.text.clone()).collect();
         let gb: Vec<Rect> = boxes.iter().map(geo).collect();
-        let (mut order, mut layout) = self.reading_order(&gb, &texts, wh)?;
+        let (mut order, mut layout) = self.reading_order(&gb, &texts, gray, &boxes)?;
         if vertical && let Some((cls, _, _)) = &layout {
             let blocks = order::xycut_blocks(&boxes);
             order = blocks.iter().flatten().copied().collect();
@@ -1167,7 +1537,7 @@ impl Indra {
                     rec = nrec;
                     texts = rec.iter().map(|r| r.text.clone()).collect();
                     let gb: Vec<Rect> = boxes.iter().map(geo).collect();
-                    (order, layout) = self.reading_order(&gb, &texts, wh)?;
+                    (order, layout) = self.reading_order(&gb, &texts, gray, &boxes)?;
                 }
             }
         }
@@ -1189,9 +1559,68 @@ impl Indra {
             })
             .collect();
         let (mut markdown, mut blocks) = (None, Vec::new());
-        if let Some((cls, same, tab)) = &layout {
+        if let Some((cls, same, tab)) = &mut layout {
             let classes = cls.len() / boxes.len().max(1);
             let gb: Vec<Rect> = boxes.iter().map(geo).collect();
+            let cells: Vec<Vec<(Rect, String)>> = (0..boxes.len())
+                .map(|i| {
+                    self.split_line(&boxes[i], &rec[i].toks, CELL_GAP, &[], page_rtl)
+                        .into_iter()
+                        .map(|(bx, tx, _)| (geo(&bx), tx))
+                        .collect()
+                })
+                .collect();
+            let table = class_id("Table");
+            let mut table_blocks = layout::split_blocks(&order, same, boxes.len());
+            table_blocks.retain(|b| !vertical && order::block_class(cls, classes, b) == table);
+            let t0 = Instant::now();
+            let mut tables = match &self.tables {
+                Some(r) => self.table_blocks(r, gray, &boxes, &rec, &table_blocks, page_rtl)?,
+                None => HashMap::new(),
+            };
+            if let Some(v) = &self.verifier {
+                let mut rejected = Vec::new();
+                for blk in &table_blocks {
+                    let read = tables.get(blk);
+                    let mut parts = Vec::new();
+                    if read.is_none() {
+                        let x = MarkdownExtras {
+                            keep_furniture: true,
+                            cells: Some(&cells),
+                            tab: tab.as_deref(),
+                            ..Default::default()
+                        };
+                        layout::block_part(&mut parts, blk, &gb, &texts, cls, classes, &x);
+                    }
+                    let bb: Vec<Rect> = blk.iter().map(|&i| gb[i]).collect();
+                    let tb: Vec<&str> = blk.iter().map(|&i| texts[i].as_str()).collect();
+                    let logits: Vec<f32> = (0..classes)
+                        .map(|c| blk.iter().map(|&i| cls[i * classes + c]).sum())
+                        .collect();
+                    let candidate = Candidate {
+                        boxes: &bb,
+                        texts: &tb,
+                        page_boxes: &gb,
+                        class_logits: &logits,
+                        html: read.or(parts.first()).map_or("", String::as_str),
+                        n_tables: table_blocks.len(),
+                        heads_ok: layout::block_heads_ok(blk, &gb, tab.as_deref()),
+                        from_relations: read.is_some(),
+                    };
+                    if v.is_false_table(&candidate, gray)? {
+                        rejected.push(blk);
+                    }
+                }
+                for blk in rejected {
+                    tables.remove(blk);
+                    for &i in blk {
+                        cls[i * classes + table] = -1e4;
+                    }
+                }
+            }
+            if !table_blocks.is_empty() {
+                timings.insert("table_ms".into(), ms(t0));
+            }
             blocks = layout::page_blocks(&gb, &texts, &order, cls, classes, same);
             for b in &mut blocks {
                 let r = [
@@ -1202,14 +1631,6 @@ impl Indra {
                 ];
                 b.bbox = geo(&r).map(|v| round1(v as f64));
             }
-            let cells: Vec<Vec<(Rect, String)>> = (0..boxes.len())
-                .map(|i| {
-                    self.split_line(&boxes[i], &rec[i].toks, CELL_GAP, &[], page_rtl)
-                        .into_iter()
-                        .map(|(bx, tx, _)| (geo(&bx), tx))
-                        .collect()
-                })
-                .collect();
             let gp: Vec<Rect> = pictures.iter().map(geo).collect();
             markdown = Some(layout::page_markdown(
                 &gb,
@@ -1223,6 +1644,7 @@ impl Indra {
                     cells: Some(&cells),
                     tab: tab.as_deref(),
                     pictures: &gp,
+                    tables: Some(&tables),
                 },
             ));
             for p in pictures {
@@ -1257,6 +1679,47 @@ impl Indra {
             timings,
         })
     }
+}
+
+/// Index of the largest value, the first of ties.
+fn argmax(v: &[f32]) -> usize {
+    let mut best = 0;
+    for i in 1..v.len() {
+        if v[i] > v[best] {
+            best = i;
+        }
+    }
+    best
+}
+
+/// `[N, 1, 12, 48]` ink thumbnails of line boxes for the order model: the box
+/// with some page above and below, its aspect kept, cut at the right.
+fn line_thumbs(gray: &Gray, boxes: &[Rect], interp: Interp) -> Vec<f32> {
+    use graph::order::{THUMB_H, THUMB_W};
+    let mut out = vec![0f32; boxes.len() * THUMB_H * THUMB_W];
+    for (b, o) in boxes
+        .iter()
+        .zip(out.as_chunks_mut::<{ THUMB_H * THUMB_W }>().0)
+    {
+        let [x0, y0, x1, y1] = b.map(f64::from);
+        let pad = THUMB_CONTEXT * (y1 - y0).max(2.0);
+        let (a, z) = ((y0 - pad).max(0.0), (y1 + pad).min(gray.height as f64));
+        let (c, d) = (x0.max(0.0), x1.min(gray.width as f64));
+        let (a, z, c, d) = (a as usize, z as usize, c as usize, d as usize);
+        if z < a + 2 || d < c + 1 {
+            continue;
+        }
+        let crop = gray.crop(c, a, d, z);
+        let w = py_round((crop.width * THUMB_H) as f64 / crop.height as f64);
+        let w = w.clamp(1, THUMB_W as i64) as usize;
+        let small = resize(&crop, w, THUMB_H, interp);
+        for (y, o) in o.as_chunks_mut::<THUMB_W>().0.iter_mut().enumerate() {
+            for (o, &v) in o.iter_mut().zip(small.row(y)) {
+                *o = (255.0 - f32::from(v)) / 255.0;
+            }
+        }
+    }
+    out
 }
 
 fn ms(t: Instant) -> f64 {

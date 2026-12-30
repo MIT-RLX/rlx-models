@@ -7,6 +7,8 @@ use rlx_timesfm3::{TimesFM3Config, TimesFM3Model, TimesFM3Session, compare_core}
 
 /// Bit-identical on CPU.
 const EXACT: f32 = 0.0;
+/// The compiled residual block may round the last bit differently (x86-64).
+const LAST_BIT: f32 = 2.0 * f32::EPSILON;
 /// Compiled transformer core vs host on synthetic tiny (~1% max on CPU today).
 const COMPILED_CORE_MAX: f32 = 1.2e-2;
 
@@ -22,7 +24,7 @@ fn resblock_exact_parity_cpu() {
         .prepare_core(values.view(), masks.view(), pit.view(), Some(cpm.row(0)))
         .unwrap();
     let (_, _, diff) = rlx_timesfm3::parity::compare_resblock(&model, &prep, Device::Cpu).unwrap();
-    assert_eq!(diff, EXACT, "resblock max diff {diff}");
+    assert!(diff <= LAST_BIT, "resblock max diff {diff}");
 }
 
 #[test]

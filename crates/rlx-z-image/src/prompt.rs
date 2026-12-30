@@ -30,7 +30,10 @@ impl PromptTokenizer {
     /// Load `tokenizer.json`, a directory with it, or the vocabulary of a GGUF text encoder.
     pub fn open(path: &Path) -> Result<Self> {
         let context = || format!("tokenizer {}", path.display());
-        if path.extension().is_some_and(|e| e == "gguf") {
+        if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("gguf"))
+        {
             let t = rlx_core::tokenizer::build_gguf_tokenizer(path).with_context(context)?;
             return Ok(Self(t));
         }

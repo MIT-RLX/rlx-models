@@ -2,7 +2,7 @@
 
 Every model family in this workspace, one crate per architecture. This catalog is generated from each crate's `Cargo.toml` (`description` + backend feature set).
 
-**269 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
+**275 model families** across 17 categories, plus 6 training crates and 1 interpretability crate. Shared infrastructure, servers, and benchmark crates are not listed here.
 
 ## Backends
 
@@ -19,14 +19,14 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 
 | Category | Count |
 |---|--:|
-| [Language models (text LLMs & reasoning)](#language-models-text-llms--reasoning) | 51 |
-| [Vision-language & multimodal (VLM / omni)](#vision-language--multimodal-vlm--omni) | 16 |
+| [Language models (text LLMs & reasoning)](#language-models-text-llms--reasoning) | 52 |
+| [Vision-language & multimodal (VLM / omni)](#vision-language--multimodal-vlm--omni) | 17 |
 | [Vision encoders, detection & segmentation](#vision-encoders-detection--segmentation) | 20 |
 | [Biomedical & scientific](#biomedical--scientific) | 5 |
-| [Time series & forecasting](#time-series--forecasting) | 4 |
+| [Time series & forecasting](#time-series--forecasting) | 5 |
 | [Text & vision embeddings](#text--vision-embeddings) | 10 |
 | [Text processing (NLP)](#text-processing-nlp) | 1 |
-| [Image, video & 3D generation](#image-video--3d-generation) | 15 |
+| [Image, video & 3D generation](#image-video--3d-generation) | 18 |
 | [OCR & document understanding](#ocr--document-understanding) | 12 |
 | [Speech recognition (ASR)](#speech-recognition-asr) | 22 |
 | [Text-to-speech & speech LMs](#text-to-speech--speech-lms) | 53 |
@@ -36,7 +36,7 @@ Enable GPU backends at build time with matching features, e.g. `cargo build -p r
 | [Neural audio codecs](#neural-audio-codecs) | 13 |
 | [Speech front-end, wake-word & DSP](#speech-front-end-wake-word--dsp) | 37 |
 | [Robotics (vision-language-action)](#robotics-vision-language-action) | 1 |
-| **Total** | **269** |
+| **Total** | **275** |
 
 ## Language models (text LLMs & reasoning)
 
@@ -87,6 +87,7 @@ Decoder LMs, MoE, hybrid SSM/attention, ternary, diffusion LMs, and speculative 
 | `rlx-phi` | Phi 3 / Phi 4 runner on rlx-llama32 (partial RoPE, NeoX GGUF) | **All 7** (+CoreML) |
 | `rlx-pplx-decider` | Perplexity pplx-decider classifiers (Qwen3.5 trunk, non-causal full attention, protocol v3) — typed questions over a state, answered in one forward pass | **All 7** wired; CPU / Metal / MLX verified — parity with Perplexity's own code on the Q8_0 GGUF (max abs(Δlogit) 4.5e-4, abs(Δp) 2.5e-5 vs the dequantized reference; abs(Δp) 4.7e-3 vs bf16), prompt byte-identical, tokens exact; images via the F16 mmproj (pixels bit-exact vs torchvision, JPEG too with `libjpeg-turbo`; logits 2-3e-4); peak 6 GB Metal / 15 GB MLX / 5 GB CPU on text |
 | `rlx-qwen3` | Qwen3 decoder LM for RLX | **All 7** (+CoreML) |
+| `rlx-dory` | NVIDIA Nemotron Labs Dory 2.0 and 1.0 looped language models on RLX: 1 to 4 loops per request, gated delta product linear attention, safetensors and packed GGUF, self-speculative decoding | **All 7** wired; run on CPU only |
 | `rlx-qwen35` | Qwen3.5 / Qwen3.6 / Qwen3.8 hybrid trunk for RLX (+ Pestle-27B-Ternary factorized ternary GGUF, + Ternary-Bonsai-2-27B `PTQ1_0`/`PQ2_0` in a `prism.hadamard` rotated basis; reads HF `qwen3_5` dirs incl. [Cloudflare/clef](https://huggingface.co/Cloudflare/clef) and [DeepSeek-V4-Pro-Qwen3.5-9B-heretic](https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic)) | **All 7** (+CoreML) |
 | `rlx-qwen4exp` | Qwen3.8-Flash-Next and Qwen4-35B-A3B (qwen4exp; Unsloth and Ora GGUFs): PLE n-gram embeddings, GatedDeltaNet, QSA-indexed GQA, hyper-connections, 512/256-expert MoE, MTP draft block and a native Qwen3-VL vision tower; Qwen4-35B-A3B logits at parity with transformers (≤1.7e-5, Metal + CPU) | **All 7** (+CoreML); CPU validated |
 | `rlx-s1` | S1-mini by Superwhisper — ASR transcript text normalization (Qwen3-0.6B topology) for RLX | **All 7** (+CoreML) |
@@ -111,6 +112,7 @@ Image/video (and audio) understanding, grounding, and computer-use agents.
 | `rlx-lfm-vl` | LFM2.5-VL runner (vision + LFM2.5 LM) | CPU |
 | `rlx-llama4` | Llama-4 (MoE text + iRoPE, early-fusion vision) for RLX | **All 7** (+CoreML) |
 | `rlx-locateanything` | NVIDIA LocateAnything-3B VLM (MoonViT + Qwen2.5-3B) for RLX | **All 7** |
+| `rlx-muse-glimmer` | Muse Glimmer 1.0 and 1.5 30B (Meta) for RLX: text, pictures and videos in, reasoning, text and function calls out; HF safetensors, text GGUF and mmproj GGUF | **All 7** wired; run on CPU only, the whole 1.5 with 2-bit weights (IQ2_XXS) |
 | `rlx-minicpm-v` | OpenBMB MiniCPM-V 4.6 / 4.7 (SigLIP + window merger, canvas M-RoPE, Qwen3.5 trunk; images, video, GGUF) and the resampler generation 2.5 / 2.6 / 4.0 / 4.5 (perceiver resampler, Llama-3 / Qwen2 / Llama / Qwen3 trunk; 4.5 packed video) for RLX | CPU, Metal, MLX, CUDA — parity vs HF / OpenBMB code on real weights: 4.7-1B image + video + GGUF F16, MiniCPM-V-4, 4.5 (image + packed video), 2.6, Llama3-V-2.5 (vision cos 1.0000000, logits ≤ 1.1e-3, greedy identical; CUDA in strict f32, 4.5 / 2.5 not on the 16 GB card); wgpu / Vulkan blocked by `rlx-qwen35` for 4.6 / 4.7; ROCm not run |
 | `rlx-mistral-vl` | Ministral / Mistral Medium VL runner (Pixtral mmproj + mistral3/4 LM) | **All 7** (+CoreML) |
 | `rlx-mllama` | Llama-3.2-Vision (mllama) cross-attention vision-language model for RLX | **All 7** (+CoreML) |
@@ -166,6 +168,7 @@ Forecasting foundation models and reservoir-computing baselines.
 |---|---|---|
 | `rlx-narma10` | NARMA-10 reference generator and echo-state-network predictors, used for RLX backend parity | **All 7** |
 | `rlx-timesfm3` | Google TimesFM-3 multivariate time-series foundation model on RLX | **All 7** (+CoreML) |
+| `rlx-kronos` | Kronos-mini, -small and -base candlestick (OHLCV) forecasting with their tokenizers: CSV in and out, batches, sampling and averaging, exact KV cache until the window slides; same tokens as the published code, greedy and sampled (torch 2.16 CPU). Not financial advice | CPU (GPU features untested) |
 | `rlx-timestral` | Mistral Timestral time-series foundation models (5M-209M) on RLX | **All 7** (+CoreML) |
 | `rlx-chronos` | Amazon Chronos-Bolt and Chronos-2 zero-shot forecasting: quantiles, missing values, long horizons; Chronos-2 adds multivariate series and past / known-future covariates — real bolt-tiny, bolt-small and chronos-2 within 6.9e-6 of chronos-forecasting | **All 7** wired; run on CPU only |
 
@@ -209,6 +212,9 @@ Rectified-flow / diffusion image and image-to-3D, plus flow reward alignment.
 | `rlx-flux3` | FLUX 3 Image Klein base + distilled (Qwen3-VL-4B text encoder + per-mode DiT + FLUX.2 AE, editing with up to 10 references) + Qwen3.5-9B prompt upsampler for RLX | **All 7** — parity verified on CPU, Metal |
 | `rlx-flux2` | FLUX.2 rectified-flow image model for RLX | **All 7** |
 | `rlx-z-image` | Z-Image-Turbo text-to-image and image-to-image in 8 steps (6B diffusion transformer, Qwen3-4B text encoder, FLUX.1 autoencoder); diffusers, GGUF and ComfyUI files | **All 7** wired; run on CPU only |
+| `rlx-moss-image` | MOSS-Image Base/SFT text-to-image (42-block diffusion transformer, Qwen3.5-9B text encoder, FLUX.2 autoencoder), with the edit LoRA and the colour and depth control LoRA; original, GGUF and ComfyUI files | **All 7** wired; run on CPU only, with SFT weights |
+| `rlx-sdxl` | Stable Diffusion XL text-to-image and image-to-image (base, refiner, Lightning / LCM / Turbo few-step use, LoRA merging, four schedulers); diffusers layout and single files, f16 kept in memory | **All 7** wired; run on CPU only, with base weights |
+| `rlx-krea2` | Krea 2 Turbo and Raw text-to-image (Qwen3-VL-4B text encoder, Qwen-Image autoencoder), LoRAs, and the style-reference LoRA with reference pictures; diffusers, GGUF and ComfyUI files | **All 7** wired; run on CPU only, with Turbo weights |
 | `rlx-qwen-image` | Qwen-Image 2.1 and 2.1-Turbo text-to-image and picture editing with transparency (diffusion transformer, Qwen3-VL-8B text and vision encoder, RGBA autoencoder); diffusers, GGUF and ComfyUI files | **All 7** wired; run on CPU only |
 | `rlx-wan` | Wan 2.1 and 2.2 text-to-video and image-to-video (UMT5-XXL, video diffusion transformer, causal 3D autoencoders); diffusers, GGUF and ComfyUI files; the 1.3B model run on real weights, the 14B files checked by name and shape only | **All 7** wired; run on CPU only |
 | `rlx-genmoji` | Open Genmoji for RLX: local-LM prompt rewrite + FLUX.1 [dev] emoji LoRA + transparent sticker output | **All 7** |
@@ -223,7 +229,7 @@ Text detection + recognition, handwritten text recognition (lines and pages), VL
 | Crate | Description | Backends |
 |---|---|---|
 | `rlx-dan` | DAN (Document Attention Network) full-page handwritten text recognition for RLX | **All 7** — parity verified on CPU, Metal, MLX, wgpu |
-| `rlx-indra` | Indra OCR (datalab-to/indra) — native RLX graphs + Rust page pipeline (no runtime ONNX) | **All 7** wired; parity vs ONNX Runtime per graph |
+| `rlx-indra` | Indra OCR (datalab-to/indra) — native RLX graphs + Rust page pipeline (no runtime ONNX) | **All 7** wired; releases 1.1.0 and 1.2.0; parity vs ONNX Runtime per graph |
 | `rlx-jina-ocr` | jinaai/jina-ocr-v1 — DeepSeek-OCR DeepEncoder + MoE LM + FastMTP | **All 7** |
 | `rlx-kraken` | Kraken VGSL text recognition models (Core ML .mlmodel, CTC) for RLX | **All 7** — parity verified on CPU, Metal, MLX, wgpu |
 | `rlx-ocr` | OCR engine for RLX — text detection + recognition | **All 7** |

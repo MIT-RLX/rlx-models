@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.20 — 269 model families, upstream rlx 0.2.20 (unreleased: set the date when it publishes)
+## 0.2.20 — 275 model families, upstream rlx 0.2.20 (unreleased: set the date when it publishes)
 
 ### Added
 
@@ -49,6 +49,21 @@
 - `rlx-qwen-image`: Qwen-Image 2.1 and 2.1-Turbo, text to image and editing with one or more
   pictures, with transparency. From prompt to picture on real weights within one level of 255 of
   diffusers, on the CPU only.
+- Six popular models, on the CPU only:
+  - `rlx-sdxl`: Stable Diffusion XL text to image and image to image, with LoRAs and few-step
+    schedulers. Three pictures from the base weights are within 4 levels of 255 of diffusers. The
+    refiner and Turbo weights were not run.
+  - `rlx-krea2`: Krea 2, with LoRAs and style references. With the Turbo weights (Q2_K) at most
+    16 levels of 255 from diffusers, 0.07 on average; the Raw weights were not run.
+  - `rlx-moss-image`: MOSS-Image with its edit and control LoRAs. The SFT weights (Q3) are within
+    one level of the published code at 256 x 256; the Base weights were not run.
+  - `rlx-dory`: NVIDIA Nemotron Labs Dory 2.0 and 1.0, 1 to 4 loops per request; logits within
+    4e-6 of a transcription of the open vLLM and llama.cpp pull requests.
+  - `rlx-muse-glimmer`: Muse Glimmer 1.0 and 1.5 30B, text, pictures and videos. Tiny models
+    write transformers' tokens, and the published encoder and first language layers agree. The
+    whole 1.5 (IQ2_XXS) answers questions about text and a picture, at 2.8 s for a token.
+  - `rlx-kronos`: Kronos mini, small and base candlestick forecasting, the same tokens as the
+    published code, greedy and sampled.
 - Five more speech models, on the CPU:
   - `rlx-miskal`: English and Turkish recognition in 6 to 8 MB, whole and live.
   - `rlx-kirinki`: Kirinki-110M English dictation without fillers and corrected words, 84 MB.
@@ -532,6 +547,12 @@
   with a self-test (`just lfm3-audio-ios-sim`, `just lfm3-audio-ios DEVICE
   TEAM`; `BUNDLE_ID` sets the app identifier). On the simulator ASR and TTS
   round-trip at ≤ 1.7 GiB; not yet run on a device.
+- `rlx-indra` reads Indra OCR 1.2.0 as well as 1.1.0: the handwriting recognizer,
+  tables from word relations with row and column spans, the false-table check,
+  line thumbnails in the reading order, tiled detection of large pages, and a
+  reading check for sideways pages. Eleven pages give the same text and markdown
+  as upstream with math off; math is not ported. Lines are also routed as
+  upstream does when a batch is padded: a Korean line could lose its Hangul.
 
 ### Performance
 
@@ -563,6 +584,22 @@
 
 ### Fixed
 
+- `rlx-llama32`: Muse Glimmer GGUF files store one sliding-window flag per layer. The flags were
+  dropped, every layer attended to everything, and the logits were wrong.
+- `rlx-qwen-image`: a Qwen3-VL picture tower 1024 wide (2B, 4B) opened from a single file got 14
+  attention heads instead of 16, and a safetensors one lost its deepstack layers without a message.
+- `rlx-qwen3-tts` did not link on Linux without a BLAS library: ndarray called CBLAS on every
+  target. Now it does on Apple; elsewhere the new feature `ndarray-blas` turns it on.
+- `rlx-qwen25-vl`: a plain prompt after an attention probe (or the reverse) ran the other one's
+  compiled graph and failed. Each kind has its own cache now, and a probe's queries and keys no
+  longer include the padding.
+- `rlx-qwen25-vl`: the picture tower of a GGUF file with the older `vision.blk` names was
+  refused, because the blocks were taken to be as wide as the merger.
+- Peak memory in the speech, LLM and ASR benchmarks on Linux started at the size of the program
+  that launched them, which could hide a small model. It is now read from `/proc/self/status`.
+- `rlx-krea2`, `rlx-moss-image`, `rlx-z-image`: a text encoder named `.GGUF` is a GGUF file too.
+- The reference scripts for Krea 2, MOSS-Image, Qwen-Image and Z-Image read IQ GGUF files.
+- `rlx-wan`: `VaeConfig::from_json` also takes `AutoencoderKLQwenImage`, which has the same layout.
 - `rlx-qwen3`: `HostEmbed` read no rows of a safetensors table on targets that are neither Unix
   nor Windows, such as wasm, and returned zeros without an error.
 - `rlx-embed`: RoBERTa and XLM-RoBERTa rerankers did not load (`roberta.` tensor

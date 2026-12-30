@@ -3853,10 +3853,10 @@ ppocrv6 *ARGS:
 test-ppocrv6-backends *ARGS:
     cargo test -p rlx-ppocrv6 --test ppocrv6_backend_quick_check --release {{ARGS}}
 
-# Indra OCR (datalab-to/indra) — download the v1.1.0 release, export its weights
+# Indra OCR (datalab-to/indra) — download the v1.2.0 release, export its weights
 # and n-gram tables to safetensors for the native RLX graphs (.cache/indra).
 fetch-indra:
-    hf download datalab-to/indra-ocr --revision v1.1.0 --local-dir .cache/indra-upstream
+    hf download datalab-to/indra-ocr --revision v1.2.0 --local-dir .cache/indra-upstream
     cargo run -p rlx-indra --release --bin rlx-indra-convert -- .cache/indra-upstream .cache/indra
 
 indra *ARGS:

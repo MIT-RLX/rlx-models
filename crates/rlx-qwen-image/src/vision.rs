@@ -13,12 +13,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-//! Z-Image-Turbo text-to-image generation (6B diffusion transformer, 8 steps) on RLX.
 //! The vision tower of Qwen3-VL, which shows the text encoder the pictures to edit.
 
 use std::path::Path;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use rlx_ir::infer::GraphExt;
 use rlx_ir::op::{MaskKind, RopeStyle};
 use rlx_ir::{DType, NodeId, Shape};
@@ -31,6 +30,8 @@ use serde_json::Value;
 
 /// Colors the tower sees.
 const COLORS: usize = 3;
+/// Attention heads of every published tower, 1024 or 1152 wide.
+const HEADS: usize = 16;
 const EPS: f32 = 1e-6;
 const ROPE_THETA: f32 = 10_000.0;
 /// Pixels a picture must have; the published processor enlarges smaller ones.
@@ -95,16 +96,23 @@ impl VisionConfig {
         let dim = size("pos_embed.weight", 1)?;
         let depth = ck.count("blocks");
         let taps = |i: &usize| ck.has(&format!("deepstack.{i}.norm.weight"));
+        // Only a GGUF says after which layers; else the published towers do.
+        let deepstack = match (ck.count("deepstack_merger_list"), depth) {
+            (0, _) => (0..depth).filter(taps).collect(),
+            (3, 24) => vec![5, 11, 17],
+            (3, 27) => vec![8, 16, 24],
+            (n, _) => bail!("{n} deepstack mergers after {depth} layers: config.json is needed"),
+        };
         let c = Self {
             depth,
             dim,
             mlp_dim: size("blocks.0.mlp.linear_fc1.weight", 0)?,
-            n_heads: dim / 72,
+            n_heads: HEADS,
             out_dim: size("merger.linear_fc2.weight", 0)?,
             patch: 16,
             merge: 2,
             grid: size("pos_embed.weight", 0)?.isqrt(),
-            deepstack: (0..depth).filter(taps).collect(),
+            deepstack,
         };
         c.validate().context("not the vision tower of Qwen3-VL")?;
         Ok(c)
@@ -408,7 +416,50 @@ fn patches([h, w]: [usize; 2], merge: usize) -> Vec<[usize; 2]> {
 
 #[cfg(test)]
 mod tests {
+    use std::io::Write;
+
+    use serde_json::json;
+
     use super::*;
+
+    /// A single file with the names of the published towers, whose values are zeros.
+    #[test]
+    fn single_files() {
+        for (dim, depth, layers) in [(1024, 24, [5, 11, 17]), (1152, 27, [8, 16, 24])] {
+            let mut tensors = vec![
+                ("pos_embed.weight".to_string(), vec![2304, dim]),
+                ("merger.linear_fc2.weight".to_string(), vec![2560, 4 * dim]),
+            ];
+            for i in 0..depth {
+                let name = format!("blocks.{i}.mlp.linear_fc1.weight");
+                tensors.push((name, vec![4 * dim, dim]));
+            }
+            for i in 0..3 {
+                tensors.push((format!("deepstack_merger_list.{i}.norm.weight"), vec![dim]));
+            }
+            let (mut header, mut end) = (serde_json::Map::new(), 0);
+            for (name, shape) in tensors {
+                let start = end;
+                end += 2 * shape.iter().product::<usize>();
+                let info = json!({"dtype": "F16", "shape": shape, "data_offsets": [start, end]});
+                header.insert(name, info);
+            }
+            let header = Value::Object(header).to_string();
+            let path = std::env::temp_dir().join(format!("rlx-tower-{dim}-{}", std::process::id()));
+            let path = path.with_extension("safetensors");
+            let mut file = std::fs::File::create(&path).unwrap();
+            file.write_all(&(header.len() as u64).to_le_bytes())
+                .unwrap();
+            file.write_all(header.as_bytes()).unwrap();
+            file.set_len((8 + header.len() + end) as u64).unwrap();
+            let ck = Checkpoint::open(&path, &[], str::to_string);
+            let c = ck.and_then(|ck| VisionConfig::infer(&ck));
+            std::fs::remove_file(&path).unwrap();
+            let c = c.unwrap();
+            assert_eq!((c.dim, c.depth, c.n_heads), (dim, depth, 16));
+            assert_eq!(c.deepstack, layers);
+        }
+    }
 
     #[test]
     fn patches_go_token_by_token() {

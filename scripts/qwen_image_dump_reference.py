@@ -296,6 +296,7 @@ class Gguf:
         else:
             # What gguf.quants.dequantize calls, on larger pieces and in threads.
             codec = self.gguf.quants._type_traits[t.tensor_type]
+            codec.init_grid()
             blocks = raw.reshape(-1, codec.type_size)
             pieces = [blocks[i : i + 16384] for i in range(0, len(blocks), 16384)]
             v = np.concatenate(list(self.pool.map(codec.dequantize_blocks, pieces))).astype(np.float32)

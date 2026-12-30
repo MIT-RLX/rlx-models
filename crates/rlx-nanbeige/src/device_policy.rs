@@ -298,9 +298,10 @@ mod tests {
         let plan = BackendPlan::for_device(&cfg, Device::Metal);
         assert!(plan.allow_full_f32);
         assert!(plan.bucketed_decode);
-        assert!(plan.max_seq >= 64);
-        // On a small-RAM host assert_full_model_fits may still reject;
-        // plan itself stays optimistic for Metal.
+        // A host whose budget the weights alone exceed gets a short sequence.
+        let budget = device_mem_budget_bytes(Device::Metal);
+        let fits = budget.is_none_or(|b| b > approx_param_bytes_f32(&cfg));
+        assert!(plan.max_seq >= if fits { 64 } else { 16 });
     }
 
     #[test]

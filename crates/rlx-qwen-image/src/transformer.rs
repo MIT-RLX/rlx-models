@@ -13,7 +13,6 @@
 // You should have received a copy of the GNU General Public License
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
-//! Z-Image-Turbo text-to-image generation (6B diffusion transformer, 8 steps) on RLX.
 //! The diffusion transformer: one stream of text, picture and noise tokens.
 //!
 //! Text and the pictures to edit see neither the noise nor the time, so their keys and values are
