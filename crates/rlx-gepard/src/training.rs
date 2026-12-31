@@ -248,7 +248,7 @@ impl AdamOptimizer {
 /// Data loader: reads WAV + text pairs from a directory.
 ///
 /// Expects directory structure:
-/// ```
+/// ```text
 /// data_dir/
 ///   audio1.wav  + text1.txt
 ///   audio2.wav  + text2.txt

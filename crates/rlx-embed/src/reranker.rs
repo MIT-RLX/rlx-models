@@ -30,28 +30,44 @@
 //! `cross-encoder/ms-marco-MiniLM-L-6-v2`, `num_labels = 1`): the encoder runs
 //! through [`RlxBertModel`] (which auto-detects the `bert.` weight prefix), and
 //! the pooler (`dense` + `tanh` on `[CLS]`) and the single-logit classifier head
-//! are applied here in host code from the checkpoint's own weights.
+//! are applied here in host code from the checkpoint's own weights. RoBERTa and
+//! XLM-RoBERTa (`BAAI/bge-reranker-v2-m3`) have `classifier.dense` + `tanh` +
+//! `classifier.out_proj` instead, and count positions from `pad_token_id + 1`. A ModernBERT,
+//! GTE, DistilBERT or MPNet checkpoint (e.g. `Alibaba-NLP/gte-reranker-modernbert-base`)
+//! runs whole, head included, through `rlx-text-encoders`.
 
 use std::path::Path;
 
 use anyhow::{Context, Result};
 use rlx_core::weight_map::WeightMap;
 use rlx_runtime::Device;
+use rlx_text_encoders::{Task, TextEncoder, Tokens};
 
+use crate::arch::{Arch, detect_arch};
 use crate::bert::RlxBertModel;
 use crate::tokenizer::BertTokenizer;
 
 /// A loaded cross-encoder reranker. Call [`rerank`](Self::rerank) to re-order a
 /// candidate list by joint relevance to a query.
 pub struct RlxReranker {
-    model: RlxBertModel,
     tok: BertTokenizer,
+    scorer: Scorer,
+}
+
+enum Scorer {
+    Bert(BertScorer),
+    Text(TextEncoder),
+}
+
+/// A BERT encoder with its head on the host.
+struct BertScorer {
+    model: RlxBertModel,
     hidden: usize,
     /// Fixed padded sequence length the encoder is compiled for (avoids a
     /// per-pair recompile; pad tokens are zeroed out by the attention mask).
     max_seq: usize,
-    /// BERT pooler (`dense` `[H,H]` + `tanh`), applied to `[CLS]` before the
-    /// head. `None` for checkpoints whose classifier reads `[CLS]` directly.
+    /// BERT's pooler or RoBERTa's `classifier.dense` (`[H,H]` + `tanh`), applied
+    /// to `[CLS]` before the head. `None` for checkpoints whose classifier reads `[CLS]` directly.
     pooler_w: Option<Vec<f32>>,
     pooler_b: Option<Vec<f32>>,
     /// Classification head: `logit = pooled · Wᵀ + b`, `W` shape `[num_labels, H]`.
@@ -82,25 +98,59 @@ impl RlxReranker {
         device: Device,
         max_seq: usize,
     ) -> Result<Self> {
-        let model = RlxBertModel::load_sized_on(config_path, weights_path, 1, max_seq, device)
-            .context("load cross-encoder BERT encoder")?;
-        let hidden = model.hidden_size();
         let tok = BertTokenizer::from_dir(tokenizer_dir, max_seq)
             .with_context(|| format!("load reranker tokenizer from {tokenizer_dir:?}"))?;
-
-        // Read the head weights from the same checkpoint. The pooler lives under
-        // the encoder's `bert.` prefix (if any); the classifier is top-level.
+        if let Arch::TextEncoder(_) = detect_arch(config_path)? {
+            let cfg = rlx_text_encoders::TextEncoderConfig::from_file(config_path)?;
+            let m = TextEncoder::builder()
+                .weights(weights_path)
+                .config(cfg)
+                .device(device)
+                .build()?;
+            anyhow::ensure!(
+                m.task() == Task::SequenceClassification { labels: 1 },
+                "a reranker has one label, not {:?}",
+                m.task()
+            );
+            let scorer = Scorer::Text(m);
+            return Ok(Self { tok, scorer });
+        }
+        // Read the head weights from the same checkpoint, before the encoder holds
+        // its own copy. The pooler lives under the encoder's `bert.` prefix (if any);
+        // the classifier is top-level.
         let wm = WeightMap::from_file(weights_path).context("open reranker weights")?;
-        let pooler = get_any(&wm, &["bert.pooler.dense.weight", "pooler.dense.weight"]);
-        let pooler_b = get_any(&wm, &["bert.pooler.dense.bias", "pooler.dense.bias"]);
+        let roberta = wm.has("classifier.out_proj.weight");
+        let (dense, out) = match roberta {
+            true => (["classifier.dense"; 2], "classifier.out_proj"),
+            false => (["bert.pooler.dense", "pooler.dense"], "classifier"),
+        };
+        let any = |part: &str| {
+            let keys = dense.map(|d| format!("{d}.{part}"));
+            get_any(&wm, &[&keys[0], &keys[1]])
+        };
+        let (pooler, pooler_b) = (any("weight"), any("bias"));
+        anyhow::ensure!(
+            !roberta || (pooler.is_some() && pooler_b.is_some()),
+            "classifier.out_proj without classifier.dense"
+        );
         let (pooler_w, pooler_b) = match (pooler, pooler_b) {
             (Some((w, _)), Some((b, _))) => (Some(w), Some(b)),
             _ => (None, None),
         };
-        let (cls_w, cls_shape) = get_any(&wm, &["classifier.weight", "classifier.dense.weight"])
-            .context("reranker checkpoint has no `classifier.weight` (not a sequence-classification model?)")?;
-        let (cls_b, _) = get_any(&wm, &["classifier.bias", "classifier.dense.bias"])
-            .unwrap_or_else(|| (vec![0.0], vec![1]));
+        let (cls_w, cls_shape) = get_any(&wm, &[&format!("{out}.weight")]).context(
+            "reranker checkpoint has no `classifier.weight` (not a sequence-classification model?)",
+        )?;
+        let (cls_b, _) =
+            get_any(&wm, &[&format!("{out}.bias")]).unwrap_or_else(|| (vec![0.0], vec![1]));
+        drop(wm);
+        let model = RlxBertModel::load_sized_on(config_path, weights_path, 1, max_seq, device)
+            .context("load cross-encoder BERT encoder")?;
+        let hidden = model.hidden_size();
+        anyhow::ensure!(
+            max_seq <= model.max_seq(),
+            "max_seq {max_seq}: the model takes {} tokens",
+            model.max_seq()
+        );
         // classifier weight is [num_labels, hidden] row-major.
         let num_labels = if cls_shape.len() == 2 && cls_shape[1] == hidden {
             cls_shape[0]
@@ -108,9 +158,8 @@ impl RlxReranker {
             (cls_w.len() / hidden.max(1)).max(1)
         };
 
-        Ok(Self {
+        let scorer = Scorer::Bert(BertScorer {
             model,
-            tok,
             hidden,
             max_seq,
             pooler_w,
@@ -118,7 +167,8 @@ impl RlxReranker {
             cls_w,
             cls_b,
             num_labels,
-        })
+        });
+        Ok(Self { tok, scorer })
     }
 
     /// Download `repo` (e.g. `cross-encoder/ms-marco-MiniLM-L-6-v2`) via hf-hub
@@ -136,13 +186,11 @@ impl RlxReranker {
         let weights = r
             .get("model.safetensors")
             .with_context(|| format!("fetch {repo} model.safetensors"))?;
-        // BertTokenizer::from_dir needs these four in the same directory.
+        // BertTokenizer::from_dir reads these from the same directory.
         let _ = r
             .get("tokenizer.json")
             .with_context(|| format!("fetch {repo} tokenizer.json"))?;
-        let _ = r
-            .get("special_tokens_map.json")
-            .with_context(|| format!("fetch {repo} special_tokens_map.json"))?;
+        let _ = r.get("special_tokens_map.json"); // not every repo has one
         let _ = r
             .get("tokenizer_config.json")
             .with_context(|| format!("fetch {repo} tokenizer_config.json"))?;
@@ -159,31 +207,77 @@ impl RlxReranker {
     /// Only the ordering across passages for a fixed query is meaningful (the
     /// absolute value is the raw classifier logit, uncalibrated).
     pub fn score(&mut self, query: &str, passage: &str) -> Result<f32> {
-        let (ids, mask, tt) = self.tok.encode_pair(query, passage)?;
-        let seq = self.max_seq;
-        let mut ids_f = vec![0f32; seq];
-        let mut mask_f = vec![0f32; seq];
-        let mut tt_f = vec![0f32; seq];
-        let mut pos_f = vec![0f32; seq];
-        let n = ids.len().min(seq);
-        for i in 0..n {
-            ids_f[i] = ids[i] as f32;
-            mask_f[i] = mask[i] as f32;
-            tt_f[i] = tt[i] as f32;
-            pos_f[i] = i as f32;
+        let pair = self.tok.encode_pair(query, passage)?;
+        match &mut self.scorer {
+            Scorer::Bert(m) => Ok(m.score_batch(&[pair])?[0]),
+            Scorer::Text(m) => Ok(score_text(m, &[pair])?[0]),
         }
-        // Keep single-pair scoring at batch=1 even if a prior batched rerank left
-        // the encoder compiled for a larger batch.
-        self.model.recompile(1, seq)?;
-        let hidden = self.model.forward(&ids_f, &mask_f, &tt_f, &pos_f);
-        let h = self.hidden;
-        if hidden.len() < h {
-            return Ok(f32::NEG_INFINITY);
-        }
-        Ok(self.head(&hidden[0..h]))
     }
 
-    /// `[CLS]` → optional BERT pooler (`dense` + `tanh`) → single-logit classifier.
+    /// Score all `passages` against `query` in one batched forward pass. Returns
+    /// one logit per passage, in input order.
+    fn score_batch(&mut self, query: &str, passages: &[&str]) -> Result<Vec<f32>> {
+        if passages.is_empty() {
+            return Ok(Vec::new());
+        }
+        let pairs = passages.iter().map(|p| self.tok.encode_pair(query, p));
+        let pairs = pairs.collect::<Result<Vec<_>>>()?;
+        match &mut self.scorer {
+            Scorer::Bert(m) => m.score_batch(&pairs),
+            Scorer::Text(m) => score_text(m, &pairs),
+        }
+    }
+
+    /// Score every passage against `query` and return `(original_index, score)`
+    /// sorted by descending relevance. The caller keeps the top few. Uses one
+    /// fused batched forward over all candidates.
+    pub fn rerank(&mut self, query: &str, passages: &[&str]) -> Result<Vec<(usize, f32)>> {
+        let mut scored: Vec<(usize, f32)> = self
+            .score_batch(query, passages)?
+            .into_iter()
+            .enumerate()
+            .collect();
+        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+        Ok(scored)
+    }
+
+    /// Encoder hidden size.
+    pub fn hidden_size(&self) -> usize {
+        match &self.scorer {
+            Scorer::Bert(m) => m.hidden,
+            Scorer::Text(m) => m.config().hidden_size,
+        }
+    }
+}
+
+/// Input ids, attention mask and token types of one pair.
+type Pair = (Vec<u32>, Vec<u32>, Vec<u32>);
+
+/// One logit per pair, the batch padded to its longest.
+fn score_text(m: &mut TextEncoder, pairs: &[Pair]) -> Result<Vec<f32>> {
+    let seq = pairs.iter().map(|p| p.0.len()).max().unwrap_or(0);
+    let pad = m.config().pad_token_id as u32;
+    let rows = |column: fn(&Pair) -> &Vec<u32>, fill: u32| -> Vec<u32> {
+        let row = |p| {
+            column(p)
+                .iter()
+                .copied()
+                .chain(std::iter::repeat(fill))
+                .take(seq)
+        };
+        pairs.iter().flat_map(row).collect()
+    };
+    let types = (m.config().type_vocab_size > 1).then(|| rows(|p| &p.2, 0));
+    m.run(Tokens {
+        ids: &rows(|p| &p.0, pad),
+        mask: &rows(|p| &p.1, 0),
+        types: types.as_deref(),
+        seq,
+    })
+}
+
+impl BertScorer {
+    /// `[CLS]` → optional `dense` + `tanh` → single-logit classifier.
     fn head(&self, cls: &[f32]) -> f32 {
         let h = self.hidden;
         let pooled: Vec<f32> = match (&self.pooler_w, &self.pooler_b) {
@@ -209,30 +303,28 @@ impl RlxReranker {
         logit
     }
 
-    /// Score all `passages` against `query` in ONE fused batched forward
-    /// (`batch = passages.len()`, fixed `max_seq`) instead of N batch=1 forwards
-    /// — a single kernel launch + one weight load for the whole candidate set
-    /// (the reranker's throughput fix; the pairs share weights and padded seq).
-    /// Returns one logit per passage, in input order.
-    fn score_batch(&mut self, query: &str, passages: &[&str]) -> Result<Vec<f32>> {
-        let n = passages.len();
-        if n == 0 {
-            return Ok(Vec::new());
-        }
+    /// All pairs in one forward (`batch = pairs.len()`, fixed `max_seq`) instead of
+    /// N of one: a single kernel launch and one weight load for the candidate set.
+    /// One logit per pair, in order.
+    fn score_batch(&mut self, pairs: &[Pair]) -> Result<Vec<f32>> {
+        let n = pairs.len();
         let seq = self.max_seq;
         let mut ids = vec![0f32; n * seq];
         let mut mask = vec![0f32; n * seq];
         let mut tt = vec![0f32; n * seq];
-        let mut pos = vec![0f32; n * seq];
-        for (r, p) in passages.iter().enumerate() {
-            let (pi, pm, ptt) = self.tok.encode_pair(query, p)?;
+        let off = self.model.position_offset();
+        let pos: Vec<f32> = (0..n * seq).map(|i| (i % seq + off) as f32).collect();
+        // RoBERTa has one token type, whatever the tokenizer says
+        let types = self.model.type_vocab_size() > 1;
+        for (r, (pi, pm, ptt)) in pairs.iter().enumerate() {
             let m = pi.len().min(seq);
             let base = r * seq;
             for i in 0..m {
                 ids[base + i] = pi[i] as f32;
                 mask[base + i] = pm[i] as f32;
-                tt[base + i] = ptt[i] as f32;
-                pos[base + i] = i as f32;
+                if types {
+                    tt[base + i] = ptt[i] as f32;
+                }
             }
         }
         self.model.recompile(n, seq)?;
@@ -249,23 +341,5 @@ impl RlxReranker {
             }
         }
         Ok(out)
-    }
-
-    /// Score every passage against `query` and return `(original_index, score)`
-    /// sorted by descending relevance. The caller keeps the top few. Uses one
-    /// fused batched forward over all candidates.
-    pub fn rerank(&mut self, query: &str, passages: &[&str]) -> Result<Vec<(usize, f32)>> {
-        let mut scored: Vec<(usize, f32)> = self
-            .score_batch(query, passages)?
-            .into_iter()
-            .enumerate()
-            .collect();
-        scored.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-        Ok(scored)
-    }
-
-    /// Encoder hidden size.
-    pub fn hidden_size(&self) -> usize {
-        self.hidden
     }
 }

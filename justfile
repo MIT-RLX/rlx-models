@@ -3853,10 +3853,10 @@ ppocrv6 *ARGS:
 test-ppocrv6-backends *ARGS:
     cargo test -p rlx-ppocrv6 --test ppocrv6_backend_quick_check --release {{ARGS}}
 
-# Indra OCR (datalab-to/indra) — download the v1.1.0 release, export its weights
+# Indra OCR (datalab-to/indra) — download the v1.2.0 release, export its weights
 # and n-gram tables to safetensors for the native RLX graphs (.cache/indra).
 fetch-indra:
-    hf download datalab-to/indra-ocr --revision v1.1.0 --local-dir .cache/indra-upstream
+    hf download datalab-to/indra-ocr --revision v1.2.0 --local-dir .cache/indra-upstream
     cargo run -p rlx-indra --release --bin rlx-indra-convert -- .cache/indra-upstream .cache/indra
 
 indra *ARGS:
@@ -5695,3 +5695,87 @@ test-deepdream-vit-parity DEVICE="cpu":
         DEEPDREAM_VIT_REF="$r/reference.json" RLX_DEEPDREAM_DEVICE={{DEVICE}} \
             cargo test -p rlx-deepdream --release {{feature_args}} --test parity_vit -- --nocapture
     done
+
+# Muse Glimmer 1.5 (Meta): INT4 GGUF with its mmproj and drafter, 19 GB. `REPO=meta-models/Muse-Glimmer-30B-GGUF` etc. for others.
+fetch-muse-glimmer REPO="meta-models/Muse-Glimmer-1.5-30B-GGUF" OUT="weights/lm/muse-glimmer-1.5-gguf":
+    hf download {{REPO}} --local-dir {{OUT}} --include '*.gguf' --include '*.json' --include '*.jinja' --include '*.safetensors'
+
+# `just features=metal muse --weights DIR --prompt "…" --device metal [--image F] [--frames DIR --fps 24] [--audio WAV] [--draft GGUF] [--experts paged]`
+[positional-arguments]
+muse *ARGS:
+    @cargo run -p rlx-muse --release {{feature_args}} -- "$@"
+
+# Unit tests, chat templates and preprocessing (no downloads).
+test-muse:
+    cargo test -p rlx-muse --release {{feature_args}}
+
+# Tiny random Muse checkpoints vs transformers. PY needs torch and transformers >= 5.28.
+test-muse-parity PY=".venv/bin/python" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    for k in glimmer glimmer15 spark spark-nvfp4; do {{PY}} -I scripts/muse_reference.py $k "$out/$k"; done
+    RLX_MUSE_REF_DIR="$out" RLX_MUSE_DEVICE={{DEVICE}} \
+        cargo test -p rlx-muse --release {{feature_args}} --test reference --test draft -- --nocapture --test-threads=1
+    rm -rf "$out"
+
+# Every released Muse header (sparse files, 0.7 GB on disk) vs what the graphs read.
+test-muse-headers DIR="/tmp/muse-headers":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for r in Muse-Glimmer-30B Muse-Glimmer-1.5-30B Muse-Glimmer-1.5-30B-INT4 Muse-Glimmer-1.5-30B-NVFP4 Muse-Glimmer-30B-GGUF Muse-Glimmer-1.5-30B-GGUF; do
+        python3 -I scripts/muse_fetch.py headers meta-models/$r {{DIR}}/$r
+    done
+    for r in Muse-Spark-Open-816B-A42B Muse-Spark-Open-816B-A42B-NVFP4; do
+        python3 -I scripts/muse_fetch.py headers unsloth/$r {{DIR}}/$r
+    done
+    for part in UD-Q2_K_XL mmproj; do
+        python3 -I scripts/muse_fetch.py headers unsloth/Muse-Spark-Open-816B-A42B-GGUF {{DIR}}/spark-gguf $part
+    done
+    RLX_MUSE_HEADERS_DIR={{DIR}} cargo test -p rlx-muse --release --test release_headers -- --nocapture
+
+# Four layers of the released INT4 weights (safetensors and Q4_K, 2.2 GB) vs transformers.
+test-muse-prefix PY=".venv/bin/python" DEVICE="cpu" DIR="weights/lm/muse-glimmer-1.5-prefix":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p {{DIR}}
+    [ -f {{DIR}}/int4/model.safetensors ] || python3 -I scripts/muse_fetch.py prefix meta-models/Muse-Glimmer-1.5-30B-INT4 {{DIR}}/int4
+    [ -f {{DIR}}/q4_k.gguf ] || python3 -I scripts/muse_fetch.py gguf-prefix meta-models/Muse-Glimmer-1.5-30B-GGUF Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf {{DIR}}/q4_k.gguf
+    out="$(mktemp -d)"
+    {{PY}} -I scripts/muse_reference.py int4-prefix "$out/int4-prefix" {{DIR}}/int4
+    RLX_MUSE_REF_DIR="$out" RLX_MUSE_PREFIX_DIR="$PWD/{{DIR}}" RLX_MUSE_DEVICE={{DEVICE}} \
+        cargo test -p rlx-muse --release {{feature_args}} --test reference released_prefix -- --nocapture
+    rm -rf "$out"
+
+# Marlin-4B-Dory (SimeronAI; Dory 2.0 looped hybrid, 8.2 GB bf16).
+fetch-marlin-dory:
+    hf download SimeronAI/Marlin-4B-Dory --local-dir weights/lm/marlin-4b-dory --include '*.json' --include '*.jinja' --include 'model.safetensors'
+
+# Marlin-4B (Qwen3.5-4B fine-tune) as GGUF: `Q4_K_M` (2.7 GB) or `IQ3_M`.
+fetch-marlin QUANT="Q4_K_M":
+    hf download SimeronAI/Marlin-4B --local-dir weights/lm/marlin-4b --include '*.json' --include '*.jinja' --include 'Marlin-4B-{{QUANT}}.gguf'
+
+# `just features=metal marlin-dory --prompt "…" --device metal [--mode silent|plain|commit] [--budget 512] [--k 8] [--loops 2]`
+[positional-arguments]
+marlin-dory *ARGS:
+    @cargo run -p rlx-marlin --release {{feature_args}} --example chat -- --weights weights/lm/marlin-4b-dory "$@"
+
+# `just features=metal marlin "…" metal`: the release's settings (concise system prompt, greedy, 512 thinking tokens).
+[positional-arguments]
+marlin PROMPT DEVICE="cpu" QUANT="Q4_K_M":
+    @cargo run -p rlx-qwen35 --release {{feature_args}} --bin rlx-qwen35 -- --weights "weights/lm/marlin-4b/Marlin-4B-{{QUANT}}.gguf" --tokenizer weights/lm/marlin-4b/tokenizer.json --packed --device {{DEVICE}} --chat --show-thinking --system "Think concisely and directly inside <think>. Give a clear final answer." --thinking-budget 512 --max-seq 2048 --max-tokens 1024 --prompt "$1"
+
+# Dory 2.0 vs the bundled float64 fixture, the release manifest and the Marlin operations (no downloads).
+test-marlin DEVICE="cpu":
+    RLX_MARLIN_DEVICE={{DEVICE}} cargo test -p rlx-marlin --release {{feature_args}}
+
+# Marlin-4B-Dory's released weights vs a float64 torch reference. PY needs torch, safetensors, tokenizers.
+test-marlin-dory-parity PY=".venv/bin/python" DEVICE="cpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out="$(mktemp -d)"
+    {{PY}} -I scripts/marlin_dory_reference.py --check crates/rlx-marlin/tests/fixtures/dory2_tiny
+    {{PY}} -I scripts/marlin_dory_reference.py --model weights/lm/marlin-4b-dory --loops 1 2 4 --out "$out/ref.safetensors"
+    RLX_MARLIN_REF="$out/ref.safetensors" RLX_MARLIN_DIR="$PWD/weights/lm/marlin-4b-dory" RLX_MARLIN_DEVICE={{DEVICE}} \
+        cargo test -p rlx-marlin --release {{feature_args}} --test release_weights -- --nocapture
+    rm -rf "$out"

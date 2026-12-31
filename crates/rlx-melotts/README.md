@@ -16,7 +16,8 @@ just melotts-demo "Hi." metal
 ```rust,ignore
 use rlx_melotts::{MeloTts, InferOpts};
 let tts = MeloTts::load(rlx_melotts::resolve_bundle_dir()?)?;
-let wav = tts.synthesize("The quick brown fox.", &InferOpts::default())?;
+let opts = InferOpts::from_config(tts.config());
+let wav = tts.synthesize("The quick brown fox.", &opts)?;
 ```
 
 See [`rlx-tiny-tts` README](../rlx-tiny-tts/README.md) for pack layout, backends, and

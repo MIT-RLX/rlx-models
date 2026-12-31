@@ -22,6 +22,8 @@
 //! `{query, passages, scores}`, the scores `model(**tokenizer([query] * n,
 //! passages, padding=True)).logits[:, 0]` gives.
 
+mod common;
+
 use rlx_embed::export::{ExportOptions, export_reranker_rlxp};
 use serde_json::{Value, json};
 
@@ -93,4 +95,39 @@ fn an_exported_reranker_scores_like_transformers() {
     // An embedding call is refused with what to use.
     let e = m.embed(&["x"], &json!({})).unwrap_err().to_string();
     assert!(e.contains("use score"), "{e}");
+}
+
+/// A `tokenizer.json` may pad every text to a fixed length and cut it, as
+/// all-MiniLM-L6-v2's does. The package must not take the padding for tokens.
+#[test]
+fn a_padding_tokenizer_does_not_change_the_scores() {
+    rlx_text::install_model_tokenizer();
+    for (name, pad) in [("rerank_bert", (0, "[PAD]")), ("rerank_xlmr", (1, "<pad>"))] {
+        let f = common::unpack(name, |mut t| {
+            t["padding"] = json!({"strategy": {"Fixed": 14}, "direction": "Right",
+                "pad_to_multiple_of": null, "pad_id": pad.0, "pad_type_id": 0, "pad_token": pad.1});
+            t["truncation"] = json!({"direction": "Right", "max_length": 14,
+                "strategy": "LongestFirst", "stride": 0});
+            t
+        });
+        let out = f.dir.path().join("reranker.rlxp");
+        let opts = ExportOptions {
+            seqs: vec![16, 32],
+            texts: 2,
+            ..ExportOptions::default()
+        };
+        export_reranker_rlxp(f.dir.path(), &out, &opts).unwrap();
+        let mut m =
+            rlx_runtime::model::open_source(out.to_str().unwrap(), json!({"device": "cpu"}))
+                .unwrap();
+        let passages: Vec<&str> = f.pairs.iter().map(|(_, p)| p.as_str()).collect();
+        let got = m.score(&f.pairs[0].0, &passages, &json!({})).unwrap();
+        for (g, w) in got.iter().zip(&f.scores) {
+            assert!(
+                (g - w).abs() < 2e-6,
+                "{name}: {got:?}, expected {:?}",
+                f.scores
+            );
+        }
+    }
 }

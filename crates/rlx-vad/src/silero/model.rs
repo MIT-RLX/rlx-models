@@ -16,11 +16,6 @@
 use super::weights::SileroWeights;
 use crate::ops::{conv1d_nchw, fill_reflect_pad_right, lstm_cell_step, sigmoid};
 
-const STFT_K: usize = 128;
-const STFT_STRIDE: usize = 64;
-const STFT_PAD_RIGHT: usize = 32;
-const STFT_OUT_CH: usize = 130;
-const MAG_BINS: usize = 65;
 const HIDDEN: usize = 128;
 
 pub struct LstmState {
@@ -37,43 +32,46 @@ impl Default for LstmState {
     }
 }
 
-/// One streaming step: `frame` is `[context || chunk]` normalized f32 mono @ 16 kHz.
+/// One streaming step: `frame` is `[context || chunk]` normalized f32 mono at the
+/// weights' sample rate.
 pub fn forward_frame(
     w: &SileroWeights,
     frame: &[f32],
     state: &mut LstmState,
     scratch: &mut SileroScratch,
 ) -> f32 {
+    let bins = w.bins();
+    let (kernel, stride, pad) = w.stft();
     let t_in = frame.len();
-    let t_padded = t_in + STFT_PAD_RIGHT;
+    let t_padded = t_in + pad;
     let (head, tail) = scratch.stft_in.split_at_mut(t_in);
     head.copy_from_slice(frame);
-    fill_reflect_pad_right(head, &mut tail[..STFT_PAD_RIGHT]);
+    fill_reflect_pad_right(head, &mut tail[..pad]);
     let t_stft = conv1d_nchw(
         &scratch.stft_in[..t_padded],
         1,
         t_padded,
         &w.stft_conv,
-        STFT_OUT_CH,
-        STFT_K,
-        STFT_STRIDE,
+        2 * bins,
+        kernel,
+        stride,
         0,
         None,
         &mut scratch.stft_out,
     );
 
     for ti in 0..t_stft {
-        for b in 0..MAG_BINS {
+        for b in 0..bins {
             let re = scratch.stft_out[b * t_stft + ti];
-            let im = scratch.stft_out[(b + MAG_BINS) * t_stft + ti];
+            let im = scratch.stft_out[(b + bins) * t_stft + ti];
             scratch.spec[b * t_stft + ti] = (re * re + im * im).sqrt();
         }
     }
 
     let mut t_cur = t_stft;
     relu_conv(
-        &scratch.spec[..MAG_BINS * t_cur],
-        MAG_BINS,
+        &scratch.spec[..bins * t_cur],
+        bins,
         t_cur,
         &w.conv1_w,
         &w.conv1_b,
@@ -191,47 +189,21 @@ pub struct SileroScratch {
 }
 
 impl SileroScratch {
-    pub fn for_max_frame(max_frame: usize) -> Self {
-        let t_padded = max_frame + STFT_PAD_RIGHT;
-        let t_stft = (t_padded.saturating_sub(STFT_K)) / STFT_STRIDE + 1;
-        let spec_sz = MAG_BINS * t_stft.max(1);
+    pub fn for_max_frame(w: &SileroWeights, max_frame: usize) -> Self {
+        let bins = w.bins();
+        let (kernel, stride, pad) = w.stft();
+        let t_padded = max_frame + pad;
+        let t_stft = (t_padded.saturating_sub(kernel)) / stride + 1;
+        let spec_sz = bins * t_stft.max(1);
         let buf_sz = 128 * t_stft.max(1);
         Self {
             stft_in: vec![0.0; t_padded],
-            stft_out: vec![0.0; STFT_OUT_CH * t_stft.max(1)],
+            stft_out: vec![0.0; 2 * bins * t_stft.max(1)],
             spec: vec![0.0; spec_sz],
             buf_a: vec![0.0; buf_sz.max(64 * 4)],
             buf_b: vec![0.0; buf_sz.max(64 * 4)],
             lstm_in: [0.0; HIDDEN],
             lstm_gates: vec![0.0; HIDDEN * 4],
         }
-    }
-}
-
-#[cfg(all(test, feature = "silero"))]
-mod tests {
-    use super::*;
-    use crate::silero::SileroWeights;
-
-    #[test]
-    fn jfk_first_frame_reference_prob() {
-        let wav = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../assets/jfk/jfk_rust_speech.wav");
-        if !wav.is_file() {
-            return;
-        }
-        let (sr, pcm) = crate::load_wav_mono_f32(&wav).expect("wav");
-        let pcm = if sr == crate::SAMPLE_RATE_16K {
-            pcm
-        } else {
-            crate::resample_linear(&pcm, sr, crate::SAMPLE_RATE_16K)
-        };
-        let w = SileroWeights::embedded();
-        let mut state = LstmState::default();
-        let mut scratch = SileroScratch::for_max_frame(576);
-        let mut frame = vec![0.0f32; 576];
-        frame[64..64 + 512].copy_from_slice(&pcm[..512]);
-        let p = forward_frame(&w, &frame, &mut state, &mut scratch);
-        assert!((p - 0.805).abs() < 0.05, "expected ~0.805, got {p}");
     }
 }

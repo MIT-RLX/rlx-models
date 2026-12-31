@@ -17,6 +17,9 @@
 //! optional context branch over a tall window (the base recognizer), then
 //! masked depthwise-separable 1-D blocks with squeeze-excite and a CTC head.
 //!
+//! The band is 32 rows (48 for the handwriting recognizer `rec_hw`), the stem's
+//! kernel height.
+//!
 //! Inputs: `x [B, 1, H, W]` (ink, `W % 4 == 0`), `mask [B, 1, 1, W/4]` (1 on the
 //! line's timesteps) and `inv_count [B, 1, 1, 1]` (1 / timesteps, for the
 //! masked squeeze-excite mean). Outputs, per timestep: `best [B, T]` the
@@ -31,7 +34,7 @@ use rlx_ir::op::{Activation, Op, ReduceOp};
 use rlx_ir::{DType, Graph, HirGraphExt, Shape};
 use std::collections::HashMap;
 
-/// Height of the line band every recognizer reads.
+/// Height of the line band the classifiers and the printed-text recognizers read.
 pub const BAND: usize = 32;
 /// Input columns per CTC timestep.
 pub const STRIDE: usize = 4;
@@ -43,7 +46,9 @@ const CONTEXT_GROUPS: usize = 4;
 /// Static facts of one recognizer, read from its weights.
 #[derive(Clone, Copy, Debug)]
 pub struct RecSpec {
-    /// Input height: the band, or a tall window `window × BAND` (context branch).
+    /// Rows of the line band: the stem's kernel height.
+    pub band: usize,
+    /// Input height: the band, or a tall window `window × band` (context branch).
     pub height: usize,
     pub blocks: usize,
     pub classes: usize,
@@ -56,18 +61,20 @@ impl RecSpec {
             .take_while(|i| w.has(&format!("rec.blocks.{i}.dw.weight")))
             .count();
         let classes = w.shape("rec.head.weight")?[0];
-        let has_context = w.has("rec.context.patch.weight");
+        let band = w.shape("rec.stem.weight")?[2];
+        let has_context = has_context(w);
         let height = if has_context {
             // The score bias holds one logit per context row: rows × patch = window height.
             let rows = w.shape("rec.context.add")?[2];
             rows * w.shape("rec.context.patch.weight")?[2]
         } else {
-            BAND
+            band
         };
         if blocks == 0 {
             bail!("recognizer has no blocks");
         }
         Ok(Self {
+            band,
             height,
             blocks,
             classes,
@@ -93,13 +100,13 @@ pub fn build(
     let inv_count = b.input("inv_count", &[batch, 1, 1, 1]);
 
     // Stem: one patch per timestep over the middle band of the window.
-    let top = (spec.height - BAND) / 2;
-    let band = if spec.height == BAND {
+    let top = (spec.height - spec.band) / 2;
+    let band = if spec.height == spec.band {
         x
     } else {
-        b.m().narrow_(x, 2, top, BAND)
+        b.m().narrow_(x, 2, top, spec.band)
     };
-    let mut h = b.conv(band, "rec.stem", [BAND, STRIDE], [0, 0])?;
+    let mut h = b.conv(band, "rec.stem", [spec.band, STRIDE], [0, 0])?;
     if spec.has_context {
         let c = context(&mut b, x, batch, t)?;
         h = b.m().add(h, c);
@@ -148,6 +155,18 @@ pub fn build(
     let lse = b.m().reshape_(lse, vec![batch as i64, t as i64]);
     let best = b.m().reshape_(best, vec![batch as i64, t as i64]);
     b.finish(vec![best, lse, feats])
+}
+
+/// Whether the recognizer has the context branch, whose convolution sees past a
+/// line's end: its graph takes `edge [1, 1, 1, T]` ([`edge`]) as well, 0 past the
+/// batch's own width.
+pub fn has_context(w: &Weights) -> bool {
+    w.has("rec.context.patch.weight")
+}
+
+/// 1 for the first `n` of `cols` columns, 0 for the rest.
+pub fn edge(n: usize, cols: usize) -> Vec<f32> {
+    (0..cols).map(|i| f32::from(i < n)).collect()
 }
 
 /// The CTC head on the host: log-probability of one class at one step from
@@ -204,6 +223,8 @@ impl<'w> Head<'w> {
 fn context(b: &mut Builder<'_>, x: HirNodeId, batch: usize, t: usize) -> Result<HirNodeId> {
     let mut f = b.conv(x, "rec.context.patch", [STRIDE, STRIDE], [0, 0])?;
     f = b.act(f, Activation::HardSwish);
+    let edge = b.input("edge", &[1, 1, 1, t]);
+    f = b.mul_b(f, edge);
     f = b.conv_act(f, "rec.context.dw", 1, None)?;
     f = b.conv_act(f, "rec.context.pw", 1, Some(Activation::HardSwish))?; // [B, C, R, T]
     let [_, c, rows, _] = b.dims(f)[..] else {

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RLX speech in the browser</title>
+<style>
+  :root { color-scheme: light dark; --line: color-mix(in srgb, currentColor 22%, transparent); --dim: color-mix(in srgb, currentColor 62%, transparent); }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 .75rem; }
+  p.note { color: var(--dim); margin: .25rem 0 1.25rem; }
+  section { border-top: 1px solid var(--line); padding: 1.25rem 0; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .75rem; }
+  select, button, textarea { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: .5rem; padding: .5rem .75rem; min-height: 44px; }
+  select option { background: Canvas; color: CanvasText; }
+  select { flex: 1 1 12rem; min-width: 0; }
+  button { cursor: pointer; }
+  button.main { background: #1f5fd0; border-color: #1f5fd0; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid #1f5fd0; outline-offset: 2px; }
+  textarea { width: 100%; min-height: 6rem; resize: vertical; }
+  .text { min-height: 4.5rem; border: 1px solid var(--line); border-radius: .5rem; padding: .75rem; overflow-wrap: anywhere; }
+  .text i { color: var(--dim); font-style: normal; }
+  .status { color: var(--dim); font-size: .9rem; min-height: 1.5em; margin: .5rem 0 0; }
+  .status.bad { color: #c62828; }
+</style>
+<h1>Speech in the browser</h1>
+<p class="note">The models run on this device. Audio and text are not sent anywhere.</p>
+
+<section id="asr">
+  <h2>Speech to text</h2>
+  <div class="row">
+    <select aria-label="Recognition model"></select>
+  </div>
+  <div class="row">
+    <button class="main mic">Start microphone</button>
+    <button class="file">Choose a recording</button>
+    <input type="file" accept="audio/*" hidden />
+  </div>
+  <div class="text" aria-live="polite"></div>
+  <p class="status" role="status"></p>
+</section>
+
+<section id="tts">
+  <h2>Text to speech</h2>
+  <div class="row">
+    <select class="model" aria-label="Voice model"></select>
+    <select class="voice" aria-label="Voice" disabled></select>
+  </div>
+  <div class="row"><textarea aria-label="Text to speak">The quick brown fox jumps over the lazy dog. This voice is made on your own device.</textarea></div>
+  <div class="row"><button class="main speak">Speak</button><button class="stop" disabled>Stop</button></div>
+  <p class="status" role="status"></p>
+</section>
+<script type="module" src="./main.js"></script>
+</html>

@@ -187,12 +187,28 @@ impl Qwen35Config {
                 })
                 .unwrap_or_default()
         };
+        let mut num_hidden_layers = u32k("block_count")? as usize;
+        let mut nextn_predict_layers = u32k_opt("nextn_predict_layers").unwrap_or(0) as usize;
+        // A fine-tune saved without its MTP head can still declare one
+        // (Marlin-4B: `block_count` 33 with 32 blocks stored). Such a file has
+        // trunk blocks but none past them.
+        let trunk = num_hidden_layers.saturating_sub(nextn_predict_layers);
+        let stores = |blocks: std::ops::Range<usize>| {
+            blocks.into_iter().any(|il| {
+                let block = format!("blk.{il}.");
+                raw.tensors.keys().any(|name| name.starts_with(&block))
+            })
+        };
+        if nextn_predict_layers > 0 && stores(0..trunk) && !stores(trunk..num_hidden_layers) {
+            num_hidden_layers = trunk;
+            nextn_predict_layers = 0;
+        }
         Ok(Self {
             vocab_size: u32k_opt("vocab_size").unwrap_or(151_936) as usize,
             hidden_size: u32k("embedding_length")? as usize,
             intermediate_size: u32k("feed_forward_length")? as usize,
-            num_hidden_layers: u32k("block_count")? as usize,
-            nextn_predict_layers: u32k_opt("nextn_predict_layers").unwrap_or(0) as usize,
+            num_hidden_layers,
+            nextn_predict_layers,
             num_attention_heads: u32k("attention.head_count")? as usize,
             num_key_value_heads: u32k("attention.head_count_kv")? as usize,
             key_length: u32k_opt("attention.key_length").unwrap_or(128) as usize,
@@ -430,5 +446,48 @@ impl Qwen35Config {
             // it here scaled every expert's contribution by 1e-3.
             expert_weights_scale: 1.0,
         })
+    }
+}
+
+#[cfg(test)]
+mod declared_mtp_tests {
+    use super::*;
+
+    fn file(blocks: &[usize]) -> GgufFile {
+        let mut w = rlx_gguf::GgufWriter::new();
+        w.set_arch("qwen35");
+        for (k, v) in [
+            ("embedding_length", 32),
+            ("feed_forward_length", 64),
+            ("block_count", 3),
+            ("nextn_predict_layers", 1),
+            ("attention.head_count", 2),
+            ("attention.head_count_kv", 1),
+        ] {
+            w.set_meta(format!("qwen35.{k}"), MetaValue::U32(v));
+        }
+        for il in blocks {
+            w.add_tensor_bytes(
+                format!("blk.{il}.attn_norm.weight"),
+                vec![1],
+                rlx_gguf::GgmlType::F32,
+                vec![0; 4],
+            )
+            .unwrap();
+        }
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        w.write(&mut bytes).unwrap();
+        bytes.set_position(0);
+        GgufFile::from_reader(&mut bytes).unwrap()
+    }
+
+    /// A declared MTP block counts only if the file stores it; a file with no
+    /// blocks at all (metadata only) is taken at its word.
+    #[test]
+    fn an_mtp_block_must_be_stored() {
+        for (blocks, want) in [(&[0, 1][..], (2, 0)), (&[0, 1, 2], (3, 1)), (&[], (3, 1))] {
+            let c = Qwen35Config::from_gguf(&file(blocks)).unwrap();
+            assert_eq!((c.num_hidden_layers, c.nextn_predict_layers), want);
+        }
     }
 }

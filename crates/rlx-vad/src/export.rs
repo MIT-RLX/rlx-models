@@ -22,10 +22,10 @@ use serde_json::json;
 use crate::silero::{CONTEXT_16K, FRAME_SAMPLES_16K, SileroWeights};
 
 const HIDDEN: usize = 128;
-const STFT_K: usize = 128;
-const STFT_STRIDE: usize = 64;
-const STFT_PAD_RIGHT: usize = 32;
-const BINS: usize = 65;
+const STFT_K: usize = 256;
+const STFT_STRIDE: usize = 128;
+const STFT_PAD_RIGHT: usize = 64;
+const BINS: usize = 129;
 
 fn f32s(d: &[usize]) -> Shape {
     Shape::new(d, DType::F32)
@@ -60,7 +60,7 @@ fn step() -> Graph {
     let frame = g.input("frame", f32s(&[t_in]));
     let h = g.input("h", f32s(&[HIDDEN]));
     let c = g.input("c", f32s(&[HIDDEN]));
-    // Reflect 32 samples on the right, the edge excluded: x[t−2], x[t−3], ….
+    // Reflect 64 samples on the right, the edge excluded: x[t−2], x[t−3], ….
     let idx: Vec<f32> = (0..STFT_PAD_RIGHT).map(|i| (t_in - 2 - i) as f32).collect();
     let data = idx.iter().flat_map(|v| v.to_le_bytes()).collect();
     let idx = g.add_node(Op::Constant { data }, vec![], f32s(&[STFT_PAD_RIGHT]));
@@ -99,7 +99,7 @@ fn step() -> Graph {
     }
     let x = g.narrow_(x, 3, tc - 1, 1);
     let x = g.reshape_(x, vec![HIDDEN as i64, 1]);
-    // The LSTM cell, gates in the weights' order: i, f, o, g.
+    // The LSTM cell, gates in PyTorch's order: i, f, g, o.
     let wih = g.param("lstm_cell.weight_ih", f32s(&[4 * HIDDEN, HIDDEN]));
     let whh = g.param("lstm_cell.weight_hh", f32s(&[4 * HIDDEN, HIDDEN]));
     let bih = g.param("lstm_cell.bias_ih", f32s(&[4 * HIDDEN]));
@@ -117,10 +117,10 @@ fn step() -> Graph {
     let ig = g.sigmoid(ig);
     let fg = part(&mut g, 1);
     let fg = g.sigmoid(fg);
-    let og = part(&mut g, 2);
-    let og = g.sigmoid(og);
-    let cg = part(&mut g, 3);
+    let cg = part(&mut g, 2);
     let cg = g.tanh(cg);
+    let og = part(&mut g, 3);
+    let og = g.sigmoid(og);
     let fc = g.mul(fg, c);
     let icg = g.mul(ig, cg);
     let c2 = g.add(fc, icg);
@@ -149,6 +149,10 @@ pub fn export_rlxp(path: &Path, out: &Path, opts: &ExportOptions) -> Result<Expo
     } else {
         SileroWeights::embedded()
     };
+    anyhow::ensure!(
+        w.sample_rate() == crate::SampleRate::Hz16000,
+        "the export is of the 16 kHz network"
+    );
     let params: HashMap<String, Vec<f32>> = [
         ("stft_conv.weight", w.stft_conv),
         ("conv1.weight", w.conv1_w),

@@ -18,6 +18,7 @@
 use anyhow::Result;
 use rlx_core::gguf_config::{EmbedGgufKind, embed_gguf_kind};
 use rlx_gguf::GgufFile;
+use rlx_text_encoders::Family;
 use std::path::Path;
 
 /// Detected embedding architecture from `config.json`.
@@ -26,6 +27,8 @@ pub enum Arch {
     Bert,
     NomicBert,
     NomicVision,
+    /// MPNet, DistilBERT, ModernBERT or GTE (`rlx-text-encoders`).
+    TextEncoder(Family),
 }
 
 /// Detect architecture from GGUF `general.architecture`.
@@ -37,11 +40,16 @@ pub fn detect_arch_from_gguf(weights_path: &Path) -> Result<Arch> {
     })
 }
 
-/// Detect architecture from config.json fields.
+/// Detect architecture from `config.json`: by `model_type` for the
+/// `rlx-text-encoders` families, by telling fields for the rest.
 pub fn detect_arch(config_path: &Path) -> Result<Arch> {
     let data = std::fs::read_to_string(config_path)?;
     let json: serde_json::Value = serde_json::from_str(&data)?;
 
+    let model_type = json.get("model_type").and_then(|v| v.as_str());
+    if let Some(family) = model_type.and_then(Family::from_model_type) {
+        return Ok(Arch::TextEncoder(family));
+    }
     if json.get("img_size").is_some() && json.get("patch_size").is_some() {
         return Ok(Arch::NomicVision);
     }

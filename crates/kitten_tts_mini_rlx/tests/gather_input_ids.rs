@@ -53,6 +53,10 @@ fn minimal_gather_i64_session_smoke() {
 #[test]
 fn word_embedding_gather_matches_weight_rows() {
     let bundle_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("weights/rlx_bundle");
+    if !bundle_dir.join("manifest.json").exists() {
+        eprintln!("skip: {}", bundle_dir.display());
+        return;
+    }
     if !bundle_dir.join("graph.json").is_file() {
         return;
     }

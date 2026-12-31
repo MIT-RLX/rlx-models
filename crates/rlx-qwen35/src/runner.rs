@@ -5992,7 +5992,8 @@ impl Qwen35Runner {
     fn pick_token(&mut self, out0: Vec<f32>, token: Option<u32>) -> Result<u32> {
         let vocab = self.lm_vocab_size();
         // Host LM head: the output is the normed hidden state, not logits.
-        let out0 = if self.stage_sampler.is_some() && self.fast_greedy_lm_head && !self.residual_out {
+        let out0 = if self.stage_sampler.is_some() && self.fast_greedy_lm_head && !self.residual_out
+        {
             let n_embd = self.cfg.hidden_size;
             let h = out0
                 .get(..n_embd)

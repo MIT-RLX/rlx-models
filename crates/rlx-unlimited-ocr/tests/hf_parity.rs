@@ -37,13 +37,19 @@ use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Command;
 
-fn model_dir() -> PathBuf {
-    require_model_dir().unwrap_or_else(|| {
-        panic!(
-            "set RLX_UNLIMITED_OCR_DIR or run `just fetch-unlimited-ocr` \
-             (need config.json + tokenizer.json)"
-        )
-    })
+/// The checkpoint, without which tests pass. A directory that was named must hold it.
+fn model_dir() -> Option<PathBuf> {
+    let dir = require_model_dir();
+    if dir.is_none() {
+        let how = "set RLX_UNLIMITED_OCR_DIR or run `just fetch-unlimited-ocr` \
+                   (need config.json + tokenizer.json)";
+        assert!(
+            rlx_ir::env::var_result("RLX_UNLIMITED_OCR_DIR").is_err(),
+            "{how}"
+        );
+        eprintln!("skip: {how}");
+    }
+    dir
 }
 
 fn probe_image() -> PathBuf {
@@ -59,7 +65,9 @@ fn python_bin() -> Option<String> {
 
 #[test]
 fn checkpoint_config_and_weight_inventory() {
-    let dir = model_dir();
+    let Some(dir) = model_dir() else {
+        return;
+    };
     let cfg = UnlimitedOcrConfig::from_model_dir(&dir).expect("config");
     cfg.validate().expect("validate");
     assert_eq!(cfg.hidden_size, 1280);
@@ -131,7 +139,9 @@ fn prompt_placeholder_counts_match_hf_formulas() {
 
 #[test]
 fn tokenizer_prompt_assembly_prepends_bos() -> Result<()> {
-    let dir = model_dir();
+    let Some(dir) = model_dir() else {
+        return Ok(());
+    };
     let img = probe_image();
     if !img.is_file() {
         eprintln!("skip: no probe image");
@@ -157,7 +167,9 @@ fn tokenizer_prompt_assembly_prepends_bos() -> Result<()> {
 
 #[test]
 fn load_weights_and_emit_first_logits() -> Result<()> {
-    let dir = model_dir();
+    let Some(dir) = model_dir() else {
+        return Ok(());
+    };
     let img = probe_image();
     if !img.is_file() {
         eprintln!("skip: no probe image");
@@ -180,7 +192,9 @@ fn load_weights_and_emit_first_logits() -> Result<()> {
 
 #[test]
 fn e2e_base_matches_hf_when_python_available() -> Result<()> {
-    let dir = model_dir();
+    let Some(dir) = model_dir() else {
+        return Ok(());
+    };
     let img = probe_image();
     if !img.is_file() {
         eprintln!("skip e2e: no probe image");
@@ -265,7 +279,9 @@ fn e2e_base_matches_hf_when_python_available() -> Result<()> {
 
 #[test]
 fn e2e_gundam_greedy_smoke() -> Result<()> {
-    let dir = model_dir();
+    let Some(dir) = model_dir() else {
+        return Ok(());
+    };
     let img = probe_image();
     if !img.is_file() {
         eprintln!("skip: no probe image");

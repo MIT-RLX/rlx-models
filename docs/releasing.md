@@ -24,13 +24,38 @@ upstream has published versions that rlx-models never did.
    **Re-checked 2026-12-12** (`check-publishable.py --release`): 34 pinned
    upstream crates still stop at 0.2.19 or earlier, and `rlx-quantc` (pinned by
    `rlx-quantc-lm`) is not on the index at all. Upstream 0.2.20 must also carry
-   three `../rlx` fixes this workspace's decode paths rely on (they sit under
+   eleven `../rlx` changes this workspace relies on (they sit under
    `../rlx` CHANGELOG [Unreleased] → Fixed, after its 0.2.20 heading — fold them
    in or ship 0.2.21 and bump the pins):
    - `rlx-runtime` `io_check`: a `KvAppend` cache behind layout-only ops (the
      f64 `Cast`, double-single reshape + zero-`lo` concat) still takes its
      filled rows — without it every f64 `prefill_logits` → `decode_logits` loop
      panics on its first step;
+   - `rlx-fusion` `FuseResidualRmsNorm`: `rms_norm(x + bias)` with a broadcast
+     bias is not a residual — without the shape check Muse Spark's audio tower
+     returns wrong rows with no error (not in the upstream CHANGELOG yet);
+   - `rlx-vulkan` segment budget: `dequant_matmul` counts its row length —
+     without it a wide packed model (Muse Glimmer) runs seconds in one submission
+     and amdgpu resets the GPU (not in the upstream CHANGELOG yet);
+   - `rlx-runtime` `device_memory` and `release_param_sharing_scope`, with
+     `rlx-cuda` / `rlx-rocm` behind them — `rlx-muse` does not compile without
+     them (not in the upstream CHANGELOG yet);
+   - `rlx-cuda` dequantizes wide GGUF matmul weights in 64 MiB slices, with
+     per-element threads (`dequant_gguf_elem`) — without it Muse Glimmer 30B
+     does not fit a 16 GB GPU (not in the upstream CHANGELOG yet);
+   - `rlx-runtime` `set_param_sharing_device_limit` (`rlx-cuda` `vmem`: shared
+     weights past a limit in host memory) and `rlx-tensor` `attention_bias` —
+     `rlx-muse` does not compile without them;
+   - one K / V head read by all query heads (`rlx-ir` `attention_layout`) and an
+     additive attention mask kept unexpanded on CUDA (`rlx-compile`
+     `run_strided_attention_mask`) — without the first `rlx-muse` returns wrong
+     rows on CUDA, without the second long contexts run out of memory;
+   - `rlx-cuda` Q4_K matmuls decoded inside the multiply
+     (`dequant_matmul_gguf_q4k_*`, `RLX_CUDA_Q4K_FUSED`) — speed only, but it
+     changes the last bits of every Q4_K model on CUDA;
+   - `rlx-cpu` `q4k_simd`: exact Q4_K kernels in AVX2 / NEON, preferred to the
+     f32 cache for large matrices — speed and memory only
+     (none of these four in the upstream CHANGELOG yet);
    - `rlx-mlx`: short input leaves (a KV cache's spare row) are zero-padded —
      without it the Qwen3 runner cannot decode on MLX at all;
    - `rlx-runtime` double-single runs feed non-paired inputs in their declared

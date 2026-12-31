@@ -21,6 +21,7 @@
 use crate::order::{BLOCK_CLASSES, Rect, block_class, class_id, cluster, median};
 use crate::text::{is_alpha, is_lower, is_space};
 use serde::Serialize;
+use std::collections::HashMap;
 
 /// One layout block: its class, the union of its lines, its text.
 #[derive(Clone, Debug, Serialize)]
@@ -85,7 +86,7 @@ pub fn split_blocks(order: &[usize], same: &[f32], n: usize) -> Vec<Vec<usize>> 
     blocks
 }
 
-fn escape(t: &str) -> String {
+pub(crate) fn escape(t: &str) -> String {
     t.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -450,7 +451,7 @@ fn is_digit_d(c: char) -> bool {
 }
 
 /// A line that is one formula: `^\$[^$]+\$$`.
-fn whole_math(t: &str) -> bool {
+pub(crate) fn whole_math(t: &str) -> bool {
     t.len() > 2 && t.starts_with('$') && t.ends_with('$') && !t[1..t.len() - 1].contains('$')
 }
 
@@ -464,6 +465,8 @@ pub struct MarkdownExtras<'a> {
     pub tab: Option<&'a [f32]>,
     /// Picture regions, written as `![](picture-<k>)`.
     pub pictures: &'a [Rect],
+    /// HTML of table blocks (keyed by the block's lines) read by the table model.
+    pub tables: Option<&'a HashMap<Vec<usize>, String>>,
 }
 
 /// Markdown for one page.
@@ -480,7 +483,10 @@ pub fn page_markdown(
     let mut part_boxes: Vec<Rect> = Vec::new();
     for blk in split_blocks(order, same, boxes.len()) {
         let before = parts.len();
-        block_part(&mut parts, &blk, boxes, texts, cls, classes, x);
+        match x.tables.and_then(|t| t.get(&blk)) {
+            Some(html) => parts.push(html.clone()),
+            None => block_part(&mut parts, &blk, boxes, texts, cls, classes, x),
+        }
         if parts.len() > before {
             part_boxes.push(union(boxes, &blk));
         }
@@ -511,7 +517,21 @@ pub fn page_markdown(
         .join("\n\n")
 }
 
-fn block_part(
+/// Whether the table heads (`tab [3, N, N]`) give a plausible table for a block.
+pub(crate) fn block_heads_ok(blk: &[usize], boxes: &[Rect], tab: Option<&[f32]>) -> bool {
+    let n = boxes.len();
+    blk.len() > 1
+        && tab.is_some_and(|tab| {
+            let bb: Vec<Rect> = blk.iter().map(|&i| boxes[i]).collect();
+            let cell: Vec<f32> = blk
+                .iter()
+                .flat_map(|&i| blk.iter().map(move |&j| tab[(2 * n + i) * n + j]))
+                .collect();
+            heads_plausible(&bb, &cell)
+        })
+}
+
+pub(crate) fn block_part(
     parts: &mut Vec<String>,
     blk: &[usize],
     boxes: &[Rect],

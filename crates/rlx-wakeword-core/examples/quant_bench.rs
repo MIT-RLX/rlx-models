@@ -43,6 +43,7 @@ fn conv_i8(xq: &[i8], sx: f32, wq: &[i8], sw: &[f32], b: &[f32], d: usize, out: 
     for o in 0..C {
         let wrow = &wq[o * C * K..(o + 1) * C * K];
         let scale = sx * sw[o];
+        #[cfg_attr(not(target_arch = "aarch64"), allow(unused_mut))]
         let mut p = 0;
         #[cfg(target_arch = "aarch64")]
         unsafe {

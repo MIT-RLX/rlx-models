@@ -19,7 +19,8 @@
 //! `INDRA_MODEL_DIR` = converted models, `INDRA_REFERENCE_DIR` = the upstream
 //! `.jsonl` files (each names its image in `"file"`). Skips when unset.
 //! Reports, per page, the character error rate of the page text and how many
-//! lines match exactly; fails above 1% CER.
+//! lines match exactly; fails above 1% CER, or when a page with the same text
+//! lines gives different markdown.
 //!
 //! ```sh
 //! INDRA_MODEL_DIR=.cache/indra INDRA_REFERENCE_DIR=.cache/indra-ref \
@@ -61,6 +62,7 @@ fn pages_match_upstream() {
     files.sort();
     assert!(!files.is_empty(), "no .jsonl files in INDRA_REFERENCE_DIR");
     let (mut errs, mut total) = (0usize, 0usize);
+    let mut layout_differs = Vec::new();
     for f in files {
         for line in std::fs::read_to_string(&f).unwrap().lines() {
             let want: Value = serde_json::from_str(line).unwrap();
@@ -81,6 +83,10 @@ fn pages_match_upstream() {
                 .zip(&got_lines)
                 .filter(|(x, y)| x == y)
                 .count();
+            let same_md = want["markdown"].as_str() == page.markdown.as_deref();
+            if d == 0 && !same_md {
+                layout_differs.push(image.to_string());
+            }
             eprintln!(
                 "{image}: CER {:.3}% ({d}/{}), lines {same}/{} identical (native {}), rotation {} vs {}, \
                  markdown {}",
@@ -90,11 +96,7 @@ fn pages_match_upstream() {
                 got_lines.len(),
                 want["rotation"],
                 page.rotation,
-                if want["markdown"].as_str() == page.markdown.as_deref() {
-                    "identical"
-                } else {
-                    "differs"
-                },
+                if same_md { "identical" } else { "differs" },
             );
             errs += d;
             total += a.len();
@@ -103,4 +105,8 @@ fn pages_match_upstream() {
     let cer = errs as f64 / total.max(1) as f64;
     eprintln!("overall CER {:.3}%", 100.0 * cer);
     assert!(cer < 0.01, "CER {cer} vs upstream");
+    assert!(
+        layout_differs.is_empty(),
+        "same text, other markdown: {layout_differs:?}"
+    );
 }

@@ -20,7 +20,8 @@ use super::embedded;
 
 use crate::SampleRate;
 
-/// Silero VAD weights (16 kHz ONNX branch).
+/// Silero VAD weights: the official model's 16 kHz branch (embedded), or its
+/// 8 kHz one (from a file). The two differ in their STFT.
 #[derive(Clone)]
 pub struct SileroWeights {
     pub stft_conv: Vec<f32>,
@@ -44,6 +45,26 @@ impl SileroWeights {
     /// Default embedded weights (`silero_vad_16k.safetensors`, no external files).
     pub fn embedded() -> Self {
         embedded::embedded().clone()
+    }
+
+    /// Frequencies the STFT gives: 129 at 16 kHz, 65 at 8 kHz.
+    pub(crate) fn bins(&self) -> usize {
+        self.conv1_w.len() / (128 * 3)
+    }
+
+    /// The STFT's window, stride and reflected samples on the right.
+    pub(crate) fn stft(&self) -> (usize, usize, usize) {
+        let window = 2 * (self.bins() - 1);
+        (window, window / 2, window / 4)
+    }
+
+    /// The sample rate the weights are for.
+    pub fn sample_rate(&self) -> SampleRate {
+        if self.bins() == 129 {
+            SampleRate::Hz16000
+        } else {
+            SampleRate::Hz8000
+        }
     }
 
     /// Load the same safetensors layout from disk (optional override).

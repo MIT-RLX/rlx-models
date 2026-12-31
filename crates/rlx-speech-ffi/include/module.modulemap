@@ -1,0 +1,4 @@
+module RlxSpeechFFI {
+    header "rlx_speech.h"
+    export *
+}

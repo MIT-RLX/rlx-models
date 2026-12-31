@@ -31,6 +31,10 @@ fn expand_broadcast_ok(in_shape: &rlx_ir::Shape, out_shape: &rlx_ir::Shape) -> b
 fn l_sin_gen_expand_inputs_are_broadcastable() {
     kitten_tts_mini_rlx::bundle_compile::ensure_kernels_registered();
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("weights/rlx_bundle");
+    if !dir.join("manifest.json").exists() {
+        eprintln!("skip: {}", dir.display());
+        return;
+    }
     for (runtime_tokens, max_wave) in [(8usize, 8 * 600 + 12_000), (25, 25 * 600 + 12_000)] {
         let seq = compile_slot_length(runtime_tokens);
         let opts = GraphOptions {
@@ -74,6 +78,10 @@ fn l_sin_gen_expand_inputs_are_broadcastable() {
 fn transpose_input_output_numel_match_on_matmul_path() {
     kitten_tts_mini_rlx::bundle_compile::ensure_kernels_registered();
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("weights/rlx_bundle");
+    if !dir.join("manifest.json").exists() {
+        eprintln!("skip: {}", dir.display());
+        return;
+    }
     for (runtime_tokens, max_wave) in [(8usize, 8 * 600 + 12_000), (25, 25 * 600 + 12_000)] {
         let seq = compile_slot_length(runtime_tokens);
         let opts = GraphOptions {

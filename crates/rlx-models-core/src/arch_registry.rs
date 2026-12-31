@@ -199,7 +199,12 @@ pub fn register_all() {
     register(ArchSpec {
         name: "muse-glimmer",
         family: ArchFamily::CausalLLM,
-        description: "Muse Glimmer 30B (Meta) — dense GQA trunk with per-head QK-norm, a sigmoid attention output gate, 4 RMSNorms/layer, and interleaved sliding-window (RoPE) / global (NoPE) attention. GGUF via rlx-run llama32.",
+        description: "Muse Glimmer 30B (Meta) — dense GQA trunk with per-head QK-norm, a sigmoid attention output gate, 4 RMSNorms/layer, and interleaved sliding-window (RoPE) / global (NoPE) attention. GGUF via rlx-run llama32; safetensors, images, video and drafting via rlx-muse.",
+    });
+    register(ArchSpec {
+        name: "muse-spark",
+        family: ArchFamily::CausalLLM,
+        description: "Muse Spark Open 816B-A42B (Meta) — Muse Glimmer's attention with residual gates and a 256-expert latent MoE; image, video and audio input. HF directory or GGUF with experts paged from disk, via rlx-muse.",
     });
     register(ArchSpec {
         name: "laguna",

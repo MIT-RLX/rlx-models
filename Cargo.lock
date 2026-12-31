@@ -4921,6 +4921,7 @@ version = "2.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86886cf6dbf4e614b19c9a1eec9775f021869d7eadde0fc73921a81b90c9b4c9"
 dependencies = [
+ "indexmap",
  "memo-map",
  "serde",
 ]
@@ -7258,6 +7259,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-ast"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-spectral",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-audio-blocks"
 version = "0.2.20"
 dependencies = [
@@ -7283,6 +7300,23 @@ dependencies = [
  "rlx-ir",
  "rlx-optim",
  "rlx-runtime",
+]
+
+[[package]]
+name = "rlx-bart"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-nllb",
+ "rlx-runtime",
+ "rlx-t5",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
 ]
 
 [[package]]
@@ -7352,6 +7386,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-caramel"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-carbon"
 version = "0.2.20"
 dependencies = [
@@ -7390,6 +7439,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-chibi-tts"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "rlx-chronos"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-citrinet"
 version = "0.2.20"
 dependencies = [
@@ -7408,6 +7489,24 @@ version = "0.2.20"
 dependencies = [
  "libm",
  "rlx-mcu",
+]
+
+[[package]]
+name = "rlx-clap"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-bert",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-spectral",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
 ]
 
 [[package]]
@@ -7448,6 +7547,24 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tokenizers",
+]
+
+[[package]]
+name = "rlx-clip"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde",
+ "serde_json",
  "tokenizers",
 ]
 
@@ -7747,6 +7864,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-depth-anything"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-depth-pro2",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-depth-pro2"
 version = "0.2.20"
 dependencies = [
@@ -7860,6 +7993,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-dory"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-text",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
+]
+
+[[package]]
 name = "rlx-dpdfnet"
 version = "0.2.20"
 dependencies = [
@@ -7927,6 +8078,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-earlybird"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-embed"
 version = "0.2.20"
 dependencies = [
@@ -7943,6 +8108,7 @@ dependencies = [
  "rlx-opt",
  "rlx-runtime",
  "rlx-text",
+ "rlx-text-encoders",
  "rlx-vision",
  "safetensors 0.7.0",
  "serde",
@@ -8485,6 +8651,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-gpt2"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tempfile",
+ "tokenizers",
+]
+
+[[package]]
 name = "rlx-gpu-dispatch"
 version = "0.2.20"
 
@@ -8838,6 +9021,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-kirinki"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-nemo",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+ "unicode-general-category",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "rlx-kittentts"
 version = "0.2.20"
 dependencies = [
@@ -8930,6 +9129,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-krea2"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-ir",
+ "rlx-runtime",
+ "rlx-wan",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-kroko"
 version = "0.2.20"
 dependencies = [
@@ -8947,6 +9161,21 @@ version = "0.2.20"
 dependencies = [
  "libm",
  "rlx-mcu",
+]
+
+[[package]]
+name = "rlx-kronos"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-rng",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -9320,6 +9549,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-marlin"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rayon",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-lfm3-audio",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
+]
+
+[[package]]
 name = "rlx-maya1"
 version = "0.2.20"
 dependencies = [
@@ -9554,6 +9799,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-miskal"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-cpu",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-mistral"
 version = "0.2.20"
 dependencies = [
@@ -9687,14 +9946,21 @@ dependencies = [
  "ndarray 0.16.1",
  "rlx-aec",
  "rlx-asr",
+ "rlx-ast",
+ "rlx-bart",
  "rlx-bert",
  "rlx-bioclip2",
  "rlx-birefnet",
  "rlx-bonsai",
+ "rlx-caramel",
  "rlx-carbon",
  "rlx-chatterbox",
+ "rlx-chibi-tts",
+ "rlx-chronos",
+ "rlx-clap",
  "rlx-cli",
  "rlx-clinicalbert",
+ "rlx-clip",
  "rlx-cohere",
  "rlx-cohere-asr",
  "rlx-conformer-ctc",
@@ -9703,12 +9969,15 @@ dependencies = [
  "rlx-dac",
  "rlx-dan",
  "rlx-deberta",
+ "rlx-depth-anything",
  "rlx-depth-pro2",
  "rlx-diamond",
  "rlx-diarize",
  "rlx-dinov2",
  "rlx-dinov3",
+ "rlx-dory",
  "rlx-dpdfnet",
+ "rlx-earlybird",
  "rlx-embed",
  "rlx-embeddinggemma",
  "rlx-encodec",
@@ -9728,6 +9997,7 @@ dependencies = [
  "rlx-gemma",
  "rlx-gepard",
  "rlx-gguf",
+ "rlx-gpt2",
  "rlx-granite",
  "rlx-hoct",
  "rlx-hy-mt",
@@ -9738,10 +10008,13 @@ dependencies = [
  "rlx-jina-v5",
  "rlx-kev",
  "rlx-kimi-k3",
+ "rlx-kirinki",
  "rlx-kittentts",
  "rlx-kittentts2",
  "rlx-kokoro",
  "rlx-kraken",
+ "rlx-krea2",
+ "rlx-kronos",
  "rlx-kyutai-tts",
  "rlx-laguna",
  "rlx-lastkv",
@@ -9756,6 +10029,7 @@ dependencies = [
  "rlx-locateanything",
  "rlx-loopmap",
  "rlx-luxtts",
+ "rlx-marlin",
  "rlx-maya1",
  "rlx-melotts",
  "rlx-metal",
@@ -9766,6 +10040,7 @@ dependencies = [
  "rlx-minicpm5",
  "rlx-minimax",
  "rlx-miratts",
+ "rlx-miskal",
  "rlx-mistral",
  "rlx-mistral-large4",
  "rlx-mistral-vl",
@@ -9775,7 +10050,10 @@ dependencies = [
  "rlx-moonshine",
  "rlx-moonshine-streaming",
  "rlx-moshi",
+ "rlx-moss-image",
  "rlx-moss-nano",
+ "rlx-muse",
+ "rlx-muse-glimmer",
  "rlx-nanbeige",
  "rlx-nanocodec",
  "rlx-nanowakeword",
@@ -9789,20 +10067,24 @@ dependencies = [
  "rlx-nomic",
  "rlx-ocr",
  "rlx-omnicoder",
+ "rlx-openclip",
  "rlx-openvoice",
  "rlx-openwakeword",
  "rlx-opt",
  "rlx-orpheus",
  "rlx-orthoslam",
+ "rlx-paradee",
  "rlx-parakeet",
  "rlx-parlertts",
  "rlx-phi",
+ "rlx-phonon",
  "rlx-piper",
  "rlx-pocket-tts",
  "rlx-porcupine",
  "rlx-pplx-decider",
  "rlx-ppocrv6",
  "rlx-pylaia",
+ "rlx-qwen-image",
  "rlx-qwen-svg",
  "rlx-qwen25-vl",
  "rlx-qwen3",
@@ -9818,6 +10100,8 @@ dependencies = [
  "rlx-sam2",
  "rlx-sam3",
  "rlx-sanotts",
+ "rlx-sdxl",
+ "rlx-segformer",
  "rlx-sesame",
  "rlx-siglip2",
  "rlx-snac",
@@ -9826,11 +10110,16 @@ dependencies = [
  "rlx-ssm",
  "rlx-subject-lift",
  "rlx-supertonic",
+ "rlx-t5",
  "rlx-tada",
  "rlx-ten-vad",
  "rlx-text",
+ "rlx-text-encoders",
  "rlx-timesfm3",
  "rlx-timestral",
+ "rlx-timm",
+ "rlx-tiny-voca",
+ "rlx-tinyasr",
  "rlx-tinyllama",
  "rlx-translate",
  "rlx-translategemma",
@@ -9856,6 +10145,7 @@ dependencies = [
  "rlx-wake",
  "rlx-wakeword",
  "rlx-wakeword-core",
+ "rlx-wan",
  "rlx-wav2vec2-asr",
  "rlx-wav2vec2-bert",
  "rlx-wavtokenizer",
@@ -9863,8 +10153,10 @@ dependencies = [
  "rlx-wgpu",
  "rlx-whisper",
  "rlx-xcodec",
+ "rlx-z-image",
  "rlx-zipvoice",
  "rlx-zonos",
+ "rlx-zonos3",
  "safetensors 0.7.0",
  "serde",
  "serde_json",
@@ -10043,6 +10335,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-moss-image"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-flux1",
+ "rlx-flux2",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-qwen35",
+ "rlx-runtime",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-moss-nano"
 version = "0.2.20"
 dependencies = [
@@ -10086,6 +10398,46 @@ dependencies = [
  "clap",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "rlx-muse"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "image",
+ "rlx-cli",
+ "rlx-dflash",
+ "rlx-distributed",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-macros",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-tensor",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
+name = "rlx-muse-glimmer"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "minijinja",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-llama32",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-text",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
 ]
 
 [[package]]
@@ -10475,6 +10827,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-openclip"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-openvoice"
 version = "0.2.20"
 dependencies = [
@@ -10602,6 +10970,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-paradee"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-spacy",
+ "rmpv",
+ "safetensors 0.7.0",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "rlx-parakeet"
 version = "0.2.20"
 dependencies = [
@@ -10649,6 +11037,24 @@ dependencies = [
  "rlx-llama-base",
  "rlx-llama32",
  "rlx-runtime",
+]
+
+[[package]]
+name = "rlx-phonon"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "rand 0.9.5",
+ "rand_distr 0.5.1",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-pocket-tts",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -10846,6 +11252,21 @@ dependencies = [
  "rlx-runtime",
  "serde_json",
  "tokenizers",
+]
+
+[[package]]
+name = "rlx-qwen-image"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -11238,6 +11659,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-sdxl"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "image",
+ "rayon",
+ "rlx-cli",
+ "rlx-clip",
+ "rlx-ir",
+ "rlx-runtime",
+ "rlx-z-image",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-search"
 version = "0.2.20"
 
@@ -11247,6 +11685,22 @@ version = "0.2.20"
 dependencies = [
  "anyhow",
  "rlx-audio-blocks",
+]
+
+[[package]]
+name = "rlx-segformer"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -11380,6 +11834,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-speech"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-caramel",
+ "rlx-chibi-tts",
+ "rlx-earlybird",
+ "rlx-kirinki",
+ "rlx-miskal",
+ "rlx-models-core",
+ "rlx-paradee",
+ "rlx-phonon",
+ "rlx-runtime",
+ "rlx-tiny-voca",
+ "rlx-tinyasr",
+ "rlx-zonos3",
+]
+
+[[package]]
+name = "rlx-speech-ffi"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "jni 0.21.1",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-speech",
+]
+
+[[package]]
+name = "rlx-speech-web"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "console_error_panic_hook",
+ "getrandom 0.2.17",
+ "getrandom 0.3.4",
+ "js-sys",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-speech",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "rlx-speechtokenizer"
 version = "0.2.20"
 dependencies = [
@@ -11470,6 +11970,23 @@ dependencies = [
  "rlx-tensor",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "rlx-t5"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-nllb",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde",
+ "serde_json",
+ "tokenizers",
 ]
 
 [[package]]
@@ -11573,6 +12090,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-text-encoders"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+]
+
+[[package]]
 name = "rlx-timesfm3"
 version = "0.2.20"
 dependencies = [
@@ -11604,6 +12134,21 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "rlx-timm"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "image",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -11643,6 +12188,38 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "rlx-tiny-voca"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rlx-torch-ckpt",
+ "safetensors 0.7.0",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "rlx-tinyasr"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "flate2",
+ "rlx-cli",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
 ]
 
 [[package]]
@@ -12304,6 +12881,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-wan"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "image",
+ "memmap2",
+ "rayon",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-rng",
+ "rlx-runtime",
+ "rlx-t5",
+ "safetensors 0.7.0",
+ "serde_json",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "rlx-wav2vec2-asr"
 version = "0.2.20"
 dependencies = [
@@ -12484,6 +13082,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlx-z-image"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "half",
+ "image",
+ "rlx-cli",
+ "rlx-flow",
+ "rlx-flux1",
+ "rlx-flux2",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "safetensors 0.7.0",
+ "serde_json",
+ "tokenizers",
+]
+
+[[package]]
 name = "rlx-zaya"
 version = "0.2.20"
 dependencies = [
@@ -12549,6 +13167,26 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "rlx-zonos3"
+version = "0.2.20"
+dependencies = [
+ "anyhow",
+ "fancy-regex 0.18.0",
+ "half",
+ "memmap2",
+ "regex",
+ "rlx-cli",
+ "rlx-gguf",
+ "rlx-ir",
+ "rlx-models-core",
+ "rlx-runtime",
+ "rustfft",
+ "safetensors 0.7.0",
+ "serde_json",
+ "unicode-general-category",
 ]
 
 [[package]]
@@ -13014,6 +13652,8 @@ version = "1.0.154"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
 dependencies = [
+ "foldhash 0.2.0",
+ "indexmap",
  "itoa",
  "memchr",
  "serde",

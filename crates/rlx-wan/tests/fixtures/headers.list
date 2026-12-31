@@ -1,0 +1,2416 @@
+= c_t2v13 Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/diffusion_models/wan2.1_t2v_1.3B_fp16.safetensors
+model.diffusion_model.patch_embedding.bias F32 1536
+model.diffusion_model.patch_embedding.weight F32 1536x16x1x2x2
+model.diffusion_model.blocks.#.cross_attn.k.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.k.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.norm_k.weight F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.norm_q.weight F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.o.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.o.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.q.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.q.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.v.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.v.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.ffn.0.bias F16 8960 0-29
+model.diffusion_model.blocks.#.ffn.0.weight F16 8960x1536 0-29
+model.diffusion_model.blocks.#.ffn.2.bias F16 1536 0-29
+model.diffusion_model.blocks.#.ffn.2.weight F16 1536x8960 0-29
+model.diffusion_model.blocks.#.modulation F16 1x6x1536 0-29
+model.diffusion_model.blocks.#.norm3.bias F16 1536 0-29
+model.diffusion_model.blocks.#.norm3.weight F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.k.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.k.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.norm_k.weight F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.norm_q.weight F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.o.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.o.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.q.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.q.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.v.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.v.weight F16 1536x1536 0-29
+model.diffusion_model.head.head.bias F16 64
+model.diffusion_model.head.head.weight F16 64x1536
+model.diffusion_model.head.modulation F16 1x2x1536
+model.diffusion_model.text_embedding.#.bias F16 1536 0-0,2-2
+model.diffusion_model.text_embedding.#.weight F16 1536x4096 0-0
+model.diffusion_model.text_embedding.#.weight F16 1536x1536 2-2
+model.diffusion_model.time_embedding.#.bias F16 1536 0-0,2-2
+model.diffusion_model.time_embedding.#.weight F16 1536x256 0-0
+model.diffusion_model.time_embedding.#.weight F16 1536x1536 2-2
+model.diffusion_model.time_projection.#.bias F16 9216 1-1
+model.diffusion_model.time_projection.#.weight F16 9216x1536 1-1
+= c_t2v13bf Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/diffusion_models/wan2.1_t2v_1.3B_bf16.safetensors
+model.diffusion_model.blocks.#.cross_attn.k.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.k.weight BF16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.norm_k.weight BF16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.norm_q.weight BF16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.o.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.o.weight BF16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.q.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.q.weight BF16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.v.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.v.weight BF16 1536x1536 0-29
+model.diffusion_model.blocks.#.ffn.0.bias BF16 8960 0-29
+model.diffusion_model.blocks.#.ffn.0.weight BF16 8960x1536 0-29
+model.diffusion_model.blocks.#.ffn.2.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.ffn.2.weight BF16 1536x8960 0-29
+model.diffusion_model.blocks.#.modulation BF16 1x6x1536 0-29
+model.diffusion_model.blocks.#.norm3.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.norm3.weight BF16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.k.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.k.weight BF16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.norm_k.weight BF16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.norm_q.weight BF16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.o.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.o.weight BF16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.q.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.q.weight BF16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.v.bias BF16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.v.weight BF16 1536x1536 0-29
+model.diffusion_model.head.head.bias BF16 64
+model.diffusion_model.head.head.weight BF16 64x1536
+model.diffusion_model.head.modulation BF16 1x2x1536
+model.diffusion_model.patch_embedding.bias BF16 1536
+model.diffusion_model.patch_embedding.weight BF16 1536x16x1x2x2
+model.diffusion_model.text_embedding.#.bias BF16 1536 0-0,2-2
+model.diffusion_model.text_embedding.#.weight BF16 1536x4096 0-0
+model.diffusion_model.text_embedding.#.weight BF16 1536x1536 2-2
+model.diffusion_model.time_embedding.#.bias BF16 1536 0-0,2-2
+model.diffusion_model.time_embedding.#.weight BF16 1536x256 0-0
+model.diffusion_model.time_embedding.#.weight BF16 1536x1536 2-2
+model.diffusion_model.time_projection.#.bias BF16 9216 1-1
+model.diffusion_model.time_projection.#.weight BF16 9216x1536 1-1
+= c_t2v14 Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/diffusion_models/wan2.1_t2v_14B_fp16.safetensors
+patch_embedding.bias F32 5120
+patch_embedding.weight F32 5120x16x1x2x2
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight F16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight F16 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight F16 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight F16 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight F16 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight F16 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight F16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight F16 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight F16 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight F16 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= c_t2v14_fp8 Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/diffusion_models/wan2.1_t2v_14B_fp8_e4m3fn.safetensors
+patch_embedding.bias F32 5120
+patch_embedding.weight F32 5120x16x1x2x2
+blocks.#.cross_attn.k.bias F8_E4M3 5120 0-39
+blocks.#.cross_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F8_E4M3 5120 0-39
+blocks.#.cross_attn.norm_q.weight F8_E4M3 5120 0-39
+blocks.#.cross_attn.o.bias F8_E4M3 5120 0-39
+blocks.#.cross_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.q.bias F8_E4M3 5120 0-39
+blocks.#.cross_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.v.bias F8_E4M3 5120 0-39
+blocks.#.cross_attn.v.weight F8_E4M3 5120x5120 0-39
+blocks.#.ffn.0.bias F8_E4M3 13824 0-39
+blocks.#.ffn.0.weight F8_E4M3 13824x5120 0-39
+blocks.#.ffn.2.bias F8_E4M3 5120 0-39
+blocks.#.ffn.2.weight F8_E4M3 5120x13824 0-39
+blocks.#.modulation F8_E4M3 1x6x5120 0-39
+blocks.#.norm3.bias F8_E4M3 5120 0-39
+blocks.#.norm3.weight F8_E4M3 5120 0-39
+blocks.#.self_attn.k.bias F8_E4M3 5120 0-39
+blocks.#.self_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F8_E4M3 5120 0-39
+blocks.#.self_attn.norm_q.weight F8_E4M3 5120 0-39
+blocks.#.self_attn.o.bias F8_E4M3 5120 0-39
+blocks.#.self_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.q.bias F8_E4M3 5120 0-39
+blocks.#.self_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.v.bias F8_E4M3 5120 0-39
+blocks.#.self_attn.v.weight F8_E4M3 5120x5120 0-39
+head.head.bias F8_E4M3 64
+head.head.weight F8_E4M3 64x5120
+head.modulation F8_E4M3 1x2x5120
+text_embedding.#.bias F8_E4M3 5120 0-0,2-2
+text_embedding.#.weight F8_E4M3 5120x4096 0-0
+text_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_embedding.#.bias F8_E4M3 5120 0-0,2-2
+time_embedding.#.weight F8_E4M3 5120x256 0-0
+time_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_projection.#.bias F8_E4M3 30720 1-1
+time_projection.#.weight F8_E4M3 30720x5120 1-1
+= c_t2v14_fp8s Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/diffusion_models/wan2.1_t2v_14B_fp8_scaled.safetensors
+blocks.#.cross_attn.k.scale_weight F32 - 0-39
+blocks.#.cross_attn.o.scale_weight F32 - 0-39
+blocks.#.cross_attn.q.scale_weight F32 - 0-39
+blocks.#.cross_attn.v.scale_weight F32 - 0-39
+blocks.#.ffn.0.scale_weight F32 - 0-39
+blocks.#.ffn.2.scale_weight F32 - 0-39
+blocks.#.self_attn.k.scale_weight F32 - 0-39
+blocks.#.self_attn.o.scale_weight F32 - 0-39
+blocks.#.self_attn.q.scale_weight F32 - 0-39
+blocks.#.self_attn.v.scale_weight F32 - 0-39
+head.head.scale_weight F32 -
+patch_embedding.bias F32 5120
+text_embedding.#.scale_weight F32 - 0-0,2-2
+time_embedding.#.scale_weight F32 - 0-0,2-2
+time_projection.#.scale_weight F32 - 1-1
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+head.head.bias F16 64
+head.modulation F16 1x2x5120
+patch_embedding.weight F16 5120x16x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_projection.#.bias F16 30720 1-1
+blocks.#.cross_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.v.weight F8_E4M3 5120x5120 0-39
+blocks.#.ffn.0.weight F8_E4M3 13824x5120 0-39
+blocks.#.ffn.2.weight F8_E4M3 5120x13824 0-39
+blocks.#.self_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.v.weight F8_E4M3 5120x5120 0-39
+head.head.weight F8_E4M3 64x5120
+scaled_fp8 F8_E4M3 2
+text_embedding.#.weight F8_E4M3 5120x4096 0-0
+text_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_embedding.#.weight F8_E4M3 5120x256 0-0
+time_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_projection.#.weight F8_E4M3 30720x5120 1-1
+= c_i2v21 Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/diffusion_models/wan2.1_i2v_480p_14B_fp16.safetensors
+patch_embedding.bias F32 5120
+patch_embedding.weight F32 5120x36x1x2x2
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight F16 5120x5120 0-39
+blocks.#.cross_attn.k_img.bias F16 5120 0-39
+blocks.#.cross_attn.k_img.weight F16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_k_img.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight F16 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight F16 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight F16 5120x5120 0-39
+blocks.#.cross_attn.v_img.bias F16 5120 0-39
+blocks.#.cross_attn.v_img.weight F16 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight F16 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight F16 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight F16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight F16 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight F16 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight F16 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+img_emb.proj.#.bias F16 1280 0-1
+img_emb.proj.#.weight F16 1280 0-0
+img_emb.proj.#.weight F16 1280x1280 1-1
+img_emb.proj.#.bias F16 5120 3-4
+img_emb.proj.#.weight F16 5120x1280 3-3
+img_emb.proj.#.weight F16 5120 4-4
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= c_vace Comfy-Org/Wan_2.1_ComfyUI_repackaged split_files/diffusion_models/wan2.1_vace_1.3B_fp16.safetensors
+model.diffusion_model.patch_embedding.bias F32 1536
+model.diffusion_model.patch_embedding.weight F32 1536x16x1x2x2
+model.diffusion_model.vace_patch_embedding.bias F32 1536
+model.diffusion_model.vace_patch_embedding.weight F32 1536x96x1x2x2
+model.diffusion_model.blocks.#.cross_attn.k.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.k.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.norm_k.weight F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.norm_q.weight F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.o.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.o.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.q.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.q.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.cross_attn.v.bias F16 1536 0-29
+model.diffusion_model.blocks.#.cross_attn.v.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.ffn.0.bias F16 8960 0-29
+model.diffusion_model.blocks.#.ffn.0.weight F16 8960x1536 0-29
+model.diffusion_model.blocks.#.ffn.2.bias F16 1536 0-29
+model.diffusion_model.blocks.#.ffn.2.weight F16 1536x8960 0-29
+model.diffusion_model.blocks.#.modulation F16 1x6x1536 0-29
+model.diffusion_model.blocks.#.norm3.bias F16 1536 0-29
+model.diffusion_model.blocks.#.norm3.weight F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.k.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.k.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.norm_k.weight F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.norm_q.weight F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.o.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.o.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.q.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.q.weight F16 1536x1536 0-29
+model.diffusion_model.blocks.#.self_attn.v.bias F16 1536 0-29
+model.diffusion_model.blocks.#.self_attn.v.weight F16 1536x1536 0-29
+model.diffusion_model.head.head.bias F16 64
+model.diffusion_model.head.head.weight F16 64x1536
+model.diffusion_model.head.modulation F16 1x2x1536
+model.diffusion_model.text_embedding.#.bias F16 1536 0-0,2-2
+model.diffusion_model.text_embedding.#.weight F16 1536x4096 0-0
+model.diffusion_model.text_embedding.#.weight F16 1536x1536 2-2
+model.diffusion_model.time_embedding.#.bias F16 1536 0-0,2-2
+model.diffusion_model.time_embedding.#.weight F16 1536x256 0-0
+model.diffusion_model.time_embedding.#.weight F16 1536x1536 2-2
+model.diffusion_model.time_projection.#.bias F16 9216 1-1
+model.diffusion_model.time_projection.#.weight F16 9216x1536 1-1
+model.diffusion_model.vace_blocks.#.after_proj.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.after_proj.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.before_proj.bias F16 1536 0-0
+model.diffusion_model.vace_blocks.#.before_proj.weight F16 1536x1536 0-0
+model.diffusion_model.vace_blocks.#.cross_attn.k.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.k.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.norm_k.weight F16 1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.norm_q.weight F16 1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.o.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.o.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.q.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.q.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.v.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.cross_attn.v.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.ffn.0.bias F16 8960 0-14
+model.diffusion_model.vace_blocks.#.ffn.0.weight F16 8960x1536 0-14
+model.diffusion_model.vace_blocks.#.ffn.2.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.ffn.2.weight F16 1536x8960 0-14
+model.diffusion_model.vace_blocks.#.modulation F16 1x6x1536 0-14
+model.diffusion_model.vace_blocks.#.norm3.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.norm3.weight F16 1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.k.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.k.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.norm_k.weight F16 1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.norm_q.weight F16 1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.o.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.o.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.q.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.q.weight F16 1536x1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.v.bias F16 1536 0-14
+model.diffusion_model.vace_blocks.#.self_attn.v.weight F16 1536x1536 0-14
+= c22_hi Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp16.safetensors
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight F16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight F16 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight F16 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight F16 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight F16 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight F16 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight F16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight F16 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight F16 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight F16 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F16 5120x16x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= c22_lo Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp16.safetensors
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight F16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight F16 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight F16 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight F16 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight F16 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight F16 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight F16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight F16 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight F16 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight F16 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F16 5120x16x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= c22_hi8 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors
+blocks.#.cross_attn.k.scale_input F32 - 0-39
+blocks.#.cross_attn.k.scale_weight F32 - 0-39
+blocks.#.cross_attn.o.scale_input F32 - 0-39
+blocks.#.cross_attn.o.scale_weight F32 - 0-39
+blocks.#.cross_attn.q.scale_input F32 - 0-39
+blocks.#.cross_attn.q.scale_weight F32 - 0-39
+blocks.#.cross_attn.v.scale_input F32 - 0-39
+blocks.#.cross_attn.v.scale_weight F32 - 0-39
+blocks.#.ffn.0.scale_input F32 - 0-39
+blocks.#.ffn.0.scale_weight F32 - 0-39
+blocks.#.ffn.2.scale_input F32 - 0-39
+blocks.#.ffn.2.scale_weight F32 - 0-39
+blocks.#.self_attn.k.scale_input F32 - 0-39
+blocks.#.self_attn.k.scale_weight F32 - 0-39
+blocks.#.self_attn.o.scale_input F32 - 0-39
+blocks.#.self_attn.o.scale_weight F32 - 0-39
+blocks.#.self_attn.q.scale_input F32 - 0-39
+blocks.#.self_attn.q.scale_weight F32 - 0-39
+blocks.#.self_attn.v.scale_input F32 - 0-39
+blocks.#.self_attn.v.scale_weight F32 - 0-39
+head.head.scale_input F32 -
+head.head.scale_weight F32 -
+text_embedding.#.scale_input F32 - 0-0,2-2
+text_embedding.#.scale_weight F32 - 0-0,2-2
+time_embedding.#.scale_input F32 - 0-0,2-2
+time_embedding.#.scale_weight F32 - 0-0,2-2
+time_projection.#.scale_input F32 - 1-1
+time_projection.#.scale_weight F32 - 1-1
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+head.head.bias F16 64
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F16 5120x16x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_projection.#.bias F16 30720 1-1
+blocks.#.cross_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.v.weight F8_E4M3 5120x5120 0-39
+blocks.#.ffn.0.weight F8_E4M3 13824x5120 0-39
+blocks.#.ffn.2.weight F8_E4M3 5120x13824 0-39
+blocks.#.self_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.v.weight F8_E4M3 5120x5120 0-39
+head.head.weight F8_E4M3 64x5120
+scaled_fp8 F8_E4M3 0
+text_embedding.#.weight F8_E4M3 5120x4096 0-0
+text_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_embedding.#.weight F8_E4M3 5120x256 0-0
+time_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_projection.#.weight F8_E4M3 30720x5120 1-1
+= c22_lo8 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors
+blocks.#.cross_attn.k.scale_input F32 - 0-39
+blocks.#.cross_attn.k.scale_weight F32 - 0-39
+blocks.#.cross_attn.o.scale_input F32 - 0-39
+blocks.#.cross_attn.o.scale_weight F32 - 0-39
+blocks.#.cross_attn.q.scale_input F32 - 0-39
+blocks.#.cross_attn.q.scale_weight F32 - 0-39
+blocks.#.cross_attn.v.scale_input F32 - 0-39
+blocks.#.cross_attn.v.scale_weight F32 - 0-39
+blocks.#.ffn.0.scale_input F32 - 0-39
+blocks.#.ffn.0.scale_weight F32 - 0-39
+blocks.#.ffn.2.scale_input F32 - 0-39
+blocks.#.ffn.2.scale_weight F32 - 0-39
+blocks.#.self_attn.k.scale_input F32 - 0-39
+blocks.#.self_attn.k.scale_weight F32 - 0-39
+blocks.#.self_attn.o.scale_input F32 - 0-39
+blocks.#.self_attn.o.scale_weight F32 - 0-39
+blocks.#.self_attn.q.scale_input F32 - 0-39
+blocks.#.self_attn.q.scale_weight F32 - 0-39
+blocks.#.self_attn.v.scale_input F32 - 0-39
+blocks.#.self_attn.v.scale_weight F32 - 0-39
+head.head.scale_input F32 -
+head.head.scale_weight F32 -
+text_embedding.#.scale_input F32 - 0-0,2-2
+text_embedding.#.scale_weight F32 - 0-0,2-2
+time_embedding.#.scale_input F32 - 0-0,2-2
+time_embedding.#.scale_weight F32 - 0-0,2-2
+time_projection.#.scale_input F32 - 1-1
+time_projection.#.scale_weight F32 - 1-1
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+head.head.bias F16 64
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F16 5120x16x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_projection.#.bias F16 30720 1-1
+blocks.#.cross_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.v.weight F8_E4M3 5120x5120 0-39
+blocks.#.ffn.0.weight F8_E4M3 13824x5120 0-39
+blocks.#.ffn.2.weight F8_E4M3 5120x13824 0-39
+blocks.#.self_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.v.weight F8_E4M3 5120x5120 0-39
+head.head.weight F8_E4M3 64x5120
+scaled_fp8 F8_E4M3 0
+text_embedding.#.weight F8_E4M3 5120x4096 0-0
+text_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_embedding.#.weight F8_E4M3 5120x256 0-0
+time_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_projection.#.weight F8_E4M3 30720x5120 1-1
+= c22_ihi Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp16.safetensors
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight F16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight F16 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight F16 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight F16 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight F16 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight F16 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight F16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight F16 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight F16 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight F16 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F16 5120x36x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= c22_ihi8 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors
+blocks.#.cross_attn.k.scale_input F32 - 0-39
+blocks.#.cross_attn.k.scale_weight F32 - 0-39
+blocks.#.cross_attn.o.scale_input F32 - 0-39
+blocks.#.cross_attn.o.scale_weight F32 - 0-39
+blocks.#.cross_attn.q.scale_input F32 - 0-39
+blocks.#.cross_attn.q.scale_weight F32 - 0-39
+blocks.#.cross_attn.v.scale_input F32 - 0-39
+blocks.#.cross_attn.v.scale_weight F32 - 0-39
+blocks.#.ffn.0.scale_input F32 - 0-39
+blocks.#.ffn.0.scale_weight F32 - 0-39
+blocks.#.ffn.2.scale_input F32 - 0-39
+blocks.#.ffn.2.scale_weight F32 - 0-39
+blocks.#.self_attn.k.scale_input F32 - 0-39
+blocks.#.self_attn.k.scale_weight F32 - 0-39
+blocks.#.self_attn.o.scale_input F32 - 0-39
+blocks.#.self_attn.o.scale_weight F32 - 0-39
+blocks.#.self_attn.q.scale_input F32 - 0-39
+blocks.#.self_attn.q.scale_weight F32 - 0-39
+blocks.#.self_attn.v.scale_input F32 - 0-39
+blocks.#.self_attn.v.scale_weight F32 - 0-39
+head.head.scale_input F32 -
+head.head.scale_weight F32 -
+text_embedding.#.scale_input F32 - 0-0,2-2
+text_embedding.#.scale_weight F32 - 0-0,2-2
+time_embedding.#.scale_input F32 - 0-0,2-2
+time_embedding.#.scale_weight F32 - 0-0,2-2
+time_projection.#.scale_input F32 - 1-1
+time_projection.#.scale_weight F32 - 1-1
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+head.head.bias F16 64
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F16 5120x36x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_projection.#.bias F16 30720 1-1
+blocks.#.cross_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.v.weight F8_E4M3 5120x5120 0-39
+blocks.#.ffn.0.weight F8_E4M3 13824x5120 0-39
+blocks.#.ffn.2.weight F8_E4M3 5120x13824 0-39
+blocks.#.self_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.v.weight F8_E4M3 5120x5120 0-39
+head.head.weight F8_E4M3 64x5120
+scaled_fp8 F8_E4M3 0
+text_embedding.#.weight F8_E4M3 5120x4096 0-0
+text_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_embedding.#.weight F8_E4M3 5120x256 0-0
+time_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_projection.#.weight F8_E4M3 30720x5120 1-1
+= c22_ilo8 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors
+blocks.#.cross_attn.k.scale_input F32 - 0-39
+blocks.#.cross_attn.k.scale_weight F32 - 0-39
+blocks.#.cross_attn.o.scale_input F32 - 0-39
+blocks.#.cross_attn.o.scale_weight F32 - 0-39
+blocks.#.cross_attn.q.scale_input F32 - 0-39
+blocks.#.cross_attn.q.scale_weight F32 - 0-39
+blocks.#.cross_attn.v.scale_input F32 - 0-39
+blocks.#.cross_attn.v.scale_weight F32 - 0-39
+blocks.#.ffn.0.scale_input F32 - 0-39
+blocks.#.ffn.0.scale_weight F32 - 0-39
+blocks.#.ffn.2.scale_input F32 - 0-39
+blocks.#.ffn.2.scale_weight F32 - 0-39
+blocks.#.self_attn.k.scale_input F32 - 0-39
+blocks.#.self_attn.k.scale_weight F32 - 0-39
+blocks.#.self_attn.o.scale_input F32 - 0-39
+blocks.#.self_attn.o.scale_weight F32 - 0-39
+blocks.#.self_attn.q.scale_input F32 - 0-39
+blocks.#.self_attn.q.scale_weight F32 - 0-39
+blocks.#.self_attn.v.scale_input F32 - 0-39
+blocks.#.self_attn.v.scale_weight F32 - 0-39
+head.head.scale_input F32 -
+head.head.scale_weight F32 -
+text_embedding.#.scale_input F32 - 0-0,2-2
+text_embedding.#.scale_weight F32 - 0-0,2-2
+time_embedding.#.scale_input F32 - 0-0,2-2
+time_embedding.#.scale_weight F32 - 0-0,2-2
+time_projection.#.scale_input F32 - 1-1
+time_projection.#.scale_weight F32 - 1-1
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+head.head.bias F16 64
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F16 5120x36x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_projection.#.bias F16 30720 1-1
+blocks.#.cross_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.cross_attn.v.weight F8_E4M3 5120x5120 0-39
+blocks.#.ffn.0.weight F8_E4M3 13824x5120 0-39
+blocks.#.ffn.2.weight F8_E4M3 5120x13824 0-39
+blocks.#.self_attn.k.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.o.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.q.weight F8_E4M3 5120x5120 0-39
+blocks.#.self_attn.v.weight F8_E4M3 5120x5120 0-39
+head.head.weight F8_E4M3 64x5120
+scaled_fp8 F8_E4M3 0
+text_embedding.#.weight F8_E4M3 5120x4096 0-0
+text_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_embedding.#.weight F8_E4M3 5120x256 0-0
+time_embedding.#.weight F8_E4M3 5120x5120 2-2
+time_projection.#.weight F8_E4M3 30720x5120 1-1
+= c22_5b Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors
+blocks.#.cross_attn.k.bias F16 3072 0-29
+blocks.#.cross_attn.k.weight F16 3072x3072 0-29
+blocks.#.cross_attn.norm_k.weight F16 3072 0-29
+blocks.#.cross_attn.norm_q.weight F16 3072 0-29
+blocks.#.cross_attn.o.bias F16 3072 0-29
+blocks.#.cross_attn.o.weight F16 3072x3072 0-29
+blocks.#.cross_attn.q.bias F16 3072 0-29
+blocks.#.cross_attn.q.weight F16 3072x3072 0-29
+blocks.#.cross_attn.v.bias F16 3072 0-29
+blocks.#.cross_attn.v.weight F16 3072x3072 0-29
+blocks.#.ffn.0.bias F16 14336 0-29
+blocks.#.ffn.0.weight F16 14336x3072 0-29
+blocks.#.ffn.2.bias F16 3072 0-29
+blocks.#.ffn.2.weight F16 3072x14336 0-29
+blocks.#.modulation F16 1x6x3072 0-29
+blocks.#.norm3.bias F16 3072 0-29
+blocks.#.norm3.weight F16 3072 0-29
+blocks.#.self_attn.k.bias F16 3072 0-29
+blocks.#.self_attn.k.weight F16 3072x3072 0-29
+blocks.#.self_attn.norm_k.weight F16 3072 0-29
+blocks.#.self_attn.norm_q.weight F16 3072 0-29
+blocks.#.self_attn.o.bias F16 3072 0-29
+blocks.#.self_attn.o.weight F16 3072x3072 0-29
+blocks.#.self_attn.q.bias F16 3072 0-29
+blocks.#.self_attn.q.weight F16 3072x3072 0-29
+blocks.#.self_attn.v.bias F16 3072 0-29
+blocks.#.self_attn.v.weight F16 3072x3072 0-29
+head.head.bias F16 192
+head.head.weight F16 192x3072
+head.modulation F16 1x2x3072
+patch_embedding.bias F16 3072
+patch_embedding.weight F16 3072x48x1x2x2
+text_embedding.#.bias F16 3072 0-0,2-2
+text_embedding.#.weight F16 3072x4096 0-0
+text_embedding.#.weight F16 3072x3072 2-2
+time_embedding.#.bias F16 3072 0-0,2-2
+time_embedding.#.weight F16 3072x256 0-0
+time_embedding.#.weight F16 3072x3072 2-2
+time_projection.#.bias F16 18432 1-1
+time_projection.#.weight F16 18432x3072 1-1
+= c22_animate Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_animate_14B_bf16.safetensors
+blocks.#.cross_attn.k.bias BF16 5120 0-39
+blocks.#.cross_attn.k.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.k_img.bias BF16 5120 0-39
+blocks.#.cross_attn.k_img.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_k_img.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_q.weight BF16 5120 0-39
+blocks.#.cross_attn.o.bias BF16 5120 0-39
+blocks.#.cross_attn.o.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.q.bias BF16 5120 0-39
+blocks.#.cross_attn.q.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.v.bias BF16 5120 0-39
+blocks.#.cross_attn.v.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.v_img.bias BF16 5120 0-39
+blocks.#.cross_attn.v_img.weight BF16 5120x5120 0-39
+blocks.#.ffn.0.bias BF16 13824 0-39
+blocks.#.ffn.0.weight BF16 13824x5120 0-39
+blocks.#.ffn.2.bias BF16 5120 0-39
+blocks.#.ffn.2.weight BF16 5120x13824 0-39
+blocks.#.modulation BF16 1x6x5120 0-39
+blocks.#.norm3.bias BF16 5120 0-39
+blocks.#.norm3.weight BF16 5120 0-39
+blocks.#.self_attn.k.bias BF16 5120 0-39
+blocks.#.self_attn.k.weight BF16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight BF16 5120 0-39
+blocks.#.self_attn.norm_q.weight BF16 5120 0-39
+blocks.#.self_attn.o.bias BF16 5120 0-39
+blocks.#.self_attn.o.weight BF16 5120x5120 0-39
+blocks.#.self_attn.q.bias BF16 5120 0-39
+blocks.#.self_attn.q.weight BF16 5120x5120 0-39
+blocks.#.self_attn.v.bias BF16 5120 0-39
+blocks.#.self_attn.v.weight BF16 5120x5120 0-39
+face_adapter.fuser_blocks.#.k_norm.weight BF16 128 0-7
+face_adapter.fuser_blocks.#.linear1_kv.bias BF16 10240 0-7
+face_adapter.fuser_blocks.#.linear1_kv.weight BF16 10240x5120 0-7
+face_adapter.fuser_blocks.#.linear1_q.bias BF16 5120 0-7
+face_adapter.fuser_blocks.#.linear1_q.weight BF16 5120x5120 0-7
+face_adapter.fuser_blocks.#.linear2.bias BF16 5120 0-7
+face_adapter.fuser_blocks.#.linear2.weight BF16 5120x5120 0-7
+face_adapter.fuser_blocks.#.q_norm.weight BF16 128 0-7
+face_encoder.conv1_local.conv.bias BF16 4096
+face_encoder.conv1_local.conv.weight BF16 4096x512x3
+face_encoder.conv2.conv.bias BF16 1024
+face_encoder.conv2.conv.weight BF16 1024x1024x3
+face_encoder.conv3.conv.bias BF16 1024
+face_encoder.conv3.conv.weight BF16 1024x1024x3
+face_encoder.out_proj.bias BF16 5120
+face_encoder.out_proj.weight BF16 5120x1024
+face_encoder.padding_tokens BF16 1x1x1x5120
+head.head.bias BF16 64
+head.head.weight BF16 64x5120
+head.modulation BF16 1x2x5120
+img_emb.proj.#.bias BF16 1280 0-1
+img_emb.proj.#.weight BF16 1280 0-0
+img_emb.proj.#.weight BF16 1280x1280 1-1
+img_emb.proj.#.bias BF16 5120 3-4
+img_emb.proj.#.weight BF16 5120x1280 3-3
+img_emb.proj.#.weight BF16 5120 4-4
+motion_encoder.dec.direction.weight BF16 512x20
+motion_encoder.enc.fc.#.bias BF16 512 0-3
+motion_encoder.enc.fc.#.weight BF16 512x512 0-3
+motion_encoder.enc.fc.#.bias BF16 20 4-4
+motion_encoder.enc.fc.#.weight BF16 20x512 4-4
+motion_encoder.enc.net_app.convs.#.0.weight BF16 32x3x1x1 0-0
+motion_encoder.enc.net_app.convs.#.1.bias BF16 1x32x1x1 0-0
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 32x32x3x3 1-1
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x32x1x1 1-1
+motion_encoder.enc.net_app.convs.#.conv2.0.kernel BF16 4x4 1-7
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 64x32x3x3 1-1
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x64x1x1 1-1
+motion_encoder.enc.net_app.convs.#.skip.0.kernel BF16 4x4 1-7
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 64x32x1x1 1-1
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 64x64x3x3 2-2
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x64x1x1 2-2
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 128x64x3x3 2-2
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x128x1x1 2-2
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 128x64x1x1 2-2
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 128x128x3x3 3-3
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x128x1x1 3-3
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 256x128x3x3 3-3
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x256x1x1 3-3
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 256x128x1x1 3-3
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 256x256x3x3 4-4
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x256x1x1 4-4
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 512x256x3x3 4-4
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x512x1x1 4-7
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 512x256x1x1 4-4
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 512x512x3x3 5-7
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x512x1x1 5-7
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 512x512x3x3 5-7
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 512x512x1x1 5-7
+motion_encoder.enc.net_app.convs.#.weight BF16 512x512x4x4 8-8
+patch_embedding.bias BF16 5120
+patch_embedding.weight BF16 5120x36x1x2x2
+pose_patch_embedding.bias BF16 5120
+pose_patch_embedding.weight BF16 5120x16x1x2x2
+text_embedding.#.bias BF16 5120 0-0,2-2
+text_embedding.#.weight BF16 5120x4096 0-0
+text_embedding.#.weight BF16 5120x5120 2-2
+time_embedding.#.bias BF16 5120 0-0,2-2
+time_embedding.#.weight BF16 5120x256 0-0
+time_embedding.#.weight BF16 5120x5120 2-2
+time_projection.#.bias BF16 30720 1-1
+time_projection.#.weight BF16 30720x5120 1-1
+= c22_s2v Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_s2v_14B_bf16.safetensors
+audio_injector.injector.#.k.bias BF16 5120 0-11
+audio_injector.injector.#.k.weight BF16 5120x5120 0-11
+audio_injector.injector.#.norm_k.weight BF16 5120 0-11
+audio_injector.injector.#.norm_q.weight BF16 5120 0-11
+audio_injector.injector.#.o.bias BF16 5120 0-11
+audio_injector.injector.#.o.weight BF16 5120x5120 0-11
+audio_injector.injector.#.q.bias BF16 5120 0-11
+audio_injector.injector.#.q.weight BF16 5120x5120 0-11
+audio_injector.injector.#.v.bias BF16 5120 0-11
+audio_injector.injector.#.v.weight BF16 5120x5120 0-11
+audio_injector.injector_adain_layers.#.linear.bias BF16 10240 0-11
+audio_injector.injector_adain_layers.#.linear.weight BF16 10240x5120 0-11
+blocks.#.cross_attn.k.bias BF16 5120 0-39
+blocks.#.cross_attn.k.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_q.weight BF16 5120 0-39
+blocks.#.cross_attn.o.bias BF16 5120 0-39
+blocks.#.cross_attn.o.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.q.bias BF16 5120 0-39
+blocks.#.cross_attn.q.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.v.bias BF16 5120 0-39
+blocks.#.cross_attn.v.weight BF16 5120x5120 0-39
+blocks.#.ffn.0.bias BF16 13824 0-39
+blocks.#.ffn.0.weight BF16 13824x5120 0-39
+blocks.#.ffn.2.bias BF16 5120 0-39
+blocks.#.ffn.2.weight BF16 5120x13824 0-39
+blocks.#.modulation BF16 1x6x5120 0-39
+blocks.#.norm3.bias BF16 5120 0-39
+blocks.#.norm3.weight BF16 5120 0-39
+blocks.#.self_attn.k.bias BF16 5120 0-39
+blocks.#.self_attn.k.weight BF16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight BF16 5120 0-39
+blocks.#.self_attn.norm_q.weight BF16 5120 0-39
+blocks.#.self_attn.o.bias BF16 5120 0-39
+blocks.#.self_attn.o.weight BF16 5120x5120 0-39
+blocks.#.self_attn.q.bias BF16 5120 0-39
+blocks.#.self_attn.q.weight BF16 5120x5120 0-39
+blocks.#.self_attn.v.bias BF16 5120 0-39
+blocks.#.self_attn.v.weight BF16 5120x5120 0-39
+casual_audio_encoder.encoder.conv1_global.conv.bias BF16 1280
+casual_audio_encoder.encoder.conv1_global.conv.weight BF16 1280x1024x3
+casual_audio_encoder.encoder.conv1_local.conv.bias BF16 5120
+casual_audio_encoder.encoder.conv1_local.conv.weight BF16 5120x1024x3
+casual_audio_encoder.encoder.conv2.conv.bias BF16 2560
+casual_audio_encoder.encoder.conv2.conv.weight BF16 2560x1280x3
+casual_audio_encoder.encoder.conv3.conv.bias BF16 5120
+casual_audio_encoder.encoder.conv3.conv.weight BF16 5120x2560x3
+casual_audio_encoder.encoder.final_linear.bias BF16 5120
+casual_audio_encoder.encoder.final_linear.weight BF16 5120x5120
+casual_audio_encoder.encoder.padding_tokens BF16 1x1x1x5120
+casual_audio_encoder.weights BF16 1x25x1x1
+cond_encoder.bias BF16 5120
+cond_encoder.weight BF16 5120x16x1x2x2
+frame_packer.proj.bias BF16 5120
+frame_packer.proj.weight BF16 5120x16x1x2x2
+frame_packer.proj_2x.bias BF16 5120
+frame_packer.proj_2x.weight BF16 5120x16x2x4x4
+frame_packer.proj_4x.bias BF16 5120
+frame_packer.proj_4x.weight BF16 5120x16x4x8x8
+head.head.bias BF16 64
+head.head.weight BF16 64x5120
+head.modulation BF16 1x2x5120
+patch_embedding.bias BF16 5120
+patch_embedding.weight BF16 5120x16x1x2x2
+text_embedding.#.bias BF16 5120 0-0,2-2
+text_embedding.#.weight BF16 5120x4096 0-0
+text_embedding.#.weight BF16 5120x5120 2-2
+time_embedding.#.bias BF16 5120 0-0,2-2
+time_embedding.#.weight BF16 5120x256 0-0
+time_embedding.#.weight BF16 5120x5120 2-2
+time_projection.#.bias BF16 30720 1-1
+time_projection.#.weight BF16 30720x5120 1-1
+trainable_cond_mask.weight BF16 3x5120
+= c22_cam Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_fun_camera_high_noise_14B_bf16.safetensors
+blocks.#.cross_attn.k.bias BF16 5120 0-39
+blocks.#.cross_attn.k.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_q.weight BF16 5120 0-39
+blocks.#.cross_attn.o.bias BF16 5120 0-39
+blocks.#.cross_attn.o.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.q.bias BF16 5120 0-39
+blocks.#.cross_attn.q.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.v.bias BF16 5120 0-39
+blocks.#.cross_attn.v.weight BF16 5120x5120 0-39
+blocks.#.ffn.0.bias BF16 13824 0-39
+blocks.#.ffn.0.weight BF16 13824x5120 0-39
+blocks.#.ffn.2.bias BF16 5120 0-39
+blocks.#.ffn.2.weight BF16 5120x13824 0-39
+blocks.#.modulation BF16 1x6x5120 0-39
+blocks.#.norm3.bias BF16 5120 0-39
+blocks.#.norm3.weight BF16 5120 0-39
+blocks.#.self_attn.k.bias BF16 5120 0-39
+blocks.#.self_attn.k.weight BF16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight BF16 5120 0-39
+blocks.#.self_attn.norm_q.weight BF16 5120 0-39
+blocks.#.self_attn.o.bias BF16 5120 0-39
+blocks.#.self_attn.o.weight BF16 5120x5120 0-39
+blocks.#.self_attn.q.bias BF16 5120 0-39
+blocks.#.self_attn.q.weight BF16 5120x5120 0-39
+blocks.#.self_attn.v.bias BF16 5120 0-39
+blocks.#.self_attn.v.weight BF16 5120x5120 0-39
+control_adapter.conv.bias BF16 5120
+control_adapter.conv.weight BF16 5120x1536x2x2
+control_adapter.residual_blocks.#.conv1.bias BF16 5120 0-0
+control_adapter.residual_blocks.#.conv1.weight BF16 5120x5120x3x3 0-0
+control_adapter.residual_blocks.#.conv2.bias BF16 5120 0-0
+control_adapter.residual_blocks.#.conv2.weight BF16 5120x5120x3x3 0-0
+head.head.bias BF16 64
+head.head.weight BF16 64x5120
+head.modulation BF16 1x2x5120
+patch_embedding.bias BF16 5120
+patch_embedding.weight BF16 5120x36x1x2x2
+text_embedding.#.bias BF16 5120 0-0,2-2
+text_embedding.#.weight BF16 5120x4096 0-0
+text_embedding.#.weight BF16 5120x5120 2-2
+time_embedding.#.bias BF16 5120 0-0,2-2
+time_embedding.#.weight BF16 5120x256 0-0
+time_embedding.#.weight BF16 5120x5120 2-2
+time_projection.#.bias BF16 30720 1-1
+time_projection.#.weight BF16 30720x5120 1-1
+= c22_functl Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_fun_control_high_noise_14B_bf16.safetensors
+blocks.#.cross_attn.k.bias BF16 5120 0-39
+blocks.#.cross_attn.k.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_q.weight BF16 5120 0-39
+blocks.#.cross_attn.o.bias BF16 5120 0-39
+blocks.#.cross_attn.o.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.q.bias BF16 5120 0-39
+blocks.#.cross_attn.q.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.v.bias BF16 5120 0-39
+blocks.#.cross_attn.v.weight BF16 5120x5120 0-39
+blocks.#.ffn.0.bias BF16 13824 0-39
+blocks.#.ffn.0.weight BF16 13824x5120 0-39
+blocks.#.ffn.2.bias BF16 5120 0-39
+blocks.#.ffn.2.weight BF16 5120x13824 0-39
+blocks.#.modulation BF16 1x6x5120 0-39
+blocks.#.norm3.bias BF16 5120 0-39
+blocks.#.norm3.weight BF16 5120 0-39
+blocks.#.self_attn.k.bias BF16 5120 0-39
+blocks.#.self_attn.k.weight BF16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight BF16 5120 0-39
+blocks.#.self_attn.norm_q.weight BF16 5120 0-39
+blocks.#.self_attn.o.bias BF16 5120 0-39
+blocks.#.self_attn.o.weight BF16 5120x5120 0-39
+blocks.#.self_attn.q.bias BF16 5120 0-39
+blocks.#.self_attn.q.weight BF16 5120x5120 0-39
+blocks.#.self_attn.v.bias BF16 5120 0-39
+blocks.#.self_attn.v.weight BF16 5120x5120 0-39
+head.head.bias BF16 64
+head.head.weight BF16 64x5120
+head.modulation BF16 1x2x5120
+patch_embedding.bias BF16 5120
+patch_embedding.weight BF16 5120x52x1x2x2
+ref_conv.bias BF16 5120
+ref_conv.weight BF16 5120x16x2x2
+text_embedding.#.bias BF16 5120 0-0,2-2
+text_embedding.#.weight BF16 5120x4096 0-0
+text_embedding.#.weight BF16 5120x5120 2-2
+time_embedding.#.bias BF16 5120 0-0,2-2
+time_embedding.#.weight BF16 5120x256 0-0
+time_embedding.#.weight BF16 5120x5120 2-2
+time_projection.#.bias BF16 30720 1-1
+time_projection.#.weight BF16 30720x5120 1-1
+= c22_funinp Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_fun_inpaint_high_noise_14B_bf16.safetensors
+blocks.#.cross_attn.k.bias BF16 5120 0-39
+blocks.#.cross_attn.k.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_q.weight BF16 5120 0-39
+blocks.#.cross_attn.o.bias BF16 5120 0-39
+blocks.#.cross_attn.o.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.q.bias BF16 5120 0-39
+blocks.#.cross_attn.q.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.v.bias BF16 5120 0-39
+blocks.#.cross_attn.v.weight BF16 5120x5120 0-39
+blocks.#.ffn.0.bias BF16 13824 0-39
+blocks.#.ffn.0.weight BF16 13824x5120 0-39
+blocks.#.ffn.2.bias BF16 5120 0-39
+blocks.#.ffn.2.weight BF16 5120x13824 0-39
+blocks.#.modulation BF16 1x6x5120 0-39
+blocks.#.norm3.bias BF16 5120 0-39
+blocks.#.norm3.weight BF16 5120 0-39
+blocks.#.self_attn.k.bias BF16 5120 0-39
+blocks.#.self_attn.k.weight BF16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight BF16 5120 0-39
+blocks.#.self_attn.norm_q.weight BF16 5120 0-39
+blocks.#.self_attn.o.bias BF16 5120 0-39
+blocks.#.self_attn.o.weight BF16 5120x5120 0-39
+blocks.#.self_attn.q.bias BF16 5120 0-39
+blocks.#.self_attn.q.weight BF16 5120x5120 0-39
+blocks.#.self_attn.v.bias BF16 5120 0-39
+blocks.#.self_attn.v.weight BF16 5120x5120 0-39
+head.head.bias BF16 64
+head.head.weight BF16 64x5120
+head.modulation BF16 1x2x5120
+patch_embedding.bias BF16 5120
+patch_embedding.weight BF16 5120x36x1x2x2
+text_embedding.#.bias BF16 5120 0-0,2-2
+text_embedding.#.weight BF16 5120x4096 0-0
+text_embedding.#.weight BF16 5120x5120 2-2
+time_embedding.#.bias BF16 5120 0-0,2-2
+time_embedding.#.weight BF16 5120x256 0-0
+time_embedding.#.weight BF16 5120x5120 2-2
+time_projection.#.bias BF16 30720 1-1
+time_projection.#.weight BF16 30720x5120 1-1
+= c22_functl5 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_fun_control_5B_bf16.safetensors
+blocks.#.cross_attn.k.bias BF16 3072 0-29
+blocks.#.cross_attn.k.weight BF16 3072x3072 0-29
+blocks.#.cross_attn.norm_k.weight BF16 3072 0-29
+blocks.#.cross_attn.norm_q.weight BF16 3072 0-29
+blocks.#.cross_attn.o.bias BF16 3072 0-29
+blocks.#.cross_attn.o.weight BF16 3072x3072 0-29
+blocks.#.cross_attn.q.bias BF16 3072 0-29
+blocks.#.cross_attn.q.weight BF16 3072x3072 0-29
+blocks.#.cross_attn.v.bias BF16 3072 0-29
+blocks.#.cross_attn.v.weight BF16 3072x3072 0-29
+blocks.#.ffn.0.bias BF16 14336 0-29
+blocks.#.ffn.0.weight BF16 14336x3072 0-29
+blocks.#.ffn.2.bias BF16 3072 0-29
+blocks.#.ffn.2.weight BF16 3072x14336 0-29
+blocks.#.modulation BF16 1x6x3072 0-29
+blocks.#.norm3.bias BF16 3072 0-29
+blocks.#.norm3.weight BF16 3072 0-29
+blocks.#.self_attn.k.bias BF16 3072 0-29
+blocks.#.self_attn.k.weight BF16 3072x3072 0-29
+blocks.#.self_attn.norm_k.weight BF16 3072 0-29
+blocks.#.self_attn.norm_q.weight BF16 3072 0-29
+blocks.#.self_attn.o.bias BF16 3072 0-29
+blocks.#.self_attn.o.weight BF16 3072x3072 0-29
+blocks.#.self_attn.q.bias BF16 3072 0-29
+blocks.#.self_attn.q.weight BF16 3072x3072 0-29
+blocks.#.self_attn.v.bias BF16 3072 0-29
+blocks.#.self_attn.v.weight BF16 3072x3072 0-29
+head.head.bias BF16 192
+head.head.weight BF16 192x3072
+head.modulation BF16 1x2x3072
+patch_embedding.bias BF16 3072
+patch_embedding.weight BF16 3072x148x1x2x2
+ref_conv.bias BF16 3072
+ref_conv.weight BF16 3072x48x2x2
+text_embedding.#.bias BF16 3072 0-0,2-2
+text_embedding.#.weight BF16 3072x4096 0-0
+text_embedding.#.weight BF16 3072x3072 2-2
+time_embedding.#.bias BF16 3072 0-0,2-2
+time_embedding.#.weight BF16 3072x256 0-0
+time_embedding.#.weight BF16 3072x3072 2-2
+time_projection.#.bias BF16 18432 1-1
+time_projection.#.weight BF16 18432x3072 1-1
+= c22_funinp5 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_fun_inpaint_5B_bf16.safetensors
+blocks.#.cross_attn.k.bias BF16 3072 0-29
+blocks.#.cross_attn.k.weight BF16 3072x3072 0-29
+blocks.#.cross_attn.norm_k.weight BF16 3072 0-29
+blocks.#.cross_attn.norm_q.weight BF16 3072 0-29
+blocks.#.cross_attn.o.bias BF16 3072 0-29
+blocks.#.cross_attn.o.weight BF16 3072x3072 0-29
+blocks.#.cross_attn.q.bias BF16 3072 0-29
+blocks.#.cross_attn.q.weight BF16 3072x3072 0-29
+blocks.#.cross_attn.v.bias BF16 3072 0-29
+blocks.#.cross_attn.v.weight BF16 3072x3072 0-29
+blocks.#.ffn.0.bias BF16 14336 0-29
+blocks.#.ffn.0.weight BF16 14336x3072 0-29
+blocks.#.ffn.2.bias BF16 3072 0-29
+blocks.#.ffn.2.weight BF16 3072x14336 0-29
+blocks.#.modulation BF16 1x6x3072 0-29
+blocks.#.norm3.bias BF16 3072 0-29
+blocks.#.norm3.weight BF16 3072 0-29
+blocks.#.self_attn.k.bias BF16 3072 0-29
+blocks.#.self_attn.k.weight BF16 3072x3072 0-29
+blocks.#.self_attn.norm_k.weight BF16 3072 0-29
+blocks.#.self_attn.norm_q.weight BF16 3072 0-29
+blocks.#.self_attn.o.bias BF16 3072 0-29
+blocks.#.self_attn.o.weight BF16 3072x3072 0-29
+blocks.#.self_attn.q.bias BF16 3072 0-29
+blocks.#.self_attn.q.weight BF16 3072x3072 0-29
+blocks.#.self_attn.v.bias BF16 3072 0-29
+blocks.#.self_attn.v.weight BF16 3072x3072 0-29
+head.head.bias BF16 192
+head.head.weight BF16 192x3072
+head.modulation BF16 1x2x3072
+patch_embedding.bias BF16 3072
+patch_embedding.weight BF16 3072x100x1x2x2
+text_embedding.#.bias BF16 3072 0-0,2-2
+text_embedding.#.weight BF16 3072x4096 0-0
+text_embedding.#.weight BF16 3072x3072 2-2
+time_embedding.#.bias BF16 3072 0-0,2-2
+time_embedding.#.weight BF16 3072x256 0-0
+time_embedding.#.weight BF16 3072x3072 2-2
+time_projection.#.bias BF16 18432 1-1
+time_projection.#.weight BF16 18432x3072 1-1
+= c22_funvace Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_fun_vace_high_noise_14B_bf16.safetensors
+blocks.#.cross_attn.k.bias BF16 5120 0-39
+blocks.#.cross_attn.k.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_q.weight BF16 5120 0-39
+blocks.#.cross_attn.o.bias BF16 5120 0-39
+blocks.#.cross_attn.o.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.q.bias BF16 5120 0-39
+blocks.#.cross_attn.q.weight BF16 5120x5120 0-39
+blocks.#.cross_attn.v.bias BF16 5120 0-39
+blocks.#.cross_attn.v.weight BF16 5120x5120 0-39
+blocks.#.ffn.0.bias BF16 13824 0-39
+blocks.#.ffn.0.weight BF16 13824x5120 0-39
+blocks.#.ffn.2.bias BF16 5120 0-39
+blocks.#.ffn.2.weight BF16 5120x13824 0-39
+blocks.#.modulation BF16 1x6x5120 0-39
+blocks.#.norm3.bias BF16 5120 0-39
+blocks.#.norm3.weight BF16 5120 0-39
+blocks.#.self_attn.k.bias BF16 5120 0-39
+blocks.#.self_attn.k.weight BF16 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight BF16 5120 0-39
+blocks.#.self_attn.norm_q.weight BF16 5120 0-39
+blocks.#.self_attn.o.bias BF16 5120 0-39
+blocks.#.self_attn.o.weight BF16 5120x5120 0-39
+blocks.#.self_attn.q.bias BF16 5120 0-39
+blocks.#.self_attn.q.weight BF16 5120x5120 0-39
+blocks.#.self_attn.v.bias BF16 5120 0-39
+blocks.#.self_attn.v.weight BF16 5120x5120 0-39
+head.head.bias BF16 64
+head.head.weight BF16 64x5120
+head.modulation BF16 1x2x5120
+patch_embedding.bias BF16 5120
+patch_embedding.weight BF16 5120x16x1x2x2
+text_embedding.#.bias BF16 5120 0-0,2-2
+text_embedding.#.weight BF16 5120x4096 0-0
+text_embedding.#.weight BF16 5120x5120 2-2
+time_embedding.#.bias BF16 5120 0-0,2-2
+time_embedding.#.weight BF16 5120x256 0-0
+time_embedding.#.weight BF16 5120x5120 2-2
+time_projection.#.bias BF16 30720 1-1
+time_projection.#.weight BF16 30720x5120 1-1
+vace_blocks.#.after_proj.bias BF16 5120 0-7
+vace_blocks.#.after_proj.weight BF16 5120x5120 0-7
+vace_blocks.#.before_proj.bias BF16 5120 0-0
+vace_blocks.#.before_proj.weight BF16 5120x5120 0-0
+vace_blocks.#.cross_attn.k.bias BF16 5120 0-7
+vace_blocks.#.cross_attn.k.weight BF16 5120x5120 0-7
+vace_blocks.#.cross_attn.norm_k.weight BF16 5120 0-7
+vace_blocks.#.cross_attn.norm_q.weight BF16 5120 0-7
+vace_blocks.#.cross_attn.o.bias BF16 5120 0-7
+vace_blocks.#.cross_attn.o.weight BF16 5120x5120 0-7
+vace_blocks.#.cross_attn.q.bias BF16 5120 0-7
+vace_blocks.#.cross_attn.q.weight BF16 5120x5120 0-7
+vace_blocks.#.cross_attn.v.bias BF16 5120 0-7
+vace_blocks.#.cross_attn.v.weight BF16 5120x5120 0-7
+vace_blocks.#.ffn.0.bias BF16 13824 0-7
+vace_blocks.#.ffn.0.weight BF16 13824x5120 0-7
+vace_blocks.#.ffn.2.bias BF16 5120 0-7
+vace_blocks.#.ffn.2.weight BF16 5120x13824 0-7
+vace_blocks.#.modulation BF16 1x6x5120 0-7
+vace_blocks.#.norm3.bias BF16 5120 0-7
+vace_blocks.#.norm3.weight BF16 5120 0-7
+vace_blocks.#.self_attn.k.bias BF16 5120 0-7
+vace_blocks.#.self_attn.k.weight BF16 5120x5120 0-7
+vace_blocks.#.self_attn.norm_k.weight BF16 5120 0-7
+vace_blocks.#.self_attn.norm_q.weight BF16 5120 0-7
+vace_blocks.#.self_attn.o.bias BF16 5120 0-7
+vace_blocks.#.self_attn.o.weight BF16 5120x5120 0-7
+vace_blocks.#.self_attn.q.bias BF16 5120 0-7
+vace_blocks.#.self_attn.q.weight BF16 5120x5120 0-7
+vace_blocks.#.self_attn.v.bias BF16 5120 0-7
+vace_blocks.#.self_attn.v.weight BF16 5120x5120 0-7
+vace_patch_embedding.bias BF16 5120
+vace_patch_embedding.weight BF16 5120x96x1x2x2
+= c22_animrot Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/diffusion_models/wan2.2_animate_14B_int8_convrot.safetensors
+blocks.#.cross_attn.k.weight_scale F32 5120x1 0-39
+blocks.#.cross_attn.k_img.weight_scale F32 5120x1 0-39
+blocks.#.cross_attn.o.weight_scale F32 5120x1 0-39
+blocks.#.cross_attn.q.weight_scale F32 5120x1 0-39
+blocks.#.cross_attn.v.weight_scale F32 5120x1 0-39
+blocks.#.cross_attn.v_img.weight_scale F32 5120x1 0-39
+blocks.#.ffn.0.weight_scale F32 13824x1 0-39
+blocks.#.ffn.2.weight_scale F32 5120x1 0-39
+blocks.#.self_attn.k.weight_scale F32 5120x1 0-39
+blocks.#.self_attn.o.weight_scale F32 5120x1 0-39
+blocks.#.self_attn.q.weight_scale F32 5120x1 0-39
+blocks.#.self_attn.v.weight_scale F32 5120x1 0-39
+blocks.#.cross_attn.k.bias BF16 5120 0-39
+blocks.#.cross_attn.k_img.bias BF16 5120 0-39
+blocks.#.cross_attn.norm_k.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_k_img.weight BF16 5120 0-39
+blocks.#.cross_attn.norm_q.weight BF16 5120 0-39
+blocks.#.cross_attn.o.bias BF16 5120 0-39
+blocks.#.cross_attn.q.bias BF16 5120 0-39
+blocks.#.cross_attn.v.bias BF16 5120 0-39
+blocks.#.cross_attn.v_img.bias BF16 5120 0-39
+blocks.#.ffn.0.bias BF16 13824 0-39
+blocks.#.ffn.2.bias BF16 5120 0-39
+blocks.#.modulation BF16 1x6x5120 0-39
+blocks.#.norm3.bias BF16 5120 0-39
+blocks.#.norm3.weight BF16 5120 0-39
+blocks.#.self_attn.k.bias BF16 5120 0-39
+blocks.#.self_attn.norm_k.weight BF16 5120 0-39
+blocks.#.self_attn.norm_q.weight BF16 5120 0-39
+blocks.#.self_attn.o.bias BF16 5120 0-39
+blocks.#.self_attn.q.bias BF16 5120 0-39
+blocks.#.self_attn.v.bias BF16 5120 0-39
+face_adapter.fuser_blocks.#.k_norm.weight BF16 128 0-7
+face_adapter.fuser_blocks.#.linear1_kv.bias BF16 10240 0-7
+face_adapter.fuser_blocks.#.linear1_kv.weight BF16 10240x5120 0-7
+face_adapter.fuser_blocks.#.linear1_q.bias BF16 5120 0-7
+face_adapter.fuser_blocks.#.linear1_q.weight BF16 5120x5120 0-7
+face_adapter.fuser_blocks.#.linear2.bias BF16 5120 0-7
+face_adapter.fuser_blocks.#.linear2.weight BF16 5120x5120 0-7
+face_adapter.fuser_blocks.#.q_norm.weight BF16 128 0-7
+face_encoder.conv1_local.conv.bias BF16 4096
+face_encoder.conv1_local.conv.weight BF16 4096x512x3
+face_encoder.conv2.conv.bias BF16 1024
+face_encoder.conv2.conv.weight BF16 1024x1024x3
+face_encoder.conv3.conv.bias BF16 1024
+face_encoder.conv3.conv.weight BF16 1024x1024x3
+face_encoder.out_proj.bias BF16 5120
+face_encoder.out_proj.weight BF16 5120x1024
+face_encoder.padding_tokens BF16 1x1x1x5120
+head.head.bias BF16 64
+head.head.weight BF16 64x5120
+head.modulation BF16 1x2x5120
+img_emb.proj.#.bias BF16 1280 0-1
+img_emb.proj.#.weight BF16 1280 0-0
+img_emb.proj.#.weight BF16 1280x1280 1-1
+img_emb.proj.#.bias BF16 5120 3-4
+img_emb.proj.#.weight BF16 5120x1280 3-3
+img_emb.proj.#.weight BF16 5120 4-4
+motion_encoder.dec.direction.weight BF16 512x20
+motion_encoder.enc.fc.#.bias BF16 512 0-3
+motion_encoder.enc.fc.#.weight BF16 512x512 0-3
+motion_encoder.enc.fc.#.bias BF16 20 4-4
+motion_encoder.enc.fc.#.weight BF16 20x512 4-4
+motion_encoder.enc.net_app.convs.#.0.weight BF16 32x3x1x1 0-0
+motion_encoder.enc.net_app.convs.#.1.bias BF16 1x32x1x1 0-0
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 32x32x3x3 1-1
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x32x1x1 1-1
+motion_encoder.enc.net_app.convs.#.conv2.0.kernel BF16 4x4 1-7
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 64x32x3x3 1-1
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x64x1x1 1-1
+motion_encoder.enc.net_app.convs.#.skip.0.kernel BF16 4x4 1-7
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 64x32x1x1 1-1
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 64x64x3x3 2-2
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x64x1x1 2-2
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 128x64x3x3 2-2
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x128x1x1 2-2
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 128x64x1x1 2-2
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 128x128x3x3 3-3
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x128x1x1 3-3
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 256x128x3x3 3-3
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x256x1x1 3-3
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 256x128x1x1 3-3
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 256x256x3x3 4-4
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x256x1x1 4-4
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 512x256x3x3 4-4
+motion_encoder.enc.net_app.convs.#.conv2.2.bias BF16 1x512x1x1 4-7
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 512x256x1x1 4-4
+motion_encoder.enc.net_app.convs.#.conv1.0.weight BF16 512x512x3x3 5-7
+motion_encoder.enc.net_app.convs.#.conv1.1.bias BF16 1x512x1x1 5-7
+motion_encoder.enc.net_app.convs.#.conv2.1.weight BF16 512x512x3x3 5-7
+motion_encoder.enc.net_app.convs.#.skip.1.weight BF16 512x512x1x1 5-7
+motion_encoder.enc.net_app.convs.#.weight BF16 512x512x4x4 8-8
+patch_embedding.bias BF16 5120
+patch_embedding.weight BF16 5120x36x1x2x2
+pose_patch_embedding.bias BF16 5120
+pose_patch_embedding.weight BF16 5120x16x1x2x2
+text_embedding.#.bias BF16 5120 0-0,2-2
+text_embedding.#.weight BF16 5120x4096 0-0
+text_embedding.#.weight BF16 5120x5120 2-2
+time_embedding.#.bias BF16 5120 0-0,2-2
+time_embedding.#.weight BF16 5120x256 0-0
+time_embedding.#.weight BF16 5120x5120 2-2
+time_projection.#.bias BF16 30720 1-1
+time_projection.#.weight BF16 30720x5120 1-1
+blocks.#.cross_attn.k.weight I8 5120x5120 0-39
+blocks.#.cross_attn.k_img.weight I8 5120x5120 0-39
+blocks.#.cross_attn.o.weight I8 5120x5120 0-39
+blocks.#.cross_attn.q.weight I8 5120x5120 0-39
+blocks.#.cross_attn.v.weight I8 5120x5120 0-39
+blocks.#.cross_attn.v_img.weight I8 5120x5120 0-39
+blocks.#.ffn.0.weight I8 13824x5120 0-39
+blocks.#.ffn.2.weight I8 5120x13824 0-39
+blocks.#.self_attn.k.weight I8 5120x5120 0-39
+blocks.#.self_attn.o.weight I8 5120x5120 0-39
+blocks.#.self_attn.q.weight I8 5120x5120 0-39
+blocks.#.self_attn.v.weight I8 5120x5120 0-39
+blocks.#.cross_attn.k.comfy_quant U8 72 0-39
+blocks.#.cross_attn.k_img.comfy_quant U8 72 0-39
+blocks.#.cross_attn.o.comfy_quant U8 72 0-39
+blocks.#.cross_attn.q.comfy_quant U8 72 0-39
+blocks.#.cross_attn.v.comfy_quant U8 72 0-39
+blocks.#.cross_attn.v_img.comfy_quant U8 72 0-39
+blocks.#.ffn.0.comfy_quant U8 72 0-39
+blocks.#.ffn.2.comfy_quant U8 72 0-39
+blocks.#.self_attn.k.comfy_quant U8 72 0-39
+blocks.#.self_attn.o.comfy_quant U8 72 0-39
+blocks.#.self_attn.q.comfy_quant U8 72 0-39
+blocks.#.self_attn.v.comfy_quant U8 72 0-39
+= te16 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/text_encoders/umt5_xxl_fp16.safetensors
+encoder.block.#.layer.0.SelfAttention.k.weight F16 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.o.weight F16 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.q.weight F16 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.relative_attention_bias.weight F16 32x64 0-23
+encoder.block.#.layer.0.SelfAttention.v.weight F16 4096x4096 0-23
+encoder.block.#.layer.0.layer_norm.weight F16 4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_0.weight F16 10240x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_1.weight F16 10240x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wo.weight F16 4096x10240 0-23
+encoder.block.#.layer.1.layer_norm.weight F16 4096 0-23
+encoder.final_layer_norm.weight F16 4096
+shared.weight F16 256384x4096
+spiece_model U8 4548313
+= te8 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors
+encoder.block.#.layer.0.SelfAttention.k.scale_weight F32 - 0-23
+encoder.block.#.layer.0.SelfAttention.o.scale_weight F32 - 0-23
+encoder.block.#.layer.0.SelfAttention.q.scale_weight F32 - 0-23
+encoder.block.#.layer.0.SelfAttention.v.scale_weight F32 - 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_0.scale_weight F32 - 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_1.scale_weight F32 - 0-23
+encoder.block.#.layer.1.DenseReluDense.wo.scale_weight F32 - 0-23
+encoder.block.#.layer.0.SelfAttention.relative_attention_bias.weight F16 32x64 0-23
+encoder.block.#.layer.0.layer_norm.weight F16 4096 0-23
+encoder.block.#.layer.1.layer_norm.weight F16 4096 0-23
+encoder.final_layer_norm.weight F16 4096
+shared.weight F16 256384x4096
+encoder.block.#.layer.0.SelfAttention.k.weight F8_E4M3 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.o.weight F8_E4M3 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.q.weight F8_E4M3 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.v.weight F8_E4M3 4096x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_0.weight F8_E4M3 10240x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_1.weight F8_E4M3 10240x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wo.weight F8_E4M3 4096x10240 0-23
+scaled_fp8 F8_E4M3 0
+spiece_model U8 4548313
+= terot Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/text_encoders/umt5_xxl_int8_convrot.safetensors
+encoder.block.#.layer.0.SelfAttention.k.weight_scale F32 4096x1 0-23
+encoder.block.#.layer.0.SelfAttention.o.weight_scale F32 4096x1 0-23
+encoder.block.#.layer.0.SelfAttention.q.weight_scale F32 4096x1 0-23
+encoder.block.#.layer.0.SelfAttention.v.weight_scale F32 4096x1 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_0.weight_scale F32 10240x1 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_1.weight_scale F32 10240x1 0-23
+encoder.block.#.layer.1.DenseReluDense.wo.weight_scale F32 4096x1 0-23
+shared.weight_scale F32 256384x1
+encoder.block.#.layer.0.SelfAttention.relative_attention_bias.weight F16 32x64 0-23
+encoder.block.#.layer.0.layer_norm.weight F16 4096 0-23
+encoder.block.#.layer.1.layer_norm.weight F16 4096 0-23
+encoder.final_layer_norm.weight F16 4096
+encoder.block.#.layer.0.SelfAttention.k.weight I8 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.o.weight I8 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.q.weight I8 4096x4096 0-23
+encoder.block.#.layer.0.SelfAttention.v.weight I8 4096x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_0.weight I8 10240x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_1.weight I8 10240x4096 0-23
+encoder.block.#.layer.1.DenseReluDense.wo.weight I8 4096x10240 0-23
+shared.weight I8 256384x4096
+encoder.block.#.layer.0.SelfAttention.k.comfy_quant U8 72 0-23
+encoder.block.#.layer.0.SelfAttention.o.comfy_quant U8 72 0-23
+encoder.block.#.layer.0.SelfAttention.q.comfy_quant U8 72 0-23
+encoder.block.#.layer.0.SelfAttention.v.comfy_quant U8 72 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_0.comfy_quant U8 72 0-23
+encoder.block.#.layer.1.DenseReluDense.wi_1.comfy_quant U8 72 0-23
+encoder.block.#.layer.1.DenseReluDense.wo.comfy_quant U8 72 0-23
+shared.comfy_quant U8 72
+spiece_model U8 4548313
+= vae22 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/vae/wan2.2_vae.safetensors
+conv1.bias F16 96
+conv1.weight F16 96x96x1x1x1
+conv2.bias F16 48
+conv2.weight F16 48x48x1x1x1
+decoder.conv1.bias F16 1024
+decoder.conv1.weight F16 1024x48x3x3x3
+decoder.head.#.gamma F16 256x1x1x1 0-0
+decoder.head.#.bias F16 12 2-2
+decoder.head.#.weight F16 12x256x3x3x3 2-2
+decoder.middle.#.residual.0.gamma F16 1024x1x1x1 0-0,2-2
+decoder.middle.#.residual.2.bias F16 1024 0-0,2-2
+decoder.middle.#.residual.2.weight F16 1024x1024x3x3x3 0-0,2-2
+decoder.middle.#.residual.3.gamma F16 1024x1x1x1 0-0,2-2
+decoder.middle.#.residual.6.bias F16 1024 0-0,2-2
+decoder.middle.#.residual.6.weight F16 1024x1024x3x3x3 0-0,2-2
+decoder.middle.#.norm.gamma F16 1024x1x1 1-1
+decoder.middle.#.proj.bias F16 1024 1-1
+decoder.middle.#.proj.weight F16 1024x1024x1x1 1-1
+decoder.middle.#.to_qkv.bias F16 3072 1-1
+decoder.middle.#.to_qkv.weight F16 3072x1024x1x1 1-1
+decoder.upsamples.#.upsamples.0.residual.0.gamma F16 1024x1x1x1 0-2
+decoder.upsamples.#.upsamples.0.residual.2.bias F16 1024 0-1
+decoder.upsamples.#.upsamples.0.residual.2.weight F16 1024x1024x3x3x3 0-1
+decoder.upsamples.#.upsamples.0.residual.3.gamma F16 1024x1x1x1 0-1
+decoder.upsamples.#.upsamples.0.residual.6.bias F16 1024 0-1
+decoder.upsamples.#.upsamples.0.residual.6.weight F16 1024x1024x3x3x3 0-1
+decoder.upsamples.#.upsamples.1.residual.0.gamma F16 1024x1x1x1 0-1
+decoder.upsamples.#.upsamples.1.residual.2.bias F16 1024 0-1
+decoder.upsamples.#.upsamples.1.residual.2.weight F16 1024x1024x3x3x3 0-1
+decoder.upsamples.#.upsamples.1.residual.3.gamma F16 1024x1x1x1 0-1
+decoder.upsamples.#.upsamples.1.residual.6.bias F16 1024 0-1
+decoder.upsamples.#.upsamples.1.residual.6.weight F16 1024x1024x3x3x3 0-1
+decoder.upsamples.#.upsamples.2.residual.0.gamma F16 1024x1x1x1 0-1
+decoder.upsamples.#.upsamples.2.residual.2.bias F16 1024 0-1
+decoder.upsamples.#.upsamples.2.residual.2.weight F16 1024x1024x3x3x3 0-1
+decoder.upsamples.#.upsamples.2.residual.3.gamma F16 1024x1x1x1 0-1
+decoder.upsamples.#.upsamples.2.residual.6.bias F16 1024 0-1
+decoder.upsamples.#.upsamples.2.residual.6.weight F16 1024x1024x3x3x3 0-1
+decoder.upsamples.#.upsamples.3.resample.1.bias F16 1024 0-1
+decoder.upsamples.#.upsamples.3.resample.1.weight F16 1024x1024x3x3 0-1
+decoder.upsamples.#.upsamples.3.time_conv.bias F16 2048 0-1
+decoder.upsamples.#.upsamples.3.time_conv.weight F16 2048x1024x3x1x1 0-1
+decoder.upsamples.#.upsamples.0.residual.2.bias F16 512 2-2
+decoder.upsamples.#.upsamples.0.residual.2.weight F16 512x1024x3x3x3 2-2
+decoder.upsamples.#.upsamples.0.residual.3.gamma F16 512x1x1x1 2-2
+decoder.upsamples.#.upsamples.0.residual.6.bias F16 512 2-2
+decoder.upsamples.#.upsamples.0.residual.6.weight F16 512x512x3x3x3 2-2
+decoder.upsamples.#.upsamples.0.shortcut.bias F16 512 2-2
+decoder.upsamples.#.upsamples.0.shortcut.weight F16 512x1024x1x1x1 2-2
+decoder.upsamples.#.upsamples.1.residual.0.gamma F16 512x1x1x1 2-2
+decoder.upsamples.#.upsamples.1.residual.2.bias F16 512 2-2
+decoder.upsamples.#.upsamples.1.residual.2.weight F16 512x512x3x3x3 2-2
+decoder.upsamples.#.upsamples.1.residual.3.gamma F16 512x1x1x1 2-2
+decoder.upsamples.#.upsamples.1.residual.6.bias F16 512 2-2
+decoder.upsamples.#.upsamples.1.residual.6.weight F16 512x512x3x3x3 2-2
+decoder.upsamples.#.upsamples.2.residual.0.gamma F16 512x1x1x1 2-2
+decoder.upsamples.#.upsamples.2.residual.2.bias F16 512 2-2
+decoder.upsamples.#.upsamples.2.residual.2.weight F16 512x512x3x3x3 2-2
+decoder.upsamples.#.upsamples.2.residual.3.gamma F16 512x1x1x1 2-2
+decoder.upsamples.#.upsamples.2.residual.6.bias F16 512 2-2
+decoder.upsamples.#.upsamples.2.residual.6.weight F16 512x512x3x3x3 2-2
+decoder.upsamples.#.upsamples.3.resample.1.bias F16 512 2-2
+decoder.upsamples.#.upsamples.3.resample.1.weight F16 512x512x3x3 2-2
+decoder.upsamples.#.upsamples.0.residual.0.gamma F16 512x1x1x1 3-3
+decoder.upsamples.#.upsamples.0.residual.2.bias F16 256 3-3
+decoder.upsamples.#.upsamples.0.residual.2.weight F16 256x512x3x3x3 3-3
+decoder.upsamples.#.upsamples.0.residual.3.gamma F16 256x1x1x1 3-3
+decoder.upsamples.#.upsamples.0.residual.6.bias F16 256 3-3
+decoder.upsamples.#.upsamples.0.residual.6.weight F16 256x256x3x3x3 3-3
+decoder.upsamples.#.upsamples.0.shortcut.bias F16 256 3-3
+decoder.upsamples.#.upsamples.0.shortcut.weight F16 256x512x1x1x1 3-3
+decoder.upsamples.#.upsamples.1.residual.0.gamma F16 256x1x1x1 3-3
+decoder.upsamples.#.upsamples.1.residual.2.bias F16 256 3-3
+decoder.upsamples.#.upsamples.1.residual.2.weight F16 256x256x3x3x3 3-3
+decoder.upsamples.#.upsamples.1.residual.3.gamma F16 256x1x1x1 3-3
+decoder.upsamples.#.upsamples.1.residual.6.bias F16 256 3-3
+decoder.upsamples.#.upsamples.1.residual.6.weight F16 256x256x3x3x3 3-3
+decoder.upsamples.#.upsamples.2.residual.0.gamma F16 256x1x1x1 3-3
+decoder.upsamples.#.upsamples.2.residual.2.bias F16 256 3-3
+decoder.upsamples.#.upsamples.2.residual.2.weight F16 256x256x3x3x3 3-3
+decoder.upsamples.#.upsamples.2.residual.3.gamma F16 256x1x1x1 3-3
+decoder.upsamples.#.upsamples.2.residual.6.bias F16 256 3-3
+decoder.upsamples.#.upsamples.2.residual.6.weight F16 256x256x3x3x3 3-3
+encoder.conv1.bias F16 160
+encoder.conv1.weight F16 160x12x3x3x3
+encoder.downsamples.#.downsamples.0.residual.0.gamma F16 160x1x1x1 0-1
+encoder.downsamples.#.downsamples.0.residual.2.bias F16 160 0-0
+encoder.downsamples.#.downsamples.0.residual.2.weight F16 160x160x3x3x3 0-0
+encoder.downsamples.#.downsamples.0.residual.3.gamma F16 160x1x1x1 0-0
+encoder.downsamples.#.downsamples.0.residual.6.bias F16 160 0-0
+encoder.downsamples.#.downsamples.0.residual.6.weight F16 160x160x3x3x3 0-0
+encoder.downsamples.#.downsamples.1.residual.0.gamma F16 160x1x1x1 0-0
+encoder.downsamples.#.downsamples.1.residual.2.bias F16 160 0-0
+encoder.downsamples.#.downsamples.1.residual.2.weight F16 160x160x3x3x3 0-0
+encoder.downsamples.#.downsamples.1.residual.3.gamma F16 160x1x1x1 0-0
+encoder.downsamples.#.downsamples.1.residual.6.bias F16 160 0-0
+encoder.downsamples.#.downsamples.1.residual.6.weight F16 160x160x3x3x3 0-0
+encoder.downsamples.#.downsamples.2.resample.1.bias F16 160 0-0
+encoder.downsamples.#.downsamples.2.resample.1.weight F16 160x160x3x3 0-0
+encoder.downsamples.#.downsamples.0.residual.2.bias F16 320 1-1
+encoder.downsamples.#.downsamples.0.residual.2.weight F16 320x160x3x3x3 1-1
+encoder.downsamples.#.downsamples.0.residual.3.gamma F16 320x1x1x1 1-1
+encoder.downsamples.#.downsamples.0.residual.6.bias F16 320 1-1
+encoder.downsamples.#.downsamples.0.residual.6.weight F16 320x320x3x3x3 1-1
+encoder.downsamples.#.downsamples.0.shortcut.bias F16 320 1-1
+encoder.downsamples.#.downsamples.0.shortcut.weight F16 320x160x1x1x1 1-1
+encoder.downsamples.#.downsamples.1.residual.0.gamma F16 320x1x1x1 1-1
+encoder.downsamples.#.downsamples.1.residual.2.bias F16 320 1-1
+encoder.downsamples.#.downsamples.1.residual.2.weight F16 320x320x3x3x3 1-1
+encoder.downsamples.#.downsamples.1.residual.3.gamma F16 320x1x1x1 1-1
+encoder.downsamples.#.downsamples.1.residual.6.bias F16 320 1-1
+encoder.downsamples.#.downsamples.1.residual.6.weight F16 320x320x3x3x3 1-1
+encoder.downsamples.#.downsamples.2.resample.1.bias F16 320 1-1
+encoder.downsamples.#.downsamples.2.resample.1.weight F16 320x320x3x3 1-1
+encoder.downsamples.#.downsamples.2.time_conv.bias F16 320 1-1
+encoder.downsamples.#.downsamples.2.time_conv.weight F16 320x320x3x1x1 1-1
+encoder.downsamples.#.downsamples.0.residual.0.gamma F16 320x1x1x1 2-2
+encoder.downsamples.#.downsamples.0.residual.2.bias F16 640 2-3
+encoder.downsamples.#.downsamples.0.residual.2.weight F16 640x320x3x3x3 2-2
+encoder.downsamples.#.downsamples.0.residual.3.gamma F16 640x1x1x1 2-3
+encoder.downsamples.#.downsamples.0.residual.6.bias F16 640 2-3
+encoder.downsamples.#.downsamples.0.residual.6.weight F16 640x640x3x3x3 2-3
+encoder.downsamples.#.downsamples.0.shortcut.bias F16 640 2-2
+encoder.downsamples.#.downsamples.0.shortcut.weight F16 640x320x1x1x1 2-2
+encoder.downsamples.#.downsamples.1.residual.0.gamma F16 640x1x1x1 2-3
+encoder.downsamples.#.downsamples.1.residual.2.bias F16 640 2-3
+encoder.downsamples.#.downsamples.1.residual.2.weight F16 640x640x3x3x3 2-3
+encoder.downsamples.#.downsamples.1.residual.3.gamma F16 640x1x1x1 2-3
+encoder.downsamples.#.downsamples.1.residual.6.bias F16 640 2-3
+encoder.downsamples.#.downsamples.1.residual.6.weight F16 640x640x3x3x3 2-3
+encoder.downsamples.#.downsamples.2.resample.1.bias F16 640 2-2
+encoder.downsamples.#.downsamples.2.resample.1.weight F16 640x640x3x3 2-2
+encoder.downsamples.#.downsamples.2.time_conv.bias F16 640 2-2
+encoder.downsamples.#.downsamples.2.time_conv.weight F16 640x640x3x1x1 2-2
+encoder.downsamples.#.downsamples.0.residual.0.gamma F16 640x1x1x1 3-3
+encoder.downsamples.#.downsamples.0.residual.2.weight F16 640x640x3x3x3 3-3
+encoder.head.#.gamma F16 640x1x1x1 0-0
+encoder.head.#.bias F16 96 2-2
+encoder.head.#.weight F16 96x640x3x3x3 2-2
+encoder.middle.#.residual.0.gamma F16 640x1x1x1 0-0,2-2
+encoder.middle.#.residual.2.bias F16 640 0-0,2-2
+encoder.middle.#.residual.2.weight F16 640x640x3x3x3 0-0,2-2
+encoder.middle.#.residual.3.gamma F16 640x1x1x1 0-0,2-2
+encoder.middle.#.residual.6.bias F16 640 0-0,2-2
+encoder.middle.#.residual.6.weight F16 640x640x3x3x3 0-0,2-2
+encoder.middle.#.norm.gamma F16 640x1x1 1-1
+encoder.middle.#.proj.bias F16 640 1-1
+encoder.middle.#.proj.weight F16 640x640x1x1 1-1
+encoder.middle.#.to_qkv.bias F16 1920 1-1
+encoder.middle.#.to_qkv.weight F16 1920x640x1x1 1-1
+= vae21 Comfy-Org/Wan_2.2_ComfyUI_Repackaged split_files/vae/wan_2.1_vae.safetensors
+conv1.bias BF16 32
+conv1.weight BF16 32x32x1x1x1
+conv2.bias BF16 16
+conv2.weight BF16 16x16x1x1x1
+decoder.conv1.bias BF16 384
+decoder.conv1.weight BF16 384x16x3x3x3
+decoder.head.#.gamma BF16 96x1x1x1 0-0
+decoder.head.#.bias BF16 3 2-2
+decoder.head.#.weight BF16 3x96x3x3x3 2-2
+decoder.middle.#.residual.0.gamma BF16 384x1x1x1 0-0,2-2
+decoder.middle.#.residual.2.bias BF16 384 0-0,2-2
+decoder.middle.#.residual.2.weight BF16 384x384x3x3x3 0-0,2-2
+decoder.middle.#.residual.3.gamma BF16 384x1x1x1 0-0,2-2
+decoder.middle.#.residual.6.bias BF16 384 0-0,2-2
+decoder.middle.#.residual.6.weight BF16 384x384x3x3x3 0-0,2-2
+decoder.middle.#.norm.gamma BF16 384x1x1 1-1
+decoder.middle.#.proj.bias BF16 384 1-1
+decoder.middle.#.proj.weight BF16 384x384x1x1 1-1
+decoder.middle.#.to_qkv.bias BF16 1152 1-1
+decoder.middle.#.to_qkv.weight BF16 1152x384x1x1 1-1
+decoder.upsamples.#.residual.0.gamma BF16 384x1x1x1 0-2,5-6
+decoder.upsamples.#.residual.2.bias BF16 384 0-2,4-6
+decoder.upsamples.#.residual.2.weight BF16 384x384x3x3x3 0-2,5-6
+decoder.upsamples.#.residual.3.gamma BF16 384x1x1x1 0-2,4-6
+decoder.upsamples.#.residual.6.bias BF16 384 0-2,4-6
+decoder.upsamples.#.residual.6.weight BF16 384x384x3x3x3 0-2,4-6
+decoder.upsamples.#.residual.0.gamma BF16 192x1x1x1 4-4,8-10
+decoder.upsamples.#.residual.2.bias BF16 192 8-10
+decoder.upsamples.#.residual.2.weight BF16 192x192x3x3x3 8-10
+decoder.upsamples.#.residual.3.gamma BF16 192x1x1x1 8-10
+decoder.upsamples.#.residual.6.bias BF16 192 8-10
+decoder.upsamples.#.residual.6.weight BF16 192x192x3x3x3 8-10
+decoder.upsamples.#.resample.1.bias BF16 96 11-11
+decoder.upsamples.#.resample.1.weight BF16 96x192x3x3 11-11
+decoder.upsamples.#.residual.0.gamma BF16 96x1x1x1 12-14
+decoder.upsamples.#.residual.2.bias BF16 96 12-14
+decoder.upsamples.#.residual.2.weight BF16 96x96x3x3x3 12-14
+decoder.upsamples.#.residual.3.gamma BF16 96x1x1x1 12-14
+decoder.upsamples.#.residual.6.bias BF16 96 12-14
+decoder.upsamples.#.residual.6.weight BF16 96x96x3x3x3 12-14
+decoder.upsamples.#.resample.1.bias BF16 192 3-3,7-7
+decoder.upsamples.#.resample.1.weight BF16 192x384x3x3 3-3,7-7
+decoder.upsamples.#.time_conv.bias BF16 768 3-3,7-7
+decoder.upsamples.#.time_conv.weight BF16 768x384x3x1x1 3-3,7-7
+decoder.upsamples.#.residual.2.weight BF16 384x192x3x3x3 4-4
+decoder.upsamples.#.shortcut.bias BF16 384 4-4
+decoder.upsamples.#.shortcut.weight BF16 384x192x1x1x1 4-4
+encoder.conv1.bias BF16 96
+encoder.conv1.weight BF16 96x3x3x3x3
+encoder.downsamples.#.residual.0.gamma BF16 96x1x1x1 0-1,3-3
+encoder.downsamples.#.residual.2.bias BF16 96 0-1
+encoder.downsamples.#.residual.2.weight BF16 96x96x3x3x3 0-1
+encoder.downsamples.#.residual.3.gamma BF16 96x1x1x1 0-1
+encoder.downsamples.#.residual.6.bias BF16 96 0-1
+encoder.downsamples.#.residual.6.weight BF16 96x96x3x3x3 0-1
+encoder.downsamples.#.residual.0.gamma BF16 384x1x1x1 7-7,9-10
+encoder.downsamples.#.residual.2.bias BF16 384 6-7,9-10
+encoder.downsamples.#.residual.2.weight BF16 384x384x3x3x3 7-7,9-10
+encoder.downsamples.#.residual.3.gamma BF16 384x1x1x1 6-7,9-10
+encoder.downsamples.#.residual.6.bias BF16 384 6-7,9-10
+encoder.downsamples.#.residual.6.weight BF16 384x384x3x3x3 6-7,9-10
+encoder.downsamples.#.resample.1.bias BF16 96 2-2
+encoder.downsamples.#.resample.1.weight BF16 96x96x3x3 2-2
+encoder.downsamples.#.residual.2.bias BF16 192 3-4
+encoder.downsamples.#.residual.2.weight BF16 192x96x3x3x3 3-3
+encoder.downsamples.#.residual.3.gamma BF16 192x1x1x1 3-4
+encoder.downsamples.#.residual.6.bias BF16 192 3-4
+encoder.downsamples.#.residual.6.weight BF16 192x192x3x3x3 3-4
+encoder.downsamples.#.shortcut.bias BF16 192 3-3
+encoder.downsamples.#.shortcut.weight BF16 192x96x1x1x1 3-3
+encoder.downsamples.#.residual.0.gamma BF16 192x1x1x1 4-4,6-6
+encoder.downsamples.#.residual.2.weight BF16 192x192x3x3x3 4-4
+encoder.downsamples.#.resample.1.bias BF16 192 5-5
+encoder.downsamples.#.resample.1.weight BF16 192x192x3x3 5-5
+encoder.downsamples.#.time_conv.bias BF16 192 5-5
+encoder.downsamples.#.time_conv.weight BF16 192x192x3x1x1 5-5
+encoder.downsamples.#.residual.2.weight BF16 384x192x3x3x3 6-6
+encoder.downsamples.#.shortcut.bias BF16 384 6-6
+encoder.downsamples.#.shortcut.weight BF16 384x192x1x1x1 6-6
+encoder.downsamples.#.resample.1.bias BF16 384 8-8
+encoder.downsamples.#.resample.1.weight BF16 384x384x3x3 8-8
+encoder.downsamples.#.time_conv.bias BF16 384 8-8
+encoder.downsamples.#.time_conv.weight BF16 384x384x3x1x1 8-8
+encoder.head.#.gamma BF16 384x1x1x1 0-0
+encoder.head.#.bias BF16 32 2-2
+encoder.head.#.weight BF16 32x384x3x3x3 2-2
+encoder.middle.#.residual.0.gamma BF16 384x1x1x1 0-0,2-2
+encoder.middle.#.residual.2.bias BF16 384 0-0,2-2
+encoder.middle.#.residual.2.weight BF16 384x384x3x3x3 0-0,2-2
+encoder.middle.#.residual.3.gamma BF16 384x1x1x1 0-0,2-2
+encoder.middle.#.residual.6.bias BF16 384 0-0,2-2
+encoder.middle.#.residual.6.weight BF16 384x384x3x3x3 0-0,2-2
+encoder.middle.#.norm.gamma BF16 384x1x1 1-1
+encoder.middle.#.proj.bias BF16 384 1-1
+encoder.middle.#.proj.weight BF16 384x384x1x1 1-1
+encoder.middle.#.to_qkv.bias BF16 1152 1-1
+encoder.middle.#.to_qkv.weight BF16 1152x384x1x1 1-1
+= dvae21 Wan-AI/Wan2.1-T2V-1.3B-Diffusers vae/diffusion_pytorch_model.safetensors
+decoder.conv_in.bias F32 384
+decoder.conv_in.weight F32 384x16x3x3x3
+decoder.conv_out.bias F32 3
+decoder.conv_out.weight F32 3x96x3x3x3
+decoder.mid_block.attentions.#.norm.gamma F32 384x1x1 0-0
+decoder.mid_block.attentions.#.proj.bias F32 384 0-0
+decoder.mid_block.attentions.#.proj.weight F32 384x384x1x1 0-0
+decoder.mid_block.attentions.#.to_qkv.bias F32 1152 0-0
+decoder.mid_block.attentions.#.to_qkv.weight F32 1152x384x1x1 0-0
+decoder.mid_block.resnets.#.conv1.bias F32 384 0-1
+decoder.mid_block.resnets.#.conv1.weight F32 384x384x3x3x3 0-1
+decoder.mid_block.resnets.#.conv2.bias F32 384 0-1
+decoder.mid_block.resnets.#.conv2.weight F32 384x384x3x3x3 0-1
+decoder.mid_block.resnets.#.norm1.gamma F32 384x1x1x1 0-1
+decoder.mid_block.resnets.#.norm2.gamma F32 384x1x1x1 0-1
+decoder.norm_out.gamma F32 96x1x1x1
+decoder.up_blocks.#.resnets.0.conv1.bias F32 384 0-1
+decoder.up_blocks.#.resnets.0.conv1.weight F32 384x384x3x3x3 0-0
+decoder.up_blocks.#.resnets.0.conv2.bias F32 384 0-1
+decoder.up_blocks.#.resnets.0.conv2.weight F32 384x384x3x3x3 0-1
+decoder.up_blocks.#.resnets.0.norm1.gamma F32 384x1x1x1 0-0
+decoder.up_blocks.#.resnets.0.norm2.gamma F32 384x1x1x1 0-1
+decoder.up_blocks.#.resnets.1.conv1.bias F32 384 0-1
+decoder.up_blocks.#.resnets.1.conv1.weight F32 384x384x3x3x3 0-1
+decoder.up_blocks.#.resnets.1.conv2.bias F32 384 0-1
+decoder.up_blocks.#.resnets.1.conv2.weight F32 384x384x3x3x3 0-1
+decoder.up_blocks.#.resnets.1.norm1.gamma F32 384x1x1x1 0-1
+decoder.up_blocks.#.resnets.1.norm2.gamma F32 384x1x1x1 0-1
+decoder.up_blocks.#.resnets.2.conv1.bias F32 384 0-1
+decoder.up_blocks.#.resnets.2.conv1.weight F32 384x384x3x3x3 0-1
+decoder.up_blocks.#.resnets.2.conv2.bias F32 384 0-1
+decoder.up_blocks.#.resnets.2.conv2.weight F32 384x384x3x3x3 0-1
+decoder.up_blocks.#.resnets.2.norm1.gamma F32 384x1x1x1 0-1
+decoder.up_blocks.#.resnets.2.norm2.gamma F32 384x1x1x1 0-1
+decoder.up_blocks.#.upsamplers.0.resample.1.bias F32 192 0-1
+decoder.up_blocks.#.upsamplers.0.resample.1.weight F32 192x384x3x3 0-1
+decoder.up_blocks.#.upsamplers.0.time_conv.bias F32 768 0-1
+decoder.up_blocks.#.upsamplers.0.time_conv.weight F32 768x384x3x1x1 0-1
+decoder.up_blocks.#.resnets.0.conv1.weight F32 384x192x3x3x3 1-1
+decoder.up_blocks.#.resnets.0.conv_shortcut.bias F32 384 1-1
+decoder.up_blocks.#.resnets.0.conv_shortcut.weight F32 384x192x1x1x1 1-1
+decoder.up_blocks.#.resnets.0.norm1.gamma F32 192x1x1x1 1-2
+decoder.up_blocks.#.resnets.0.conv1.bias F32 192 2-2
+decoder.up_blocks.#.resnets.0.conv1.weight F32 192x192x3x3x3 2-2
+decoder.up_blocks.#.resnets.0.conv2.bias F32 192 2-2
+decoder.up_blocks.#.resnets.0.conv2.weight F32 192x192x3x3x3 2-2
+decoder.up_blocks.#.resnets.0.norm2.gamma F32 192x1x1x1 2-2
+decoder.up_blocks.#.resnets.1.conv1.bias F32 192 2-2
+decoder.up_blocks.#.resnets.1.conv1.weight F32 192x192x3x3x3 2-2
+decoder.up_blocks.#.resnets.1.conv2.bias F32 192 2-2
+decoder.up_blocks.#.resnets.1.conv2.weight F32 192x192x3x3x3 2-2
+decoder.up_blocks.#.resnets.1.norm1.gamma F32 192x1x1x1 2-2
+decoder.up_blocks.#.resnets.1.norm2.gamma F32 192x1x1x1 2-2
+decoder.up_blocks.#.resnets.2.conv1.bias F32 192 2-2
+decoder.up_blocks.#.resnets.2.conv1.weight F32 192x192x3x3x3 2-2
+decoder.up_blocks.#.resnets.2.conv2.bias F32 192 2-2
+decoder.up_blocks.#.resnets.2.conv2.weight F32 192x192x3x3x3 2-2
+decoder.up_blocks.#.resnets.2.norm1.gamma F32 192x1x1x1 2-2
+decoder.up_blocks.#.resnets.2.norm2.gamma F32 192x1x1x1 2-2
+decoder.up_blocks.#.upsamplers.0.resample.1.bias F32 96 2-2
+decoder.up_blocks.#.upsamplers.0.resample.1.weight F32 96x192x3x3 2-2
+decoder.up_blocks.#.resnets.0.conv1.bias F32 96 3-3
+decoder.up_blocks.#.resnets.0.conv1.weight F32 96x96x3x3x3 3-3
+decoder.up_blocks.#.resnets.0.conv2.bias F32 96 3-3
+decoder.up_blocks.#.resnets.0.conv2.weight F32 96x96x3x3x3 3-3
+decoder.up_blocks.#.resnets.0.norm1.gamma F32 96x1x1x1 3-3
+decoder.up_blocks.#.resnets.0.norm2.gamma F32 96x1x1x1 3-3
+decoder.up_blocks.#.resnets.1.conv1.bias F32 96 3-3
+decoder.up_blocks.#.resnets.1.conv1.weight F32 96x96x3x3x3 3-3
+decoder.up_blocks.#.resnets.1.conv2.bias F32 96 3-3
+decoder.up_blocks.#.resnets.1.conv2.weight F32 96x96x3x3x3 3-3
+decoder.up_blocks.#.resnets.1.norm1.gamma F32 96x1x1x1 3-3
+decoder.up_blocks.#.resnets.1.norm2.gamma F32 96x1x1x1 3-3
+decoder.up_blocks.#.resnets.2.conv1.bias F32 96 3-3
+decoder.up_blocks.#.resnets.2.conv1.weight F32 96x96x3x3x3 3-3
+decoder.up_blocks.#.resnets.2.conv2.bias F32 96 3-3
+decoder.up_blocks.#.resnets.2.conv2.weight F32 96x96x3x3x3 3-3
+decoder.up_blocks.#.resnets.2.norm1.gamma F32 96x1x1x1 3-3
+decoder.up_blocks.#.resnets.2.norm2.gamma F32 96x1x1x1 3-3
+encoder.conv_in.bias F32 96
+encoder.conv_in.weight F32 96x3x3x3x3
+encoder.conv_out.bias F32 32
+encoder.conv_out.weight F32 32x384x3x3x3
+encoder.down_blocks.#.conv1.bias F32 96 0-1
+encoder.down_blocks.#.conv1.weight F32 96x96x3x3x3 0-1
+encoder.down_blocks.#.conv2.bias F32 96 0-1
+encoder.down_blocks.#.conv2.weight F32 96x96x3x3x3 0-1
+encoder.down_blocks.#.norm1.gamma F32 96x1x1x1 0-1,3-3
+encoder.down_blocks.#.norm2.gamma F32 96x1x1x1 0-1
+encoder.down_blocks.#.conv1.bias F32 384 6-7,9-10
+encoder.down_blocks.#.conv1.weight F32 384x384x3x3x3 7-7,9-10
+encoder.down_blocks.#.conv2.bias F32 384 6-7,9-10
+encoder.down_blocks.#.conv2.weight F32 384x384x3x3x3 6-7,9-10
+encoder.down_blocks.#.norm1.gamma F32 384x1x1x1 7-7,9-10
+encoder.down_blocks.#.norm2.gamma F32 384x1x1x1 6-7,9-10
+encoder.down_blocks.#.resample.1.bias F32 96 2-2
+encoder.down_blocks.#.resample.1.weight F32 96x96x3x3 2-2
+encoder.down_blocks.#.conv1.bias F32 192 3-4
+encoder.down_blocks.#.conv1.weight F32 192x96x3x3x3 3-3
+encoder.down_blocks.#.conv2.bias F32 192 3-4
+encoder.down_blocks.#.conv2.weight F32 192x192x3x3x3 3-4
+encoder.down_blocks.#.conv_shortcut.bias F32 192 3-3
+encoder.down_blocks.#.conv_shortcut.weight F32 192x96x1x1x1 3-3
+encoder.down_blocks.#.norm2.gamma F32 192x1x1x1 3-4
+encoder.down_blocks.#.conv1.weight F32 192x192x3x3x3 4-4
+encoder.down_blocks.#.norm1.gamma F32 192x1x1x1 4-4,6-6
+encoder.down_blocks.#.resample.1.bias F32 192 5-5
+encoder.down_blocks.#.resample.1.weight F32 192x192x3x3 5-5
+encoder.down_blocks.#.time_conv.bias F32 192 5-5
+encoder.down_blocks.#.time_conv.weight F32 192x192x3x1x1 5-5
+encoder.down_blocks.#.conv1.weight F32 384x192x3x3x3 6-6
+encoder.down_blocks.#.conv_shortcut.bias F32 384 6-6
+encoder.down_blocks.#.conv_shortcut.weight F32 384x192x1x1x1 6-6
+encoder.down_blocks.#.resample.1.bias F32 384 8-8
+encoder.down_blocks.#.resample.1.weight F32 384x384x3x3 8-8
+encoder.down_blocks.#.time_conv.bias F32 384 8-8
+encoder.down_blocks.#.time_conv.weight F32 384x384x3x1x1 8-8
+encoder.mid_block.attentions.#.norm.gamma F32 384x1x1 0-0
+encoder.mid_block.attentions.#.proj.bias F32 384 0-0
+encoder.mid_block.attentions.#.proj.weight F32 384x384x1x1 0-0
+encoder.mid_block.attentions.#.to_qkv.bias F32 1152 0-0
+encoder.mid_block.attentions.#.to_qkv.weight F32 1152x384x1x1 0-0
+encoder.mid_block.resnets.#.conv1.bias F32 384 0-1
+encoder.mid_block.resnets.#.conv1.weight F32 384x384x3x3x3 0-1
+encoder.mid_block.resnets.#.conv2.bias F32 384 0-1
+encoder.mid_block.resnets.#.conv2.weight F32 384x384x3x3x3 0-1
+encoder.mid_block.resnets.#.norm1.gamma F32 384x1x1x1 0-1
+encoder.mid_block.resnets.#.norm2.gamma F32 384x1x1x1 0-1
+encoder.norm_out.gamma F32 384x1x1x1
+post_quant_conv.bias F32 16
+post_quant_conv.weight F32 16x16x1x1x1
+quant_conv.bias F32 32
+quant_conv.weight F32 32x32x1x1x1
+= dvae22 Wan-AI/Wan2.2-TI2V-5B-Diffusers vae/diffusion_pytorch_model.safetensors
+decoder.conv_in.bias F32 1024
+decoder.conv_in.weight F32 1024x48x3x3x3
+decoder.conv_out.bias F32 12
+decoder.conv_out.weight F32 12x256x3x3x3
+decoder.mid_block.attentions.#.norm.gamma F32 1024x1x1 0-0
+decoder.mid_block.attentions.#.proj.bias F32 1024 0-0
+decoder.mid_block.attentions.#.proj.weight F32 1024x1024x1x1 0-0
+decoder.mid_block.attentions.#.to_qkv.bias F32 3072 0-0
+decoder.mid_block.attentions.#.to_qkv.weight F32 3072x1024x1x1 0-0
+decoder.mid_block.resnets.#.conv1.bias F32 1024 0-1
+decoder.mid_block.resnets.#.conv1.weight F32 1024x1024x3x3x3 0-1
+decoder.mid_block.resnets.#.conv2.bias F32 1024 0-1
+decoder.mid_block.resnets.#.conv2.weight F32 1024x1024x3x3x3 0-1
+decoder.mid_block.resnets.#.norm1.gamma F32 1024x1x1x1 0-1
+decoder.mid_block.resnets.#.norm2.gamma F32 1024x1x1x1 0-1
+decoder.norm_out.gamma F32 256x1x1x1
+decoder.up_blocks.#.resnets.0.conv1.bias F32 1024 0-1
+decoder.up_blocks.#.resnets.0.conv1.weight F32 1024x1024x3x3x3 0-1
+decoder.up_blocks.#.resnets.0.conv2.bias F32 1024 0-1
+decoder.up_blocks.#.resnets.0.conv2.weight F32 1024x1024x3x3x3 0-1
+decoder.up_blocks.#.resnets.0.norm1.gamma F32 1024x1x1x1 0-2
+decoder.up_blocks.#.resnets.0.norm2.gamma F32 1024x1x1x1 0-1
+decoder.up_blocks.#.resnets.1.conv1.bias F32 1024 0-1
+decoder.up_blocks.#.resnets.1.conv1.weight F32 1024x1024x3x3x3 0-1
+decoder.up_blocks.#.resnets.1.conv2.bias F32 1024 0-1
+decoder.up_blocks.#.resnets.1.conv2.weight F32 1024x1024x3x3x3 0-1
+decoder.up_blocks.#.resnets.1.norm1.gamma F32 1024x1x1x1 0-1
+decoder.up_blocks.#.resnets.1.norm2.gamma F32 1024x1x1x1 0-1
+decoder.up_blocks.#.resnets.2.conv1.bias F32 1024 0-1
+decoder.up_blocks.#.resnets.2.conv1.weight F32 1024x1024x3x3x3 0-1
+decoder.up_blocks.#.resnets.2.conv2.bias F32 1024 0-1
+decoder.up_blocks.#.resnets.2.conv2.weight F32 1024x1024x3x3x3 0-1
+decoder.up_blocks.#.resnets.2.norm1.gamma F32 1024x1x1x1 0-1
+decoder.up_blocks.#.resnets.2.norm2.gamma F32 1024x1x1x1 0-1
+decoder.up_blocks.#.upsampler.resample.1.bias F32 1024 0-1
+decoder.up_blocks.#.upsampler.resample.1.weight F32 1024x1024x3x3 0-1
+decoder.up_blocks.#.upsampler.time_conv.bias F32 2048 0-1
+decoder.up_blocks.#.upsampler.time_conv.weight F32 2048x1024x3x1x1 0-1
+decoder.up_blocks.#.resnets.0.conv1.bias F32 512 2-2
+decoder.up_blocks.#.resnets.0.conv1.weight F32 512x1024x3x3x3 2-2
+decoder.up_blocks.#.resnets.0.conv2.bias F32 512 2-2
+decoder.up_blocks.#.resnets.0.conv2.weight F32 512x512x3x3x3 2-2
+decoder.up_blocks.#.resnets.0.conv_shortcut.bias F32 512 2-2
+decoder.up_blocks.#.resnets.0.conv_shortcut.weight F32 512x1024x1x1x1 2-2
+decoder.up_blocks.#.resnets.0.norm2.gamma F32 512x1x1x1 2-2
+decoder.up_blocks.#.resnets.1.conv1.bias F32 512 2-2
+decoder.up_blocks.#.resnets.1.conv1.weight F32 512x512x3x3x3 2-2
+decoder.up_blocks.#.resnets.1.conv2.bias F32 512 2-2
+decoder.up_blocks.#.resnets.1.conv2.weight F32 512x512x3x3x3 2-2
+decoder.up_blocks.#.resnets.1.norm1.gamma F32 512x1x1x1 2-2
+decoder.up_blocks.#.resnets.1.norm2.gamma F32 512x1x1x1 2-2
+decoder.up_blocks.#.resnets.2.conv1.bias F32 512 2-2
+decoder.up_blocks.#.resnets.2.conv1.weight F32 512x512x3x3x3 2-2
+decoder.up_blocks.#.resnets.2.conv2.bias F32 512 2-2
+decoder.up_blocks.#.resnets.2.conv2.weight F32 512x512x3x3x3 2-2
+decoder.up_blocks.#.resnets.2.norm1.gamma F32 512x1x1x1 2-2
+decoder.up_blocks.#.resnets.2.norm2.gamma F32 512x1x1x1 2-2
+decoder.up_blocks.#.upsampler.resample.1.bias F32 512 2-2
+decoder.up_blocks.#.upsampler.resample.1.weight F32 512x512x3x3 2-2
+decoder.up_blocks.#.resnets.0.conv1.bias F32 256 3-3
+decoder.up_blocks.#.resnets.0.conv1.weight F32 256x512x3x3x3 3-3
+decoder.up_blocks.#.resnets.0.conv2.bias F32 256 3-3
+decoder.up_blocks.#.resnets.0.conv2.weight F32 256x256x3x3x3 3-3
+decoder.up_blocks.#.resnets.0.conv_shortcut.bias F32 256 3-3
+decoder.up_blocks.#.resnets.0.conv_shortcut.weight F32 256x512x1x1x1 3-3
+decoder.up_blocks.#.resnets.0.norm1.gamma F32 512x1x1x1 3-3
+decoder.up_blocks.#.resnets.0.norm2.gamma F32 256x1x1x1 3-3
+decoder.up_blocks.#.resnets.1.conv1.bias F32 256 3-3
+decoder.up_blocks.#.resnets.1.conv1.weight F32 256x256x3x3x3 3-3
+decoder.up_blocks.#.resnets.1.conv2.bias F32 256 3-3
+decoder.up_blocks.#.resnets.1.conv2.weight F32 256x256x3x3x3 3-3
+decoder.up_blocks.#.resnets.1.norm1.gamma F32 256x1x1x1 3-3
+decoder.up_blocks.#.resnets.1.norm2.gamma F32 256x1x1x1 3-3
+decoder.up_blocks.#.resnets.2.conv1.bias F32 256 3-3
+decoder.up_blocks.#.resnets.2.conv1.weight F32 256x256x3x3x3 3-3
+decoder.up_blocks.#.resnets.2.conv2.bias F32 256 3-3
+decoder.up_blocks.#.resnets.2.conv2.weight F32 256x256x3x3x3 3-3
+decoder.up_blocks.#.resnets.2.norm1.gamma F32 256x1x1x1 3-3
+decoder.up_blocks.#.resnets.2.norm2.gamma F32 256x1x1x1 3-3
+encoder.conv_in.bias F32 160
+encoder.conv_in.weight F32 160x12x3x3x3
+encoder.conv_out.bias F32 96
+encoder.conv_out.weight F32 96x640x3x3x3
+encoder.down_blocks.#.downsampler.resample.1.bias F32 160 0-0
+encoder.down_blocks.#.downsampler.resample.1.weight F32 160x160x3x3 0-0
+encoder.down_blocks.#.resnets.0.conv1.bias F32 160 0-0
+encoder.down_blocks.#.resnets.0.conv1.weight F32 160x160x3x3x3 0-0
+encoder.down_blocks.#.resnets.0.conv2.bias F32 160 0-0
+encoder.down_blocks.#.resnets.0.conv2.weight F32 160x160x3x3x3 0-0
+encoder.down_blocks.#.resnets.0.norm1.gamma F32 160x1x1x1 0-1
+encoder.down_blocks.#.resnets.0.norm2.gamma F32 160x1x1x1 0-0
+encoder.down_blocks.#.resnets.1.conv1.bias F32 160 0-0
+encoder.down_blocks.#.resnets.1.conv1.weight F32 160x160x3x3x3 0-0
+encoder.down_blocks.#.resnets.1.conv2.bias F32 160 0-0
+encoder.down_blocks.#.resnets.1.conv2.weight F32 160x160x3x3x3 0-0
+encoder.down_blocks.#.resnets.1.norm1.gamma F32 160x1x1x1 0-0
+encoder.down_blocks.#.resnets.1.norm2.gamma F32 160x1x1x1 0-0
+encoder.down_blocks.#.downsampler.resample.1.bias F32 320 1-1
+encoder.down_blocks.#.downsampler.resample.1.weight F32 320x320x3x3 1-1
+encoder.down_blocks.#.downsampler.time_conv.bias F32 320 1-1
+encoder.down_blocks.#.downsampler.time_conv.weight F32 320x320x3x1x1 1-1
+encoder.down_blocks.#.resnets.0.conv1.bias F32 320 1-1
+encoder.down_blocks.#.resnets.0.conv1.weight F32 320x160x3x3x3 1-1
+encoder.down_blocks.#.resnets.0.conv2.bias F32 320 1-1
+encoder.down_blocks.#.resnets.0.conv2.weight F32 320x320x3x3x3 1-1
+encoder.down_blocks.#.resnets.0.conv_shortcut.bias F32 320 1-1
+encoder.down_blocks.#.resnets.0.conv_shortcut.weight F32 320x160x1x1x1 1-1
+encoder.down_blocks.#.resnets.0.norm2.gamma F32 320x1x1x1 1-1
+encoder.down_blocks.#.resnets.1.conv1.bias F32 320 1-1
+encoder.down_blocks.#.resnets.1.conv1.weight F32 320x320x3x3x3 1-1
+encoder.down_blocks.#.resnets.1.conv2.bias F32 320 1-1
+encoder.down_blocks.#.resnets.1.conv2.weight F32 320x320x3x3x3 1-1
+encoder.down_blocks.#.resnets.1.norm1.gamma F32 320x1x1x1 1-1
+encoder.down_blocks.#.resnets.1.norm2.gamma F32 320x1x1x1 1-1
+encoder.down_blocks.#.downsampler.resample.1.bias F32 640 2-2
+encoder.down_blocks.#.downsampler.resample.1.weight F32 640x640x3x3 2-2
+encoder.down_blocks.#.downsampler.time_conv.bias F32 640 2-2
+encoder.down_blocks.#.downsampler.time_conv.weight F32 640x640x3x1x1 2-2
+encoder.down_blocks.#.resnets.0.conv1.bias F32 640 2-3
+encoder.down_blocks.#.resnets.0.conv1.weight F32 640x320x3x3x3 2-2
+encoder.down_blocks.#.resnets.0.conv2.bias F32 640 2-3
+encoder.down_blocks.#.resnets.0.conv2.weight F32 640x640x3x3x3 2-3
+encoder.down_blocks.#.resnets.0.conv_shortcut.bias F32 640 2-2
+encoder.down_blocks.#.resnets.0.conv_shortcut.weight F32 640x320x1x1x1 2-2
+encoder.down_blocks.#.resnets.0.norm1.gamma F32 320x1x1x1 2-2
+encoder.down_blocks.#.resnets.0.norm2.gamma F32 640x1x1x1 2-3
+encoder.down_blocks.#.resnets.1.conv1.bias F32 640 2-3
+encoder.down_blocks.#.resnets.1.conv1.weight F32 640x640x3x3x3 2-3
+encoder.down_blocks.#.resnets.1.conv2.bias F32 640 2-3
+encoder.down_blocks.#.resnets.1.conv2.weight F32 640x640x3x3x3 2-3
+encoder.down_blocks.#.resnets.1.norm1.gamma F32 640x1x1x1 2-3
+encoder.down_blocks.#.resnets.1.norm2.gamma F32 640x1x1x1 2-3
+encoder.down_blocks.#.resnets.0.conv1.weight F32 640x640x3x3x3 3-3
+encoder.down_blocks.#.resnets.0.norm1.gamma F32 640x1x1x1 3-3
+encoder.mid_block.attentions.#.norm.gamma F32 640x1x1 0-0
+encoder.mid_block.attentions.#.proj.bias F32 640 0-0
+encoder.mid_block.attentions.#.proj.weight F32 640x640x1x1 0-0
+encoder.mid_block.attentions.#.to_qkv.bias F32 1920 0-0
+encoder.mid_block.attentions.#.to_qkv.weight F32 1920x640x1x1 0-0
+encoder.mid_block.resnets.#.conv1.bias F32 640 0-1
+encoder.mid_block.resnets.#.conv1.weight F32 640x640x3x3x3 0-1
+encoder.mid_block.resnets.#.conv2.bias F32 640 0-1
+encoder.mid_block.resnets.#.conv2.weight F32 640x640x3x3x3 0-1
+encoder.mid_block.resnets.#.norm1.gamma F32 640x1x1x1 0-1
+encoder.mid_block.resnets.#.norm2.gamma F32 640x1x1x1 0-1
+encoder.norm_out.gamma F32 640x1x1x1
+post_quant_conv.bias F32 48
+post_quant_conv.weight F32 48x48x1x1x1
+quant_conv.bias F32 96
+quant_conv.weight F32 96x96x1x1x1
+= d13a Wan-AI/Wan2.1-T2V-1.3B-Diffusers transformer/diffusion_pytorch_model-00001-of-00002.safetensors
+blocks.#.attn1.norm_k.weight F32 1536 0-26
+blocks.#.attn1.norm_q.weight F32 1536 0-26
+blocks.#.attn1.to_k.bias F32 1536 0-26
+blocks.#.attn1.to_k.weight F32 1536x1536 0-26
+blocks.#.attn1.to_out.0.bias F32 1536 0-26
+blocks.#.attn1.to_out.0.weight F32 1536x1536 0-26
+blocks.#.attn1.to_q.bias F32 1536 0-26
+blocks.#.attn1.to_q.weight F32 1536x1536 0-26
+blocks.#.attn1.to_v.bias F32 1536 0-26
+blocks.#.attn1.to_v.weight F32 1536x1536 0-26
+blocks.#.attn2.norm_k.weight F32 1536 0-26
+blocks.#.attn2.norm_q.weight F32 1536 0-26
+blocks.#.attn2.to_k.bias F32 1536 0-26
+blocks.#.attn2.to_k.weight F32 1536x1536 0-26
+blocks.#.attn2.to_out.0.bias F32 1536 0-25
+blocks.#.attn2.to_out.0.weight F32 1536x1536 0-25
+blocks.#.attn2.to_q.bias F32 1536 0-26
+blocks.#.attn2.to_q.weight F32 1536x1536 0-26
+blocks.#.attn2.to_v.bias F32 1536 0-26
+blocks.#.attn2.to_v.weight F32 1536x1536 0-26
+blocks.#.ffn.net.0.proj.bias F32 8960 0-25
+blocks.#.ffn.net.0.proj.weight F32 8960x1536 0-25
+blocks.#.ffn.net.2.bias F32 1536 0-25
+blocks.#.ffn.net.2.weight F32 1536x8960 0-25
+blocks.#.norm2.bias F32 1536 0-25
+blocks.#.norm2.weight F32 1536 0-25
+blocks.#.scale_shift_table F32 1x6x1536 0-26
+condition_embedder.text_embedder.linear_1.bias F32 1536
+condition_embedder.text_embedder.linear_1.weight F32 1536x4096
+condition_embedder.text_embedder.linear_2.bias F32 1536
+condition_embedder.text_embedder.linear_2.weight F32 1536x1536
+condition_embedder.time_embedder.linear_1.bias F32 1536
+condition_embedder.time_embedder.linear_1.weight F32 1536x256
+condition_embedder.time_embedder.linear_2.bias F32 1536
+condition_embedder.time_embedder.linear_2.weight F32 1536x1536
+condition_embedder.time_proj.bias F32 9216
+condition_embedder.time_proj.weight F32 9216x1536
+patch_embedding.bias F32 1536
+patch_embedding.weight F32 1536x16x1x2x2
+scale_shift_table F32 1x2x1536
+= d13b Wan-AI/Wan2.1-T2V-1.3B-Diffusers transformer/diffusion_pytorch_model-00002-of-00002.safetensors
+blocks.#.attn2.to_out.0.bias F32 1536 26-29
+blocks.#.attn2.to_out.0.weight F32 1536x1536 26-29
+blocks.#.ffn.net.0.proj.bias F32 8960 26-29
+blocks.#.ffn.net.0.proj.weight F32 8960x1536 26-29
+blocks.#.ffn.net.2.bias F32 1536 26-29
+blocks.#.ffn.net.2.weight F32 1536x8960 26-29
+blocks.#.norm2.bias F32 1536 26-29
+blocks.#.norm2.weight F32 1536 26-29
+blocks.#.attn1.norm_k.weight F32 1536 27-29
+blocks.#.attn1.norm_q.weight F32 1536 27-29
+blocks.#.attn1.to_k.bias F32 1536 27-29
+blocks.#.attn1.to_k.weight F32 1536x1536 27-29
+blocks.#.attn1.to_out.0.bias F32 1536 27-29
+blocks.#.attn1.to_out.0.weight F32 1536x1536 27-29
+blocks.#.attn1.to_q.bias F32 1536 27-29
+blocks.#.attn1.to_q.weight F32 1536x1536 27-29
+blocks.#.attn1.to_v.bias F32 1536 27-29
+blocks.#.attn1.to_v.weight F32 1536x1536 27-29
+blocks.#.attn2.norm_k.weight F32 1536 27-29
+blocks.#.attn2.norm_q.weight F32 1536 27-29
+blocks.#.attn2.to_k.bias F32 1536 27-29
+blocks.#.attn2.to_k.weight F32 1536x1536 27-29
+blocks.#.attn2.to_q.bias F32 1536 27-29
+blocks.#.attn2.to_q.weight F32 1536x1536 27-29
+blocks.#.attn2.to_v.bias F32 1536 27-29
+blocks.#.attn2.to_v.weight F32 1536x1536 27-29
+blocks.#.scale_shift_table F32 1x6x1536 27-29
+proj_out.bias F32 64
+proj_out.weight F32 64x1536
+= g13q4 samuelchristlie/Wan2.1-T2V-1.3B-GGUF Wan2.1-T2V-1.3B-Q4_K_M.gguf
+blocks.#.cross_attn.k.bias F32 1536 0-29
+blocks.#.cross_attn.k.weight Q4_K 1536x1536 0-29
+blocks.#.cross_attn.norm_k.weight F32 1536 0-29
+blocks.#.cross_attn.norm_q.weight F32 1536 0-29
+blocks.#.cross_attn.o.bias F32 1536 0-29
+blocks.#.cross_attn.o.weight Q4_K 1536x1536 0-29
+blocks.#.cross_attn.q.bias F32 1536 0-29
+blocks.#.cross_attn.q.weight Q4_K 1536x1536 0-29
+blocks.#.cross_attn.v.bias F32 1536 0-29
+blocks.#.cross_attn.v.weight Q6_K 1536x1536 0-29
+blocks.#.ffn.0.bias F32 8960 0-29
+blocks.#.ffn.0.weight Q4_K 8960x1536 0-29
+blocks.#.ffn.2.bias F32 1536 0-29
+blocks.#.ffn.2.weight Q6_K 1536x8960 0-29
+blocks.#.modulation F32 1x6x1536 0-29
+blocks.#.norm3.bias F32 1536 0-29
+blocks.#.norm3.weight F32 1536 0-29
+blocks.#.self_attn.k.bias F32 1536 0-29
+blocks.#.self_attn.k.weight Q4_K 1536x1536 0-29
+blocks.#.self_attn.norm_k.weight F32 1536 0-29
+blocks.#.self_attn.norm_q.weight F32 1536 0-29
+blocks.#.self_attn.o.bias F32 1536 0-29
+blocks.#.self_attn.o.weight Q4_K 1536x1536 0-29
+blocks.#.self_attn.q.bias F32 1536 0-29
+blocks.#.self_attn.q.weight Q4_K 1536x1536 0-29
+blocks.#.self_attn.v.bias F32 1536 0-29
+blocks.#.self_attn.v.weight Q6_K 1536x1536 0-29
+head.head.bias F32 64
+head.head.weight F16 64x1536
+head.modulation F32 1x2x1536
+patch_embedding.bias F32 1536
+patch_embedding.weight F32 1536x16x1x2x2
+text_embedding.#.bias F32 1536 0-0,2-2
+text_embedding.#.weight F16 1536x4096 0-0
+text_embedding.#.weight F16 1536x1536 2-2
+time_embedding.#.bias F32 1536 0-0,2-2
+time_embedding.#.weight F16 1536x256 0-0
+time_embedding.#.weight F16 1536x1536 2-2
+time_projection.#.bias F32 9216 1-1
+time_projection.#.weight F16 9216x1536 1-1
+= g13q8 samuelchristlie/Wan2.1-T2V-1.3B-GGUF Wan2.1-T2V-1.3B-Q8_0.gguf
+blocks.#.cross_attn.k.bias F32 1536 0-29
+blocks.#.cross_attn.k.weight Q8_0 1536x1536 0-29
+blocks.#.cross_attn.norm_k.weight F32 1536 0-29
+blocks.#.cross_attn.norm_q.weight F32 1536 0-29
+blocks.#.cross_attn.o.bias F32 1536 0-29
+blocks.#.cross_attn.o.weight Q8_0 1536x1536 0-29
+blocks.#.cross_attn.q.bias F32 1536 0-29
+blocks.#.cross_attn.q.weight Q8_0 1536x1536 0-29
+blocks.#.cross_attn.v.bias F32 1536 0-29
+blocks.#.cross_attn.v.weight Q8_0 1536x1536 0-29
+blocks.#.ffn.0.bias F32 8960 0-29
+blocks.#.ffn.0.weight Q8_0 8960x1536 0-29
+blocks.#.ffn.2.bias F32 1536 0-29
+blocks.#.ffn.2.weight Q8_0 1536x8960 0-29
+blocks.#.modulation F32 1x6x1536 0-29
+blocks.#.norm3.bias F32 1536 0-29
+blocks.#.norm3.weight F32 1536 0-29
+blocks.#.self_attn.k.bias F32 1536 0-29
+blocks.#.self_attn.k.weight Q8_0 1536x1536 0-29
+blocks.#.self_attn.norm_k.weight F32 1536 0-29
+blocks.#.self_attn.norm_q.weight F32 1536 0-29
+blocks.#.self_attn.o.bias F32 1536 0-29
+blocks.#.self_attn.o.weight Q8_0 1536x1536 0-29
+blocks.#.self_attn.q.bias F32 1536 0-29
+blocks.#.self_attn.q.weight Q8_0 1536x1536 0-29
+blocks.#.self_attn.v.bias F32 1536 0-29
+blocks.#.self_attn.v.weight Q8_0 1536x1536 0-29
+head.head.bias F32 64
+head.head.weight F16 64x1536
+head.modulation F32 1x2x1536
+patch_embedding.bias F32 1536
+patch_embedding.weight F32 1536x16x1x2x2
+text_embedding.#.bias F32 1536 0-0,2-2
+text_embedding.#.weight F16 1536x4096 0-0
+text_embedding.#.weight F16 1536x1536 2-2
+time_embedding.#.bias F32 1536 0-0,2-2
+time_embedding.#.weight F16 1536x256 0-0
+time_embedding.#.weight F16 1536x1536 2-2
+time_projection.#.bias F32 9216 1-1
+time_projection.#.weight F16 9216x1536 1-1
+= g5q2 QuantStack/Wan2.2-TI2V-5B-GGUF Wan2.2-TI2V-5B-Q2_K.gguf
+blocks.#.cross_attn.k.bias F16 3072 0-29
+blocks.#.cross_attn.k.weight Q2_K 3072x3072 0-29
+blocks.#.cross_attn.norm_k.weight F16 3072 0-29
+blocks.#.cross_attn.norm_q.weight F16 3072 0-29
+blocks.#.cross_attn.o.bias F16 3072 0-29
+blocks.#.cross_attn.o.weight Q2_K 3072x3072 0-29
+blocks.#.cross_attn.q.bias F16 3072 0-29
+blocks.#.cross_attn.q.weight Q2_K 3072x3072 0-29
+blocks.#.cross_attn.v.bias F16 3072 0-29
+blocks.#.cross_attn.v.weight Q3_K 3072x3072 0-29
+blocks.#.ffn.0.bias F16 14336 0-29
+blocks.#.ffn.0.weight Q2_K 14336x3072 0-29
+blocks.#.ffn.2.bias F16 3072 0-29
+blocks.#.ffn.2.weight Q2_K 3072x14336 0-29
+blocks.#.modulation F16 1x6x3072 0-29
+blocks.#.norm3.bias F16 3072 0-29
+blocks.#.norm3.weight F16 3072 0-29
+blocks.#.self_attn.k.bias F16 3072 0-29
+blocks.#.self_attn.k.weight Q2_K 3072x3072 0-29
+blocks.#.self_attn.norm_k.weight F16 3072 0-29
+blocks.#.self_attn.norm_q.weight F16 3072 0-29
+blocks.#.self_attn.o.bias F16 3072 0-29
+blocks.#.self_attn.o.weight Q2_K 3072x3072 0-29
+blocks.#.self_attn.q.bias F16 3072 0-29
+blocks.#.self_attn.q.weight Q2_K 3072x3072 0-29
+blocks.#.self_attn.v.bias F16 3072 0-29
+blocks.#.self_attn.v.weight Q3_K 3072x3072 0-29
+head.head.bias F16 192
+head.head.weight F16 192x3072
+head.modulation F16 1x2x3072
+patch_embedding.bias F16 3072
+patch_embedding.weight F32 3072x48x1x2x2
+text_embedding.#.bias F16 3072 0-0,2-2
+text_embedding.#.weight F16 3072x4096 0-0
+text_embedding.#.weight F16 3072x3072 2-2
+time_embedding.#.bias F16 3072 0-0,2-2
+time_embedding.#.weight F16 3072x256 0-0
+time_embedding.#.weight F16 3072x3072 2-2
+time_projection.#.bias F16 18432 1-1
+time_projection.#.weight F16 18432x3072 1-1
+= g5q4 QuantStack/Wan2.2-TI2V-5B-GGUF Wan2.2-TI2V-5B-Q4_K_S.gguf
+blocks.#.cross_attn.k.bias F16 3072 0-29
+blocks.#.cross_attn.k.weight Q4_K 3072x3072 0-29
+blocks.#.cross_attn.norm_k.weight F16 3072 0-29
+blocks.#.cross_attn.norm_q.weight F16 3072 0-29
+blocks.#.cross_attn.o.bias F16 3072 0-29
+blocks.#.cross_attn.o.weight Q4_K 3072x3072 0-29
+blocks.#.cross_attn.q.bias F16 3072 0-29
+blocks.#.cross_attn.q.weight Q4_K 3072x3072 0-29
+blocks.#.cross_attn.v.bias F16 3072 0-29
+blocks.#.cross_attn.v.weight Q5_K 3072x3072 0-1
+blocks.#.ffn.0.bias F16 14336 0-29
+blocks.#.ffn.0.weight Q4_K 14336x3072 0-29
+blocks.#.ffn.2.bias F16 3072 0-29
+blocks.#.ffn.2.weight Q5_K 3072x14336 0-29
+blocks.#.modulation F16 1x6x3072 0-29
+blocks.#.norm3.bias F16 3072 0-29
+blocks.#.norm3.weight F16 3072 0-29
+blocks.#.self_attn.k.bias F16 3072 0-29
+blocks.#.self_attn.k.weight Q4_K 3072x3072 0-29
+blocks.#.self_attn.norm_k.weight F16 3072 0-29
+blocks.#.self_attn.norm_q.weight F16 3072 0-29
+blocks.#.self_attn.o.bias F16 3072 0-29
+blocks.#.self_attn.o.weight Q4_K 3072x3072 0-29
+blocks.#.self_attn.q.bias F16 3072 0-29
+blocks.#.self_attn.q.weight Q4_K 3072x3072 0-29
+blocks.#.self_attn.v.bias F16 3072 0-29
+blocks.#.self_attn.v.weight Q5_K 3072x3072 0-1
+blocks.#.cross_attn.v.weight Q4_K 3072x3072 2-29
+blocks.#.self_attn.v.weight Q4_K 3072x3072 2-29
+head.head.bias F16 192
+head.head.weight F16 192x3072
+head.modulation F16 1x2x3072
+patch_embedding.bias F16 3072
+patch_embedding.weight F32 3072x48x1x2x2
+text_embedding.#.bias F16 3072 0-0,2-2
+text_embedding.#.weight F16 3072x4096 0-0
+text_embedding.#.weight F16 3072x3072 2-2
+time_embedding.#.bias F16 3072 0-0,2-2
+time_embedding.#.weight F16 3072x256 0-0
+time_embedding.#.weight F16 3072x3072 2-2
+time_projection.#.bias F16 18432 1-1
+time_projection.#.weight F16 18432x3072 1-1
+= g22hi QuantStack/Wan2.2-T2V-A14B-GGUF HighNoise/Wan2.2-T2V-A14B-HighNoise-Q4_K_M.gguf
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight Q6_K 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight Q4_K 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight Q6_K 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight Q6_K 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F32 5120x16x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= g22lo QuantStack/Wan2.2-T2V-A14B-GGUF LowNoise/Wan2.2-T2V-A14B-LowNoise-Q4_K_M.gguf
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight Q6_K 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight Q4_K 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight Q6_K 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight Q6_K 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F32 5120x16x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= g22ihi QuantStack/Wan2.2-I2V-A14B-GGUF HighNoise/Wan2.2-I2V-A14B-HighNoise-Q4_K_M.gguf
+blocks.#.cross_attn.k.bias F16 5120 0-39
+blocks.#.cross_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F16 5120 0-39
+blocks.#.cross_attn.norm_q.weight F16 5120 0-39
+blocks.#.cross_attn.o.bias F16 5120 0-39
+blocks.#.cross_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.q.bias F16 5120 0-39
+blocks.#.cross_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.v.bias F16 5120 0-39
+blocks.#.cross_attn.v.weight Q6_K 5120x5120 0-39
+blocks.#.ffn.0.bias F16 13824 0-39
+blocks.#.ffn.0.weight Q4_K 13824x5120 0-39
+blocks.#.ffn.2.bias F16 5120 0-39
+blocks.#.ffn.2.weight Q6_K 5120x13824 0-39
+blocks.#.modulation F16 1x6x5120 0-39
+blocks.#.norm3.bias F16 5120 0-39
+blocks.#.norm3.weight F16 5120 0-39
+blocks.#.self_attn.k.bias F16 5120 0-39
+blocks.#.self_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F16 5120 0-39
+blocks.#.self_attn.norm_q.weight F16 5120 0-39
+blocks.#.self_attn.o.bias F16 5120 0-39
+blocks.#.self_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.q.bias F16 5120 0-39
+blocks.#.self_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.v.bias F16 5120 0-39
+blocks.#.self_attn.v.weight Q6_K 5120x5120 0-39
+head.head.bias F16 64
+head.head.weight F16 64x5120
+head.modulation F16 1x2x5120
+patch_embedding.bias F16 5120
+patch_embedding.weight F32 5120x36x1x2x2
+text_embedding.#.bias F16 5120 0-0,2-2
+text_embedding.#.weight F16 5120x4096 0-0
+text_embedding.#.weight F16 5120x5120 2-2
+time_embedding.#.bias F16 5120 0-0,2-2
+time_embedding.#.weight F16 5120x256 0-0
+time_embedding.#.weight F16 5120x5120 2-2
+time_projection.#.bias F16 30720 1-1
+time_projection.#.weight F16 30720x5120 1-1
+= g14 city96/Wan2.1-T2V-14B-gguf wan2.1-t2v-14b-Q4_K_M.gguf
+blocks.#.cross_attn.k.bias F32 5120 0-39
+blocks.#.cross_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.norm_k.weight F32 5120 0-39
+blocks.#.cross_attn.norm_q.weight F32 5120 0-39
+blocks.#.cross_attn.o.bias F32 5120 0-39
+blocks.#.cross_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.q.bias F32 5120 0-39
+blocks.#.cross_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.cross_attn.v.bias F32 5120 0-39
+blocks.#.cross_attn.v.weight Q6_K 5120x5120 0-39
+blocks.#.ffn.0.bias F32 13824 0-39
+blocks.#.ffn.0.weight Q4_K 13824x5120 0-39
+blocks.#.ffn.2.bias F32 5120 0-39
+blocks.#.ffn.2.weight Q6_K 5120x13824 0-39
+blocks.#.modulation F32 1x6x5120 0-39
+blocks.#.norm3.bias F32 5120 0-39
+blocks.#.norm3.weight F32 5120 0-39
+blocks.#.self_attn.k.bias F32 5120 0-39
+blocks.#.self_attn.k.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.norm_k.weight F32 5120 0-39
+blocks.#.self_attn.norm_q.weight F32 5120 0-39
+blocks.#.self_attn.o.bias F32 5120 0-39
+blocks.#.self_attn.o.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.q.bias F32 5120 0-39
+blocks.#.self_attn.q.weight Q4_K 5120x5120 0-39
+blocks.#.self_attn.v.bias F32 5120 0-39
+blocks.#.self_attn.v.weight Q6_K 5120x5120 0-39
+head.head.bias F32 64
+head.head.weight F32 64x5120
+head.modulation F32 1x2x5120
+patch_embedding.bias F32 5120
+patch_embedding.weight F32 5120x16x1x2x2
+text_embedding.#.bias F32 5120 0-0,2-2
+text_embedding.#.weight F32 5120x4096 0-0
+text_embedding.#.weight F32 5120x5120 2-2
+time_embedding.#.bias F32 5120 0-0,2-2
+time_embedding.#.weight F32 5120x256 0-0
+time_embedding.#.weight F32 5120x5120 2-2
+time_projection.#.bias F32 30720 1-1
+time_projection.#.weight F32 30720x5120 1-1
+= gt5 city96/umt5-xxl-encoder-gguf umt5-xxl-encoder-Q4_K_S.gguf
+enc.blk.#.attn_k.weight Q4_K 4096x4096 0-23
+enc.blk.#.attn_norm.weight F32 4096 0-23
+enc.blk.#.attn_o.weight Q4_K 4096x4096 0-23
+enc.blk.#.attn_q.weight Q4_K 4096x4096 0-23
+enc.blk.#.attn_rel_b.weight F32 32x64 0-23
+enc.blk.#.attn_v.weight Q5_K 4096x4096 0-1,10-11
+enc.blk.#.ffn_down.weight Q5_K 4096x10240 0-1,10-10
+enc.blk.#.ffn_gate.weight Q4_K 10240x4096 0-23
+enc.blk.#.ffn_norm.weight F32 4096 0-23
+enc.blk.#.ffn_up.weight Q4_K 10240x4096 0-23
+enc.blk.#.ffn_down.weight Q4_K 4096x10240 2-9,11-23
+enc.blk.#.attn_v.weight Q4_K 4096x4096 2-9,12-23
+enc.output_norm.weight F32 4096
+token_embd.weight Q6_K 256384x4096
+= gt5m city96/umt5-xxl-encoder-gguf umt5-xxl-encoder-Q3_K_S.gguf
+enc.blk.#.attn_k.weight Q3_K 4096x4096 0-23
+enc.blk.#.attn_norm.weight F32 4096 0-23
+enc.blk.#.attn_o.weight Q3_K 4096x4096 0-23
+enc.blk.#.attn_q.weight Q3_K 4096x4096 0-23
+enc.blk.#.attn_rel_b.weight F32 32x64 0-23
+enc.blk.#.attn_v.weight Q3_K 4096x4096 0-23
+enc.blk.#.ffn_down.weight Q3_K 4096x10240 0-23
+enc.blk.#.ffn_gate.weight Q3_K 10240x4096 0-23
+enc.blk.#.ffn_norm.weight F32 4096 0-23
+enc.blk.#.ffn_up.weight Q3_K 10240x4096 0-23
+enc.output_norm.weight F32 4096
+token_embd.weight Q6_K 256384x4096

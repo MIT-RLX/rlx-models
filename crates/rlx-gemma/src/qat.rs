@@ -222,9 +222,9 @@ impl QuantPat {
 
     /// Specificity rank — lower wins when several patterns match one name.
     ///
-    /// `serde_json` (no `preserve_order`) hands us object keys in BTreeMap
-    /// order, not config order, so we can't rely on insertion order for HF's
-    /// "earliest pattern wins" rule. Instead we order by specificity, which
+    /// `serde_json` hands us object keys in config order only where some crate
+    /// turns on `preserve_order`, else in BTreeMap order, so we can't rely on
+    /// insertion order for HF's "earliest pattern wins" rule. Instead we order by specificity, which
     /// reproduces the intended precedence: the `(\d|1[0-4])\.mlp\.` override
     /// (rank 2) beats the catch-all `\d+\.mlp\.` (rank 4) for layers 0–14, and
     /// the `lconv1d.linear_start` audio override beats the broad audio rule.

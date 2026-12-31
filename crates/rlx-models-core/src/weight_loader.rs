@@ -1296,6 +1296,8 @@ pub struct GgufLoader {
     /// (kept 2 bytes/element) instead of leaving them to the f32 path.
     /// Off by default: only callers that upload bf16 params opt in.
     keep_bf16: bool,
+    /// Leave the bytes of 2-D weights out of [`Self::take_packed`].
+    packed_sizes_only: bool,
     /// First `blk.N` index that belongs to an MTP head, computed
     /// from `{arch}.block_count - {arch}.nextn_predict_layers` at
     /// construction. `None` for files without the metadata key
@@ -1306,24 +1308,14 @@ pub struct GgufLoader {
 impl GgufLoader {
     pub fn from_file(path: &str) -> Result<Self> {
         let file = crate::gguf_support::load_gguf_file(std::path::Path::new(path))?;
-        let arch = gguf_architecture_str(&file)
-            .unwrap_or("unknown")
-            .to_string();
-        let mtp_layer_threshold = compute_mtp_layer_threshold(&file);
-        Ok(Self {
-            file,
-            arch,
-            taken: HashSet::new(),
-            include_mtp: false,
-            keep_bf16: false,
-            mtp_layer_threshold,
-        })
+        Ok(Self::from_gguf_file(file))
     }
 
     /// A loader over an already-parsed GGUF — e.g. one read from memory with
     /// [`rlx_gguf::GgufFile::from_reader`], where there is no file to open
     /// (wasm32).
-    pub fn from_gguf_file(file: rlx_gguf::GgufFile) -> Self {
+    pub fn from_gguf_file(mut file: rlx_gguf::GgufFile) -> Self {
+        crate::gguf_support::split_fused_delta_net(&mut file);
         let arch = gguf_architecture_str(&file)
             .unwrap_or("unknown")
             .to_string();
@@ -1334,6 +1326,7 @@ impl GgufLoader {
             taken: HashSet::new(),
             include_mtp: false,
             keep_bf16: false,
+            packed_sizes_only: false,
             mtp_layer_threshold,
         }
     }
@@ -1348,6 +1341,7 @@ impl GgufLoader {
             taken: HashSet::new(),
             include_mtp: false,
             keep_bf16: false,
+            packed_sizes_only: false,
             mtp_layer_threshold: None,
         }
     }
@@ -1449,6 +1443,15 @@ impl GgufLoader {
         self.keep_bf16 = on;
     }
 
+    /// Make [`Self::take_packed`] return no bytes for a 2-D weight: for building a
+    /// graph whose weights another executable already holds, where copying them
+    /// out of the file would be the cost of the build. The flow takes the size
+    /// from the shape ([`rlx_flow::GgufPackedLinear::stored_bytes`]). The caller
+    /// must check that every weight really is shared.
+    pub fn packed_sizes_only(&mut self, on: bool) {
+        self.packed_sizes_only = on;
+    }
+
     /// True if `name` is an MTP weight under this file's naming
     /// scheme. Combines the substring heuristic ([`is_mtp_weight`])
     /// with the model-aware `blk.N where N >= threshold` check.
@@ -1520,8 +1523,12 @@ impl GgufLoader {
         let bytes = self
             .file
             .tensor_bytes(t)
-            .with_context(|| format!("read packed bytes for {real}"))?
-            .to_vec();
+            .with_context(|| format!("read packed bytes for {real}"))?;
+        let bytes = if self.packed_sizes_only && t.shape.len() == 2 {
+            Vec::new()
+        } else {
+            bytes.to_vec()
+        };
         let mut shape = t.shape.clone();
         // Match the safetensors-style shape ordering applied by
         // `take` — GGUF stores innermost-first, safetensors stores

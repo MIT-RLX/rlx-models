@@ -53,6 +53,11 @@ path = "tests/silero_quick.rs"
 required-features = ["silero"]
 
 [[test]]
+name = "silero_reference"
+path = "tests/silero_reference.rs"
+required-features = ["silero"]
+
+[[test]]
 name = "backend_quick_check"
 path = "tests/backend_quick_check.rs"
 required-features = ["cli"]

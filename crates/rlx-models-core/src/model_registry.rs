@@ -246,6 +246,16 @@ fn register_builtin_gguf_models() {
         family: None,
         hint: "rlx-lastkv (LastKV-LLM-8B-Base; HF checkpoint directory)",
     });
+    // Dory 2.0 (`SimeronAI/Marlin-4B-Dory`) — looped gated-delta-product
+    // hybrid. Safetensors only.
+    register_gguf_model(GgufModelRegistration {
+        id: "dory2",
+        arches: &[],
+        hf_model_types: &["dory2"],
+        runner: Some("dory2"),
+        family: None,
+        hint: "rlx-marlin (Marlin-4B-Dory; HF checkpoint directory)",
+    });
     register_gguf_model(GgufModelRegistration {
         id: "qwen3-vl",
         arches: &["qwen3vl", "qwen3vlmoe", "qwen3_vl", "qwen3-vl"],
@@ -268,16 +278,26 @@ fn register_builtin_gguf_models() {
     });
     // Muse Glimmer (Meta) — Llama-shaped dense trunk with four per-layer
     // RMSNorms, per-head QK-norm, a sigmoid attention output gate, and
-    // interleaved sliding-window (RoPE) / global (NoPE) layers. Runs on the
-    // rlx-llama32 packed GGUF path via `DenseArch::MuseGlimmer`.
+    // interleaved sliding-window (RoPE) / global (NoPE) layers. A text GGUF
+    // runs on the rlx-llama32 packed path via `DenseArch::MuseGlimmer`.
     register_gguf_model(GgufModelRegistration {
         id: "muse-glimmer",
         arches: &["muse-glimmer"],
-        hf_model_types: &["muse_glimmer", "muse-glimmer"],
+        hf_model_types: &[],
         runner: Some("llama32"),
         family: Some(GgufModelFamily::Llama32),
-        hint: "rlx-llama32 (`--packed`; text LM only — the repo's `mmproj-*.gguf` \
-               vision tower and `dflash-*.gguf` drafter are not wired yet)",
+        hint: "rlx-llama32 (`--packed`; text), or rlx-muse for images, video and the \
+               `dflash-*.gguf` drafter",
+    });
+    // The released safetensors (BF16, INT4, NVFP4) of both Muse families, and
+    // Muse Spark's GGUFs with experts paged from disk.
+    register_gguf_model(GgufModelRegistration {
+        id: "muse",
+        arches: &["muse-spark"],
+        hf_model_types: &["muse_glimmer", "muse_spark"],
+        runner: Some("muse"),
+        family: None,
+        hint: "rlx-muse (Muse Glimmer HF directory; Muse Spark Open HF directory or GGUF)",
     });
     // Phi shares Llama32 weights/assert path but has its own CLI runner.
     register_gguf_model(GgufModelRegistration {
@@ -522,6 +542,15 @@ fn register_builtin_gguf_models() {
         runner: Some("flint"),
         family: None,
         hint: "rlx-flint (`FlintRunner::open(dir, RunnerOptions::new(device))`; experts paged from disk)",
+    });
+    // GPT-2 / DistilGPT2 and OPT — learned positions, one shared decoder.
+    register_gguf_model(GgufModelRegistration {
+        id: "gpt2",
+        arches: &[],
+        hf_model_types: &["gpt2", "opt"],
+        runner: Some("gpt2"),
+        family: None,
+        hint: "rlx-gpt2 (`Gpt2Model::open(dir, device)`; safetensors or pytorch_model.bin)",
     });
     // Kimi-K3 / K3.1 — hybrid KDA + NoPE MLA (+ DSA indexer on K3.1),
     // attention residuals, LatentMoE with MXFP4 experts. HF safetensors; the

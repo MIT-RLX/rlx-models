@@ -38,7 +38,9 @@ pub mod lines;
 pub mod lm;
 pub mod order;
 pub mod pipeline;
+pub mod table;
 pub mod text;
+pub mod verify;
 
 pub use imgproc::Gray;
 pub use pipeline::{Indra, Line, Options, Page, load_gray};

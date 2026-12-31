@@ -133,6 +133,35 @@ pub const PAD_X: f64 = 0.3;
 pub const WIDTH_MULTIPLE: usize = 8;
 const MAX_WIDTH: usize = 4096;
 
+/// A line's ink map `[rows, width]` resized to `scale` times its width, as
+/// `cv2.resize(.., INTER_LINEAR)` on floats: a recognizer of a dense script
+/// reads widened lines (`meta.json` `rec_xscale_<group>`).
+pub fn widen(ink: &[f32], width: usize, scale: f64) -> (Vec<f32>, usize) {
+    let nw = (py_round(width as f64 * scale) as usize).max(WIDTH_MULTIPLE);
+    let step = width as f64 / nw as f64;
+    let taps: Vec<(usize, usize, f32)> = (0..nw)
+        .map(|d| {
+            let x = ((d as f64 + 0.5) * step - 0.5) as f32;
+            let s = x.floor();
+            if s < 0.0 {
+                (0, 0, 0.0)
+            } else if s as usize >= width - 1 {
+                (width - 1, width - 1, 0.0)
+            } else {
+                (s as usize, s as usize + 1, x - s)
+            }
+        })
+        .collect();
+    let out = ink
+        .chunks_exact(width)
+        .flat_map(|r| {
+            taps.iter()
+                .map(move |&(a, b, f)| r[a] * (1.0 - f) + r[b] * f)
+        })
+        .collect();
+    (out, nw)
+}
+
 /// `np.percentile(region, (2, 50, 98))` (linear) from the region's histogram.
 fn percentiles(hist: &[u64; 256], n: u64) -> [f64; 3] {
     let mut cum = [0u64; 256];

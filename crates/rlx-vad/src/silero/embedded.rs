@@ -15,7 +15,7 @@
 
 //! Embedded Silero VAD 16 kHz weights (`silero_vad_16k.safetensors` from official ONNX).
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use rlx_core::embedded_safetensors::EmbeddedSafetensors;
 use std::path::Path;
 use std::sync::OnceLock;
@@ -36,9 +36,16 @@ pub fn load_file(path: &Path) -> Result<super::weights::SileroWeights> {
 fn parse_bytes(bytes: &[u8]) -> Result<super::weights::SileroWeights> {
     let st = EmbeddedSafetensors::parse(bytes)?;
     let final_w = st.tensor_f32("final_conv.weight")?;
+    let stft_conv = st.tensor_f32("stft_conv.weight")?;
+    let conv1_w = st.tensor_f32("conv1.weight")?;
+    let bins = conv1_w.len() / (128 * 3);
+    ensure!(
+        matches!(bins, 65 | 129) && stft_conv.len() == 2 * bins * 2 * (bins - 1),
+        "not Silero VAD's 16 kHz or 8 kHz weights"
+    );
     Ok(super::weights::SileroWeights {
-        stft_conv: st.tensor_f32("stft_conv.weight")?,
-        conv1_w: st.tensor_f32("conv1.weight")?,
+        stft_conv,
+        conv1_w,
         conv1_b: st.tensor_f32("conv1.bias")?,
         conv2_w: st.tensor_f32("conv2.weight")?,
         conv2_b: st.tensor_f32("conv2.bias")?,
@@ -62,9 +69,15 @@ mod tests {
     #[test]
     fn embedded_safetensors_parses() {
         let w = embedded();
-        assert_eq!(w.stft_conv.len(), 130 * 128);
-        assert_eq!(w.conv1_w.len(), 128 * 65 * 3);
+        assert_eq!(w.sample_rate(), crate::SampleRate::Hz16000);
+        assert_eq!(w.stft_conv.len(), 258 * 256);
+        assert_eq!(w.conv1_w.len(), 128 * 129 * 3);
         assert_eq!(w.lstm_w_ih.len(), 512 * 128);
         assert_eq!(w.final_w.len(), 128);
+        // Layers of one shape must not have been given one tensor.
+        assert_ne!(w.conv1_b, w.conv4_b);
+        assert_ne!(w.conv2_b, w.conv3_b);
+        assert_ne!(w.lstm_w_ih, w.lstm_w_hh);
+        assert_ne!(w.lstm_b_ih, w.lstm_b_hh);
     }
 }

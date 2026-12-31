@@ -121,16 +121,22 @@ fn nomic_layer_fusion_matches_unfused() {
         (out, fired)
     };
 
+    // The kernel is matched on the packed gate/up weight, which rlx no longer
+    // builds on the CPU unless asked to.
+    rlx_ir::env::set("RLX_NO_WEIGHT_CONCAT_FUSION", "0");
     let (fused, fired_on) = run(false);
     let (reference, fired_off) = run(true);
     rlx_ir::env::remove("RLX_DISABLE_NOMIC_FUSION");
+    rlx_ir::env::remove("RLX_NO_WEIGHT_CONCAT_FUSION");
 
     // Non-vacuous only when running against the patched local rlx (the published
-    // crate ships the fusion disabled). Don't hard-fail on published rlx.
+    // crate ships the fusion disabled), and only where the memory plan leaves
+    // the kernel's inputs alone until it runs: rlx-cpu declines it otherwise.
+    // Don't hard-fail on either.
     if fired_on == 0 {
         eprintln!(
-            "note: FusedNomicLayer never fired — running against published rlx? \
-             parity below is unfused-vs-unfused."
+            "note: FusedNomicLayer never fired (published rlx, or an input's buffer \
+             is reused before it runs): parity below is unfused-vs-unfused."
         );
     }
     assert_eq!(

@@ -1,9 +1,102 @@
 # Changelog
 
-## 0.2.20 — 244 model families, upstream rlx 0.2.20 (unreleased: set the date when it publishes)
+## 0.2.20 — 275 model families, upstream rlx 0.2.20 (unreleased: set the date when it publishes)
 
 ### Added
 
+- `rlx-muse`: Meta's [Muse Glimmer 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+  (1.0 and 1.5) and Muse Spark Open 816B-A42B — BF16, INT4 and NVFP4
+  safetensors and GGUF; images, video and (Spark) audio; Spark's experts paged
+  from disk; DFlash drafting. Within 1.5e-4 of transformers on small random
+  checkpoints (CPU, Metal, MLX, wgpu, CUDA, ROCm, Vulkan); the first four released
+  INT4 layers give the reference's argmax at every position. The complete Glimmer
+  1.5 INT4 answers text and image prompts on a laptop CPU (0.34 s per token) and
+  on a 16 GB CUDA GPU (0.07 s; contexts to 64K, the longest with some weights in
+  host memory); Spark's weights were not run.
+
+- `rlx-marlin`: [Marlin](https://github.com/simeronAI/marlin) (SimeronAI) —
+  `Marlin-4B-Dory`, i.e. NVIDIA's Dory 2.0 looped hybrid, with the `marlin-kv`
+  operations, two-phase slot generation and bounded silent reasoning. Against
+  a float64 PyTorch reference on the released weights: ≤ 1.5e-5 relative,
+  argmax identical at every position for 1, 2 and 4 loops (CPU, Metal, MLX).
+- `rlx-qwen35`: GGUF files in llama.cpp's newer Qwen3.5 layout
+  (`attn_qkv_gate`, `ssm_beta_alpha`) load, as do files that declare an MTP
+  block without storing one — both true of `SimeronAI/Marlin-4B`'s GGUFs.
+- Six crates for the most downloaded Hugging Face models rlx-models did not
+  have, each checked on real weights against its reference, on the CPU only:
+  - `rlx-chronos`: Amazon Chronos-Bolt and Chronos-2 forecasting, within
+    6.9e-6 of chronos-forecasting (bolt-tiny, bolt-small, chronos-2).
+  - `rlx-text-encoders`: MPNet, DistilBERT, ModernBERT and GTE, with masked-LM
+    and classification heads. `rlx-embed` picks them by `model_type` and gains
+    `SentenceEncoder`, `TextClassifier` and `MaskFiller`. Eleven checkpoints,
+    worst token within 6.8e-5 of transformers.
+  - `rlx-clip`: both CLIP towers and zero-shot classification in the
+    `CLIPModel` layout; five checkpoints within 3.2e-6.
+  - `rlx-timm`: ViT, ResNet and EfficientNetV2 classifiers from Hugging Face and
+    timm; nine checkpoints, logits within 2.4e-6.
+  - `rlx-gpt2`: GPT-2, DistilGPT2 and OPT, K/V-cached and reachable through
+    `auto_runner`; 128 greedy tokens identical on four checkpoints.
+  - `rlx-t5`: T5, Flan-T5, mT5 and UMT5, greedy and beam search with tokens
+    identical to transformers on the four small checkpoints.
+- Five more, checked the same way:
+  - `rlx-bart`: BART and mBART summarisation, translation and zero-shot
+    classification; nine checkpoints, generated tokens identical to transformers.
+  - `rlx-depth-anything`: Depth Anything V1, V2 and V2 metric; four checkpoints
+    within 6.9e-6.
+  - `rlx-segformer`: SegFormer segmentation and classification; four checkpoints
+    within 1.7e-6.
+  - `rlx-ast`: Audio Spectrogram Transformer; two checkpoints within 1.5e-6.
+  - `rlx-clap`: CLAP audio and text towers, zero-shot classification; three
+    checkpoints within 2.3e-6.
+- Speech for browsers and phones, five small models checked against their authors' code on the
+  CPU, natively and in wasm:
+  - `rlx-earlybird`: Earlybird-29M live English recognition, 17 MB; 9,420 streaming updates
+    with the reference's tokens, WER 4.45% as the reference.
+  - `rlx-tinyasr`: TinyASR, 75 languages in packs of ~30 MB, whole and live.
+  - `rlx-tiny-voca`: tiny-voca English speech, 8 MB.
+  - `rlx-paradee`: Paradee speech in English, Hindi, French and Spanish, 8 to 30 MB.
+  - `rlx-phonon`: Phonon-31M streaming English speech, 65 MB.
+  - `rlx-speech` puts them behind two traits. `rlx-speech-web` runs them in a page (tried in
+    Chromium, Firefox and WebKit), `rlx-speech-ffi` has a C interface with Swift and Kotlin
+    wrappers; the Android library links, nothing was run on a phone.
+- The two most downloaded Hugging Face models rlx-models did not have, on the CPU only:
+  - `rlx-z-image`: Z-Image-Turbo text to image and image to image. From prompt to picture on
+    real weights within one level of 255 of diffusers.
+  - `rlx-wan`: Wan 2.1 and 2.2 text and image to video. The 1.3B model matches diffusers on
+    real weights; the 14B files were checked by tensor names and shapes only.
+- `rlx-qwen-image`: Qwen-Image 2.1 and 2.1-Turbo, text to image and editing with one or more
+  pictures, with transparency. From prompt to picture on real weights within one level of 255 of
+  diffusers, on the CPU only.
+- Six popular models, on the CPU only:
+  - `rlx-sdxl`: Stable Diffusion XL text to image and image to image, with LoRAs and few-step
+    schedulers. Three pictures from the base weights are within 4 levels of 255 of diffusers. The
+    refiner and Turbo weights were not run.
+  - `rlx-krea2`: Krea 2, with LoRAs and style references. With the Turbo weights (Q2_K) at most
+    16 levels of 255 from diffusers, 0.07 on average; the Raw weights were not run.
+  - `rlx-moss-image`: MOSS-Image with its edit and control LoRAs. The SFT weights (Q3) are within
+    one level of the published code at 256 x 256; the Base weights were not run.
+  - `rlx-dory`: NVIDIA Nemotron Labs Dory 2.0 and 1.0, 1 to 4 loops per request; logits within
+    4e-6 of a transcription of the open vLLM and llama.cpp pull requests.
+  - `rlx-muse-glimmer`: Muse Glimmer 1.0 and 1.5 30B, text, pictures and videos. Tiny models
+    write transformers' tokens, and the published encoder and first language layers agree. The
+    whole 1.5 (IQ2_XXS) answers questions about text and a picture, at 2.8 s for a token.
+  - `rlx-kronos`: Kronos mini, small and base candlestick forecasting, the same tokens as the
+    published code, greedy and sampled.
+- Five more speech models, on the CPU:
+  - `rlx-miskal`: English and Turkish recognition in 6 to 8 MB, whole and live.
+  - `rlx-kirinki`: Kirinki-110M English dictation without fillers and corrected words, 84 MB.
+  - `rlx-chibi-tts`: Japanese speech in 10 MB. These three also run in a page and are in
+    `rlx-speech`'s `asr` and `tts` groups.
+  - `rlx-caramel` (Caramel-2, English) and `rlx-zonos3` (ZONOS3-Mini, 43 languages): about 1 GB
+    of weights and slower than real time on the CPU, so `rlx-speech` has them as features of their own.
+- `rlx-core`: `image_preprocess::pil13_resize_rgb8_exact`, Pillow 13's resize
+  bit for bit (it changed the order of its passes); `rlx-clip` and `rlx-timm` use it.
+- `rlx-openclip`: OpenCLIP ViT-H/14 (LAION-2B) image encoder in the
+  `CLIPVisionModelWithProjection` layout IP-Adapter ships: image embedding and
+  the hidden states of any layers; a tower without the projection stops at the
+  deepest layer asked for. Preprocessing equals transformers' PIL
+  `CLIPImageProcessor` bit for bit. Real weights vs transformers, CPU: median
+  token error ≤ 7e-6 at every layer, embedding ≤ 2e-5. Other backends not run.
 - `rlx-odesa`: [SperoAI/odesa-1-pro](https://huggingface.co/SperoAI/odesa-1-pro)
   speech to text — Whisper-large-v3 encoder (rlx-whisper) on whole 30 s
   windows, a two-layer projector, Gemma-4-26B-A4B (rlx-gemma) over the spliced
@@ -472,8 +565,59 @@
   with a self-test (`just lfm3-audio-ios-sim`, `just lfm3-audio-ios DEVICE
   TEAM`; `BUNDLE_ID` sets the app identifier). On the simulator ASR and TTS
   round-trip at ≤ 1.7 GiB; not yet run on a device.
+- `rlx-indra` reads Indra OCR 1.2.0 as well as 1.1.0: the handwriting recognizer,
+  tables from word relations with row and column spans, the false-table check,
+  line thumbnails in the reading order, tiled detection of large pages, and a
+  reading check for sideways pages. Eleven pages give the same text and markdown
+  as upstream with math off; math is not ported. Lines are also routed as
+  upstream does when a batch is padded: a Korean line could lose its Hangul.
+
+### Performance
+
+- `rlx-qwen3` on the CPU: up to four tokens a step where the text repeats
+  itself, the next three guessed from an earlier copy of the last three and
+  checked by the model, so tokens and logits stay bit-equal to one at a time
+  (GGUF weights, AVX-512 without a BLAS). Looping text on Qwen3-0.6B shapes with
+  random weights, 8-core Xeon: about 23 → 14 ms a token; text that does not
+  repeat is unchanged. A second turn is fed four tokens at a time. The second
+  graph holds its own K/V cache (+120 MB there). `RLX_QWEN3_LOOKUP=0` turns it off.
+- `rlx-qwen3` on the CPU: attention reads the shared K/V heads in place instead
+  of expanding them each step (same bits; a Q4_K decode step after 500 tokens
+  12 → 8 ms on 4 layers), and packed GGUF prefill pads short prompts to 32
+  tokens instead of 256.
+- `rlx-qwen3` on the CPU: a packed prompt of more than 128 tokens is padded by at
+  most an eighth, not to the next power of two, and at most two such graphs are
+  kept. First token, 28 layers of Qwen3-0.6B size, Q4_K, with the kernels of the
+  next `rlx`: 300 tokens 1022 → 651 ms, 600 tokens 2.0 → 1.2 s, 1100 tokens
+  4.3 → 2.1 s. The prompt graph reads shared K/V heads in place too.
+- `Qwen3Runner` reads a packed model's token rows and LM head from the packed
+  bytes on the CPU (`RLX_QWEN3_HOST_EMBED` and `RLX_PACKED_LM_HEAD`, set to
+  `0` for the f32 ones; same tokens). With Qwen3-0.6B's vocabulary, tied, on 4
+  layers: peak memory (PSS) 2.7 → 0.5 GB for Q4_K (2.8 → 0.8 GB for Q8_0), the
+  first call 1.7 → 0.2 s, a decode step 23 → 7 ms for Q4_K, 30 → 9 ms for Q6_K and
+  37 → 8 ms for Q8_0 (with the kernels of the next `rlx`). A graph for a new
+  prompt or context length no longer copies the weights out of the file when
+  another graph already shares them (28 layers: ~0.1 s less for each, and no
+  second copy in memory meanwhile).
 
 ### Fixed
+
+- `rlx-vad`: Silero gave wrong probabilities (nearly everything was speech, its
+  silences too), and with it `rlx-whisper --silero-vad`. The embedded weights
+  were the model's 8 kHz branch, run on 16 kHz audio; layers of one shape had
+  all been given the same tensor; and the LSTM's cell and output gates were
+  swapped. It now gives the official ONNX model's probabilities (within 1e-3,
+  tested), at 8 kHz too with weights exported by `--8k`, and refuses weights of
+  the other rate. `.rlxp` packages exported from it before must be exported
+  again.
+- `rlx-llama32`: Muse Glimmer GGUFs that store one sliding-window flag per layer
+  (Meta's own files do) ran every layer as global attention without positions,
+  because only the period form of `sliding_window_pattern` was read. Both forms
+  are now; a non-periodic pattern, or one flag too many or too few, is an error,
+  and a missing key takes llama.cpp's default period of 4.
+- GGUF tokenizers with `pre` = `gpt-4o`, `llama4` or `inkling2` split text with
+  GPT-2's regex; they now use o200k's (digit groups of three, contractions kept
+  with their word) and match `tokenizer.json`.
 
 - **The browser chat renders math.** LaTeX in answers (`$…$`, `\(…\)`,
   `$$…$$`, `\[…\]`, multi-line display blocks) went through as raw text; it is
@@ -493,7 +637,32 @@
   usable before the model loads (the first question loads it, with progress
   in the conversation), on phones too; streamed text no longer shows `�` for
   characters split across tokens.
-
+- `rlx-qwen-image`: a Qwen3-VL picture tower 1024 wide (2B, 4B) opened from a single file got 14
+  attention heads instead of 16, and a safetensors one lost its deepstack layers without a message.
+- `rlx-qwen3-tts` did not link on Linux without a BLAS library: ndarray called CBLAS on every
+  target. Now it does on Apple; elsewhere the new feature `ndarray-blas` turns it on.
+- `rlx-qwen25-vl`: a plain prompt after an attention probe (or the reverse) ran the other one's
+  compiled graph and failed. Each kind has its own cache now, and a probe's queries and keys no
+  longer include the padding.
+- `rlx-qwen25-vl`: the picture tower of a GGUF file with the older `vision.blk` names was
+  refused, because the blocks were taken to be as wide as the merger.
+- Peak memory in the speech, LLM and ASR benchmarks on Linux started at the size of the program
+  that launched them, which could hide a small model. It is now read from `/proc/self/status`.
+- `rlx-krea2`, `rlx-moss-image`, `rlx-z-image`: a text encoder named `.GGUF` is a GGUF file too.
+- The reference scripts for Krea 2, MOSS-Image, Qwen-Image and Z-Image read IQ GGUF files.
+- `rlx-wan`: `VaeConfig::from_json` also takes `AutoencoderKLQwenImage`, which has the same layout.
+- `rlx-qwen3`: `HostEmbed` read no rows of a safetensors table on targets that are neither Unix
+  nor Windows, such as wasm, and returned zeros without an error.
+- `rlx-embed`: RoBERTa and XLM-RoBERTa rerankers did not load (`roberta.` tensor
+  prefix), and would have had wrong positions and no head output layer.
+  mmarco-mMiniLMv2-L12 and bge-reranker-v2-m3 now score as in transformers.
+- `rlx-embed`: `.rlxp` packages from a `tokenizer.json` with fixed padding gave
+  wrong embeddings, the padding being counted (all-MiniLM-L6-v2: cosine 0.33,
+  now 1.0). Export those packages again.
+- `rlx-embed`: `max_length` of ParaphraseMLMpnetBaseV2 and AllMiniLML12V2 is 128,
+  as their checkpoints declare.
+- `rlx-embed`: `AllMpnetBaseV2` did not load (MPNet has no token types); it now
+  runs as MPNet, relative position bias included.
 - A fresh clone (and CI) could not load the workspace: `rlx-orthoslam`'s
   optional `colmap-rs` dependency was a path to a sibling `../colmap-rs`
   checkout, and cargo reads every path dependency's manifest, optional or not

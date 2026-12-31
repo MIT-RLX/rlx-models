@@ -281,6 +281,37 @@ pub fn pil_resize_rgb8_exact(
     fixed_point_resize_rgb8(src, w, h, dw, dh, filter, WeightPrecision::Pillow)
 }
 
+/// [`pil_resize_rgb8_exact`] as Pillow 13 orders the passes: the height first
+/// when it shrinks by more than twice as many pixels as the width (tall
+/// images). Each pass rounds to 8 bits, so the order shows on some pixels.
+/// Pillow 12 and older always start with the width, as that function does.
+pub fn pil13_resize_rgb8_exact(
+    src: &[u8],
+    w: usize,
+    h: usize,
+    dw: usize,
+    dh: usize,
+    filter: Filter,
+) -> Vec<u8> {
+    let shrink = |from: usize, to: usize| from as i64 - to as i64;
+    if shrink(h, dh) <= 0 || shrink(h, dh) <= 2 * shrink(w, dw) {
+        return pil_resize_rgb8_exact(src, w, h, dw, dh, filter);
+    }
+    let turned = pil_resize_rgb8_exact(&transpose_rgb8(src, w, h), h, w, dh, dw, filter);
+    transpose_rgb8(&turned, dh, dw)
+}
+
+/// RGB8 `[h, w, 3]` to `[w, h, 3]`.
+fn transpose_rgb8(rgb: &[u8], w: usize, h: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(w * h * 3);
+    for x in 0..w {
+        for y in 0..h {
+            out.extend_from_slice(&rgb[(y * w + x) * 3..][..3]);
+        }
+    }
+    out
+}
+
 /// PyTorch's antialiased resize of a `uint8` RGB image —
 /// `torchvision.transforms.v2.functional.resize(t, [dh, dw], interpolation,
 /// antialias=True)` on a `uint8` tensor, as HF image processors built on the
@@ -565,5 +596,46 @@ mod tests {
         let (crop, cw, ch) = pp.resize_and_crop(&src, 10, 7);
         assert_eq!((cw, ch), (4, 4));
         assert_eq!(crop.len(), 4 * 4 * 3);
+    }
+
+    /// Checksums of what Pillow 13.0 returns, for shapes on both sides of the
+    /// rule that picks the first pass.
+    #[test]
+    fn pil13_resize_matches_pillow_13() {
+        #[rustfmt::skip]
+        let cases = [
+            (40, 300, 30, 64, Filter::Bilinear, 0x6e91d4d94dee4a72),
+            (40, 300, 30, 64, Filter::Bicubic, 0xa53cb491d2635f8c),
+            (40, 300, 30, 64, Filter::Lanczos, 0x332f3f149a09338f),
+            (300, 40, 64, 30, Filter::Bilinear, 0xa48e01d40ee3e248),
+            (300, 40, 64, 30, Filter::Bicubic, 0xf8666458a5552cc0),
+            (300, 40, 64, 30, Filter::Lanczos, 0x8052440380fb9fac),
+            (64, 96, 48, 64, Filter::Bilinear, 0x7ed6cf04c7295d7d),
+            (64, 96, 48, 64, Filter::Bicubic, 0x5da9906d3f91aec2),
+            (64, 96, 48, 64, Filter::Lanczos, 0x226d22ec0da15902),
+            (64, 97, 48, 64, Filter::Bilinear, 0xc9fca61a944ecb15),
+            (64, 97, 48, 64, Filter::Bicubic, 0xe85bbfba5cc2091e),
+            (64, 97, 48, 64, Filter::Lanczos, 0x1d4a196276b2804f),
+            (33, 90, 48, 31, Filter::Bilinear, 0xf9a133590bca62bd),
+            (33, 90, 48, 31, Filter::Bicubic, 0xb1482fceac39a4b1),
+            (33, 90, 48, 31, Filter::Lanczos, 0xfd264cc3b66f5ab3),
+            (50, 50, 20, 20, Filter::Bilinear, 0x6300aee899e9884c),
+            (50, 50, 20, 20, Filter::Bicubic, 0x1a62e11e16a9b068),
+            (50, 50, 20, 20, Filter::Lanczos, 0x4892836693fd887f),
+            (20, 200, 20, 50, Filter::Bilinear, 0x9498f20d4f41e424),
+            (20, 200, 20, 50, Filter::Bicubic, 0xdfc0bfb230127185),
+            (20, 200, 20, 50, Filter::Lanczos, 0x724772a708897af5),
+        ];
+        for (w, h, dw, dh, filter, want) in cases {
+            let img: Vec<u8> = (0..(w * h * 3) as u64)
+                .map(|i| ((i * i * 7 + i * 131) >> 3) as u8)
+                .collect();
+            let got = pil13_resize_rgb8_exact(&img, w, h, dw, dh, filter)
+                .iter()
+                .fold(0xcbf29ce484222325u64, |x, &b| {
+                    (x ^ u64::from(b)).wrapping_mul(0x100000001b3)
+                });
+            assert_eq!(got, want, "{w}x{h} -> {dw}x{dh} {filter:?}");
+        }
     }
 }

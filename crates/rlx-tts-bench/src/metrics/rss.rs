@@ -6,7 +6,7 @@
 //! can outweigh a small TTS model. Callers therefore take a baseline before constructing the
 //! adapter and report the difference — see [`RssTracker`].
 
-/// Process peak RSS in MB via `getrusage(RUSAGE_SELF)`; 0 where unavailable.
+/// Process peak RSS in MB via `getrusage(RUSAGE_SELF)`, or `/proc` on Linux; 0 where unavailable.
 ///
 /// Mirrors `rlx_llm_bench::metrics::peak_rss_mb` and `rlx_core::asr_bench::peak_rss_mb` so the
 /// TTS, LLM and ASR leaderboards all report the same column computed the same way.
@@ -16,6 +16,18 @@ pub fn peak_rss_mb() -> u64 {
 
 #[cfg(unix)]
 fn peak_rss_bytes() -> u64 {
+    // On Linux `ru_maxrss` starts at the size of the program that started this one: it survives
+    // `exec`. `VmHWM` is of this program alone.
+    #[cfg(target_os = "linux")]
+    if let Ok(status) = std::fs::read_to_string("/proc/self/status")
+        && let Some(line) = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))
+        && let Some(kb) = line
+            .split_whitespace()
+            .next()
+            .and_then(|n| n.parse::<u64>().ok())
+    {
+        return kb.saturating_mul(1024);
+    }
     // SAFETY: getrusage only writes into the zeroed rusage we hand it.
     unsafe {
         let mut ru: libc::rusage = std::mem::zeroed();
@@ -39,7 +51,7 @@ fn peak_rss_bytes() -> u64 {
 
 /// Baseline-relative peak RSS for one model.
 ///
-/// `ru_maxrss` is a monotonic high-water mark, so it cannot be "reset" between models — the
+/// The peak is a monotonic high-water mark, so it cannot be "reset" between models — the
 /// only way to attribute memory is to subtract what the process had already reached before the
 /// model existed. Construct this immediately before building the adapter.
 #[derive(Debug, Clone, Copy)]

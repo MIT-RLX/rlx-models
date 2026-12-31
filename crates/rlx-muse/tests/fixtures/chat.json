@@ -1,0 +1,194 @@
+[
+ {
+  "template": "glimmer1",
+  "system": null,
+  "effort": "low",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\nKnowledge cutoff: 2026-01-04.\nCurrent date: 2026-12-30.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer1",
+  "system": null,
+  "effort": "low",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\nKnowledge cutoff: 2026-01-04.\nCurrent date: 2026-12-30.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer1",
+  "system": null,
+  "effort": "xhigh",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\nKnowledge cutoff: 2026-01-04.\nCurrent date: 2026-12-30.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer1",
+  "system": null,
+  "effort": "xhigh",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\nKnowledge cutoff: 2026-01-04.\nCurrent date: 2026-12-30.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer1",
+  "system": "Be brief.",
+  "effort": "low",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>Be brief.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer1",
+  "system": "Be brief.",
+  "effort": "low",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>Be brief.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer1",
+  "system": "Be brief.",
+  "effort": "xhigh",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>Be brief.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer1",
+  "system": "Be brief.",
+  "effort": "xhigh",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>Be brief.\n\nReasoning strength: high.\n\n# Valid recipients: \"self\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": null,
+  "effort": "low",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": null,
+  "effort": "low",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": null,
+  "effort": "xhigh",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": null,
+  "effort": "xhigh",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": "Be brief.",
+  "effort": "low",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": "Be brief.",
+  "effort": "low",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": "Be brief.",
+  "effort": "xhigh",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "glimmer15",
+  "system": "Be brief.",
+  "effort": "xhigh",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are an open source large language model trained by Meta Superintelligence Labs\n\nKnowledge cutoff: 2026-02-28.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": null,
+  "effort": "low",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": null,
+  "effort": "low",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": null,
+  "effort": "xhigh",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": null,
+  "effort": "xhigh",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": "Be brief.",
+  "effort": "low",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": "Be brief.",
+  "effort": "low",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 8.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": "Be brief.",
+  "effort": "xhigh",
+  "media": "",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|>What is 2 < 3?<|eot|><|start|>assistant"
+ },
+ {
+  "template": "spark",
+  "system": "Be brief.",
+  "effort": "xhigh",
+  "media": "<|patch|>",
+  "user": "What is 2 < 3?",
+  "text": "<|begin_of_text|><|start|>system<|message|>You are a helpful AI assistant.\n\nKnowledge cutoff: 2026-01-04.\n\nCurrent date: 2026-12-30.\n\nBe brief.\n\nReasoning strength: 512.\n\nUse the appropriate recipient for each message:\n\n- \"self\": private reasoning and tool planning.\n- \"commentary\": user-visible intermediate updates while the assistant will continue working, including messages sent to the user before or between tool calls.\n- \"user\": messages that end the assistant turn, such as a completed response or clarification question that waits for the user's reply; do not use for pre-tool updates or partial responses.\n\n# Valid recipients: \"self\", \"commentary\", \"user\".<|eot|><|start|>user<|message|><|patch|>What is 2 < 3?<|eot|><|start|>assistant"
+ }
+]

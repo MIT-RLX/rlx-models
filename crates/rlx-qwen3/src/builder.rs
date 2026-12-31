@@ -443,6 +443,61 @@ pub fn build_qwen3_decode_graph_sized_packed_ext(
     Ok((graph, params, packed_params))
 }
 
+/// The native packed decode graph of `tokens` tokens a step
+/// ([`crate::flow::build_qwen3_check_built`]), writing its K/V rows in place:
+/// the caches are `[1, past_seq + tokens, kv_dim]`, and the rows go in from row
+/// `start` (an extra input, `f32[1]`). `mask` covers those same rows.
+#[allow(clippy::type_complexity)]
+pub(crate) fn build_qwen3_several_graph_packed(
+    cfg: &Qwen3Config,
+    weights: &mut dyn WeightLoader,
+    past_seq: usize,
+    host_embed: bool,
+    tokens: usize,
+) -> Result<(Graph, HashMap<String, Vec<f32>>, Vec<(String, Vec<u8>)>)> {
+    use rlx_ir::{DType, Op, Shape};
+    let opts = crate::flow::Qwen3DecodeOpts {
+        batch: 1,
+        past_seq,
+        packed: true,
+        use_custom_mask: true,
+        ..Default::default()
+    };
+    let mut built =
+        crate::flow::build_qwen3_decode_tokens(cfg, weights, &opts, host_embed, tokens)?;
+    let packed = std::mem::take(&mut built.typed_params)
+        .into_iter()
+        .map(|(name, bytes, _dtype)| (name, bytes))
+        .collect();
+    let (graph, params) = rlx_core::flow_util::graph_from_built(built)?;
+    let is_cache =
+        |id| matches!(&graph.node(id).op, Op::Input { name } if name.starts_with("past_"));
+    let mut start = None;
+    let graph = rlx_ir::stateful::rebuild(&graph, |g, _, node, inputs| {
+        Ok(match &node.op {
+            Op::Input { name } if is_cache(node.id) => {
+                let mut dims = node.shape.dims().to_vec();
+                dims[1] = rlx_ir::Dim::Static(past_seq + tokens);
+                let shape = Shape::from_dims(&dims, node.shape.dtype());
+                Some(g.input(name.clone(), shape))
+            }
+            Op::Concat { axis: 1 } if is_cache(node.inputs[0]) => {
+                let start =
+                    *start.get_or_insert_with(|| g.input("start", Shape::new(&[1], DType::F32)));
+                Some(g.add_node(
+                    Op::DynamicUpdateSlice { axis: 1 },
+                    vec![inputs[0], inputs[1], start],
+                    node.shape.clone(),
+                ))
+            }
+            _ => None,
+        })
+    })
+    .map_err(anyhow::Error::msg)?;
+    anyhow::ensure!(start.is_some(), "no K/V cache to write in");
+    Ok((graph, params, packed))
+}
+
 /// **Native packed** ragged decode graph: per-sequence RoPE (`[batch, half]`) +
 /// custom mask (like [`build_qwen3_decode_graph_sized_ragged`]) with
 /// `Op::DequantMatMul` projections over the packed GGUF blobs. The ragged

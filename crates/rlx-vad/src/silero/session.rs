@@ -46,6 +46,7 @@ impl SileroSession {
     pub fn new(weights: SileroWeights, cfg: SileroConfig) -> Self {
         let ctx = context_samples(cfg.sample_rate);
         let frame = frame_samples(cfg.sample_rate);
+        let scratch = SileroScratch::for_max_frame(&weights, ctx + frame);
         Self {
             cfg,
             weights,
@@ -53,7 +54,7 @@ impl SileroSession {
             frame_input: vec![0.0; ctx + frame],
             frame_buf: vec![0.0; frame],
             state: LstmState::default(),
-            scratch: SileroScratch::for_max_frame(ctx + frame),
+            scratch,
         }
     }
 
@@ -73,6 +74,13 @@ impl SileroSession {
     /// Score one frame of normalized f32 PCM (exactly `frame_samples()` long).
     pub fn predict_frame(&mut self, frame: &[f32]) -> Result<f32> {
         let expect = self.frame_samples();
+        if self.weights.sample_rate() != self.cfg.sample_rate {
+            bail!(
+                "the weights are for {} Hz, the session for {} Hz",
+                self.weights.sample_rate().as_usize(),
+                self.cfg.sample_rate.as_usize()
+            );
+        }
         if frame.len() != expect {
             bail!("expected {expect} samples, got {}", frame.len());
         }

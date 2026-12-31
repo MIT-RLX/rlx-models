@@ -64,6 +64,37 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
+mod several;
+
+/// The K/V handles of the resident decode graph and of the graph that takes
+/// several tokens: the bucket each is bound for (0: none) and how many leading
+/// rows it holds. The host mirror has them all, so a graph that fell behind
+/// while the other ran is sent the rows it lacks.
+#[derive(Default)]
+struct ResidentKv {
+    upper: u64,
+    rows: usize,
+    several_upper: u64,
+    several_rows: usize,
+}
+
+/// Send rows `held..past` of the host cache to `compiled`'s handles.
+fn catch_up(
+    compiled: &mut rlx_runtime::CompiledGraph,
+    cache: &KvCacheState,
+    kv_dim: usize,
+    held: usize,
+) {
+    if held >= cache.past_len {
+        return;
+    }
+    let range = held * kv_dim..cache.past_len * kv_dim;
+    for (i, (k, v)) in cache.layers_k.iter().zip(&cache.layers_v).enumerate() {
+        compiled.update_gpu_handle_slice(&format!("past_k_{i}"), range.start, &k[range.clone()]);
+        compiled.update_gpu_handle_slice(&format!("past_v_{i}"), range.start, &v[range.clone()]);
+    }
+}
+
 /// Stateful Qwen3 generation handle.
 ///
 /// Holds the (config, weight bytes, token history) and rebuilds a
@@ -95,6 +126,9 @@ pub struct Qwen3Generator {
     /// the GGUF path, re-`mmap`ed on each decode-bucket compile miss;
     /// steady-state decode reuses the cached compiled graph.
     native_packed_gguf: Option<String>,
+    /// A CPU graph holding the packed weights has been compiled, so the next one
+    /// probably shares them and is built from their sizes ([`upload_unshared`]).
+    packed_weights_resident: bool,
     /// Host-side token embedding for the native packed CPU path
     /// (`RLX_QWEN3_HOST_EMBED`): its graphs take `inputs_embeds` instead of
     /// each holding an F32 copy of the vocab-sized table. See `host_embed.rs`.
@@ -109,6 +143,8 @@ pub struct Qwen3Generator {
     /// Set to `None` to disable (default for new instances; opt in via
     /// [`Qwen3Generator::with_prefill_cache`]).
     prefill_compile_cache: Option<CompileCache>,
+    /// Its entries of finer widths ([`packed_cpu_prefill_width`]), oldest first.
+    fine_prefill_keys: std::collections::VecDeque<u64>,
     /// Round prompt lengths up to this many tokens before compiling the prefill
     /// graph, so one compiled shape serves a range of prompt lengths. `None`
     /// (default) keeps the exact-length behavior.
@@ -139,7 +175,9 @@ pub struct Qwen3Generator {
     /// token's row in place each step (row feed, no host round-trip, no handle
     /// growth). Fixes the async-MLX per-step-sync regression. Auto-on for GPU.
     use_gpu_kv: bool,
-    gpu_kv_binding: GpuKvBinding,
+    gpu_kv_binding: ResidentKv,
+    /// Steps of several tokens: checking guesses, folding in known ones.
+    several: several::Several,
     /// Decode-step counter for the retrieval throttle (`RLX_RETRIEVE_INTERVAL`):
     /// the expensive retrieve+splice+rebind runs every N steps; between, the
     /// resident cache grows via the normal decode append (incremental fold, no
@@ -725,6 +763,12 @@ fn decode_bucket_floor() -> u64 {
 /// matrices as `GgufBF16` under the same `RLX_QWEN3_KEEP_BF16`, and the rest
 /// (and any non-FP8 checkpoint) loads as f32.
 fn open_packed_gguf(path: &str) -> Result<Box<dyn WeightLoader>> {
+    open_packed_gguf_with(path, false)
+}
+
+/// [`open_packed_gguf`], with `sizes_only` leaving out the bytes of a GGUF's
+/// packed weights. A graph built so must go through [`upload_unshared`].
+fn open_packed_gguf_with(path: &str, sizes_only: bool) -> Result<Box<dyn WeightLoader>> {
     if !path.ends_with(".gguf") {
         if let Some(mut st) =
             rlx_core::weight_registry::open_safetensors_mmap(std::path::Path::new(path))?
@@ -736,15 +780,58 @@ fn open_packed_gguf(path: &str) -> Result<Box<dyn WeightLoader>> {
     }
     let mut loader = rlx_core::weight_loader::GgufLoader::from_file(path)?;
     loader.keep_bf16(rlx_ir::env::flag("RLX_QWEN3_KEEP_BF16"));
+    loader.packed_sizes_only(sizes_only);
     Ok(Box::new(loader))
+}
+
+/// Packed weights by parameter name.
+type PackedParams = Vec<(String, Vec<u8>)>;
+
+/// Finish a graph built from weight sizes alone: if some weight in `names` is not
+/// on pages another executable filled, `read` them all and upload those.
+fn upload_unshared(
+    compiled: &mut rlx_runtime::CompiledGraph,
+    names: &[String],
+    read: impl FnOnce() -> Result<PackedParams>,
+) -> Result<()> {
+    if names.iter().all(|n| compiled.param_already_set(n)) {
+        return Ok(());
+    }
+    for (name, bytes) in read()? {
+        if !compiled.param_already_set(&name) {
+            compiled.set_param_typed(&name, &bytes, rlx_ir::DType::U8);
+        }
+    }
+    Ok(())
+}
+
+/// Tokens past which a packed CPU prompt graph has a finer width than the next
+/// power of two. For a shorter prompt, building another graph costs more than the
+/// padding it saves.
+const FINE_PREFILL_FROM: usize = 128;
+/// Graphs of those widths kept. Each holds its activations, a few hundred MB for
+/// a long prompt; powers of two add up to twice the longest too.
+const FINE_PREFILL_GRAPHS: usize = 2;
+
+/// Width of the packed CPU prompt graph for `seq` tokens. A long prompt gets
+/// eight steps from one power of two to the next, so at most an eighth of it is
+/// padding, where powers of two run up to twice the prompt.
+fn packed_cpu_prefill_width(seq: usize, cap: usize) -> usize {
+    if seq <= FINE_PREFILL_FROM {
+        return rlx_core::prefill_bucket_for_device(seq, cap, Device::Cpu);
+    }
+    seq.next_multiple_of(seq.next_power_of_two() / 16)
+        .max(rlx_core::min_prefill_bucket(Device::Cpu))
+        .min(cap)
 }
 
 fn decode_key(past_seq: usize) -> u64 {
     (past_seq as u64).max(1)
 }
 
-/// The native packed CPU path's host-side embedding, when opted in with
-/// `RLX_QWEN3_HOST_EMBED` and the checkpoint's embedding table can be sliced by row.
+/// The native packed CPU path's host-side embedding, under
+/// `RLX_QWEN3_HOST_EMBED` (which `Qwen3Runner` turns on there) and when the
+/// checkpoint's embedding table can be sliced by row.
 fn host_embed_for(
     cfg: &Qwen3Config,
     gguf: Option<&str>,
@@ -851,7 +938,12 @@ impl Qwen3Generator {
         // host KV path there (`sliding_window_cached_decode_matches_naive`).
         let sliding = cfg.use_sliding_window && cfg.sliding_window.is_some_and(|w| w > 0);
         let host_embed = host_embed_for(&cfg, native_packed_gguf.as_deref(), device);
-        let prefill_capacity = if native_packed_gguf.is_some() { 2 } else { 8 };
+        let prefill_capacity = match (&native_packed_gguf, device) {
+            // Weights shared, and buckets from 32 up (`prefill_bucket_seq`).
+            (Some(_), Device::Cpu) => 5,
+            (Some(_), _) => 2,
+            (None, _) => 8,
+        };
         // Native packed graphs all load from one checkpoint, so the prefill
         // graph and every decode rung can hold one copy of each weight where the
         // backend shares by scope (Metal).
@@ -875,12 +967,14 @@ impl Qwen3Generator {
             packed_weights: None,
             host_embed,
             native_packed_gguf,
+            packed_weights_resident: false,
             tokens: Vec::new(),
             device,
             cache: None,
-            // A native packed entry holds its own copy of the weights (and an
-            // F32 tied head), so keep two buckets rather than eight.
+            // Off the CPU a native packed entry may hold its own copy of the
+            // weights (and an F32 tied head), so two buckets rather than eight.
             prefill_compile_cache: Some(prefill_compile_cache),
+            fine_prefill_keys: Default::default(),
             prefill_bucket: None,
             prefill_bucket_disabled: false,
             decode_compile_cache: Some(decode_compile_cache),
@@ -918,7 +1012,8 @@ impl Qwen3Generator {
                         | Device::Cpu
                 )
                 && !(device == Device::Cpu && sliding),
-            gpu_kv_binding: GpuKvBinding::default(),
+            gpu_kv_binding: ResidentKv::default(),
+            several: Default::default(),
             #[cfg(feature = "mmap-kv")]
             retention_step: 0,
             retention,
@@ -1443,7 +1538,7 @@ impl Qwen3Generator {
         self.tokens.clear();
         self.tokens.extend_from_slice(prompt_ids);
         self.cache = None;
-        self.gpu_kv_binding = GpuKvBinding::default();
+        self.gpu_kv_binding = ResidentKv::default();
     }
 
     /// Run one prefill over the current token history and sample the
@@ -1864,6 +1959,7 @@ impl Qwen3Generator {
                  least one token first (or use prefill for a fresh sequence)"
             );
         }
+        let new_ids = &new_ids[self.feed_several(new_ids)?..];
         for &id in new_ids {
             // Decode folds the current pending token into the cache and samples
             // an output we don't want; the sample never touches cache state, so
@@ -1989,7 +2085,7 @@ impl Qwen3Generator {
         if let Some(cache) = self.cache.as_mut()
             && cache.past_len > w
         {
-            self.gpu_kv_binding = GpuKvBinding::default();
+            self.gpu_kv_binding = ResidentKv::default();
             let drop = (cache.past_len - w) * kv_dim;
             for k in cache.layers_k.iter_mut() {
                 k.drain(0..drop.min(k.len()));
@@ -2584,7 +2680,7 @@ impl Qwen3Generator {
         }
 
         // Resident set changed → rebind on the next step (bounded to O(budget)).
-        self.gpu_kv_binding = GpuKvBinding::default();
+        self.gpu_kv_binding = ResidentKv::default();
     }
 
     /// Decode path that compiles a fresh graph for the exact `past_seq`
@@ -2912,27 +3008,35 @@ impl Qwen3Generator {
         {
             let cache_dec = self.decode_compile_cache.as_mut().unwrap();
             if let Some(gguf) = &native_gguf {
-                let gguf = gguf.clone();
-                let cfg = cfg.clone();
-                cache_dec
+                let sizes_only = self.packed_weights_resident;
+                let build = |upper: u64, sizes_only: bool| -> Result<_> {
+                    let mut loader = open_packed_gguf_with(gguf, sizes_only)?;
+                    crate::builder::build_qwen3_decode_graph_sized_packed_ext(
+                        &cfg,
+                        &mut loader,
+                        1,
+                        upper as usize,
+                        host_embed,
+                        /*use_custom_mask*/ true,
+                    )
+                };
+                // Set on a compile miss only.
+                let mut names: Vec<String> = Vec::new();
+                let (upper, compiled) = cache_dec
                     .ensure_graph_with_packed(
                         key,
-                        move |upper| {
-                            let mut loader = open_packed_gguf(&gguf)
-                                .expect("open GGUF for native packed resident decode");
-                            crate::builder::build_qwen3_decode_graph_sized_packed_ext(
-                                &cfg,
-                                &mut loader,
-                                1,
-                                upper as usize,
-                                host_embed,
-                                /*use_custom_mask*/ true,
-                            )
-                            .expect("native packed resident decode graph")
+                        |upper| {
+                            let built = build(upper, sizes_only)
+                                .expect("native packed resident decode graph");
+                            names.extend(built.2.iter().map(|(n, _)| n.clone()));
+                            built
                         },
                         &decode_opts,
                     )
                     .context("decode bucket outside compile-cache range")?;
+                if sizes_only {
+                    upload_unshared(compiled, &names, || Ok(build(upper, false)?.2))?;
+                }
             } else {
                 cache_dec
                     .ensure_graph_with_params(
@@ -3001,6 +3105,7 @@ impl Qwen3Generator {
                 compiled.register_kv_row_feed(name, *out_idx);
             }
             self.gpu_kv_binding.upper = upper as u64;
+            self.gpu_kv_binding.rows = past_seq;
         }
 
         // Run (reading back ONLY logits), then fold the new K/V row into the
@@ -3022,6 +3127,10 @@ impl Qwen3Generator {
                 .unwrap()
                 .compiled_for_key_mut(key)
                 .context("bucket missing")?;
+            if let Some(cache) = &self.cache {
+                catch_up(compiled, cache, kv_dim, self.gpu_kv_binding.rows);
+            }
+            self.gpu_kv_binding.rows = past_seq + 1;
             let run_inputs: Vec<(&str, &[f32])> = vec![
                 (tok_name, tok_data),
                 ("rope_cos", cos),
@@ -3082,7 +3191,7 @@ impl Qwen3Generator {
             })
             .unwrap_or(upper);
         if next_upper != upper {
-            self.gpu_kv_binding = GpuKvBinding::default();
+            self.gpu_kv_binding = ResidentKv::default();
         }
         // `cache.layers_k/v` are momentarily empty (moved out above); `step_cached`
         // stores `layers_k/v` straight back, so nothing reads them in between.
@@ -3939,6 +4048,16 @@ impl Qwen3Generator {
             // tokens on Qwen3-0.6B/Metal, so ~1.5s per turn buying nothing.
             // Pow2 buckets cap that at log2(cap / MIN_PREFILL_BUCKET) compiles
             // for a whole session, for at most 2x padded prefill compute.
+            // On the CPU padding costs as much as real tokens, and a packed graph
+            // shares the weights: finer widths. An F32 graph holds its own copy.
+            _ if self.native_packed_gguf.is_some() && self.device == Device::Cpu => {
+                packed_cpu_prefill_width(seq, self.cfg.max_position_embeddings.max(seq))
+            }
+            _ if self.native_packed_gguf.is_some() => rlx_core::prefill_bucket_for_device(
+                seq,
+                self.cfg.max_position_embeddings.max(seq),
+                self.device,
+            ),
             _ => rlx_core::prefill_bucket_for(seq, self.cfg.max_position_embeddings.max(seq)),
         }
     }
@@ -3998,8 +4117,9 @@ impl Qwen3Generator {
                 ^ if dyn_last { 1 << 62 } else { 0 }
                 ^ if use_embeds { 1 << 61 } else { 0 };
             let cfg = self.cfg.clone();
-            let build = || -> Result<_> {
-                let mut loader = open_packed_gguf(&gguf)?;
+            let sizes_only = self.packed_weights_resident;
+            let build = |sizes_only: bool| -> Result<_> {
+                let mut loader = open_packed_gguf_with(&gguf, sizes_only)?;
                 crate::builder::build_qwen3_graph_sized_last_logits_packed_dyn(
                     &cfg,
                     &mut loader,
@@ -4012,31 +4132,58 @@ impl Qwen3Generator {
             };
             let bind = |compiled: &mut rlx_runtime::CompiledGraph,
                         params: &HashMap<String, Vec<f32>>,
-                        packed: &[(String, Vec<u8>)]| {
+                        packed: &[(String, Vec<u8>)]|
+             -> Result<()> {
+                // Another graph of this model may already hold a weight on pages
+                // the two share.
                 for (name, data) in params {
-                    compiled.set_param(name, data);
+                    if !compiled.param_already_set(name) {
+                        compiled.set_param(name, data);
+                    }
+                }
+                if sizes_only {
+                    let names: Vec<String> = packed.iter().map(|(n, _)| n.clone()).collect();
+                    return upload_unshared(compiled, &names, || Ok(build(false)?.2));
                 }
                 for (name, bytes) in packed {
-                    compiled.set_param_typed(name, bytes, rlx_ir::DType::U8);
+                    if !compiled.param_already_set(name) {
+                        compiled.set_param_typed(name, bytes, rlx_ir::DType::U8);
+                    }
                 }
+                Ok(())
             };
+            if let Some(cache) = &mut self.prefill_compile_cache
+                && self.device == Device::Cpu
+                && self.prefill_bucket.is_none()
+                && ran_seq > FINE_PREFILL_FROM
+                && !cache.contains(key)
+            {
+                while self.fine_prefill_keys.len() >= FINE_PREFILL_GRAPHS {
+                    cache.remove(self.fine_prefill_keys.pop_front().expect("not empty"));
+                }
+                self.fine_prefill_keys.push_back(key);
+            }
             let outputs = match &mut self.prefill_compile_cache {
                 Some(cache) if cache.contains(key) => cache
                     .get_or_compile_with_options(key, || unreachable!("present"), &prefill_opts)
                     .run(&inputs),
                 Some(cache) => {
-                    let (graph, params, packed) = build()?;
+                    let (graph, params, packed) = build(sizes_only)?;
                     let compiled = cache.get_or_compile_with_options(key, || graph, &prefill_opts);
-                    bind(compiled, &params, &packed);
+                    bind(compiled, &params, &packed)?;
                     compiled.run(&inputs)
                 }
                 None => {
-                    let (graph, params, packed) = build()?;
+                    let (graph, params, packed) = build(sizes_only)?;
                     let mut compiled = Session::new(self.device).compile_with(graph, &prefill_opts);
-                    bind(&mut compiled, &params, &packed);
+                    bind(&mut compiled, &params, &packed)?;
                     compiled.run(&inputs)
                 }
             };
+            // Not for experts: the flow packs them together from their bytes.
+            self.packed_weights_resident = self.device == Device::Cpu
+                && self.prefill_compile_cache.is_some()
+                && (0..self.cfg.num_hidden_layers).all(|l| self.cfg.layer_moe(l).is_none());
             return Ok((outputs, ran_seq));
         }
         if embeds.is_some() {
@@ -4139,12 +4286,19 @@ impl Qwen3Generator {
         mut on_token: impl FnMut(u32),
     ) -> Result<Vec<u32>> {
         let start = self.tokens.len();
-        for _ in 0..n {
-            let tok = self.step_cached(opts)?;
-            on_token(tok);
-            if !should_continue(tok) {
-                break;
+        let mut lookup = several::Lookup::default();
+        while self.tokens.len() < start + n {
+            let left = start + n - self.tokens.len();
+            let before = self.tokens.len();
+            for tok in self.step_or_check(&mut lookup, left, opts)? {
+                self.tokens.push(tok);
+                on_token(tok);
+                if !should_continue(tok) {
+                    self.keep_rows_for_tokens();
+                    return Ok(self.tokens[start..].to_vec());
+                }
             }
+            debug_assert!(self.tokens.len() > before);
         }
         Ok(self.tokens[start..].to_vec())
     }
@@ -4265,7 +4419,7 @@ impl Qwen3Generator {
         // The restored host KV mirror is now authoritative; drop any stale
         // GPU-resident handles so the resident decode path re-seeds from it
         // (else feed_continuation / decode read a dead binding). Mirrors prefill().
-        self.gpu_kv_binding = GpuKvBinding::default();
+        self.gpu_kv_binding = ResidentKv::default();
     }
 
     /// Prefill `prompt`, **reusing** a `restored` KV cache that already covers
@@ -4326,7 +4480,7 @@ impl Qwen3Generator {
             trim_kv(&restored, reuse, kv_dim)
         };
         self.cache = Some(kv);
-        self.gpu_kv_binding = GpuKvBinding::default();
+        self.gpu_kv_binding = ResidentKv::default();
         // `prompt[reuse]` becomes the pending token (step_cached invariant), then
         // feed_continuation folds it + the rest of the suffix on the GPU path.
         self.tokens = prompt[..reuse + 1].to_vec();
@@ -4405,7 +4559,7 @@ impl Qwen3Generator {
         self.tokens.clear();
         self.tokens.extend_from_slice(tokens);
         self.cache = None;
-        self.gpu_kv_binding = GpuKvBinding::default();
+        self.gpu_kv_binding = ResidentKv::default();
 
         let seq = tokens.len();
         let ids_f32: Vec<f32> = tokens.iter().map(|&i| i as f32).collect();
@@ -5458,6 +5612,18 @@ mod tests {
         assert_eq!(gn.prefill_bucket_seq(1, 1), 8);
         // batch > 1 would need a strided KV trim, so bucketing stands down.
         assert_eq!(gn.prefill_bucket_seq(2, 9), 9);
+    }
+
+    #[test]
+    fn packed_cpu_widths_waste_at_most_an_eighth_of_a_long_prompt() {
+        for (seq, width) in [(20, 32), (65, 128), (129, 144), (300, 320), (1100, 1152)] {
+            assert_eq!(packed_cpu_prefill_width(seq, 4096), width, "{seq} tokens");
+        }
+        assert_eq!(packed_cpu_prefill_width(1100, 1120), 1120);
+        for seq in FINE_PREFILL_FROM + 1..5000 {
+            let width = packed_cpu_prefill_width(seq, 8192);
+            assert!(width >= seq && (width - seq) * 8 < seq, "{seq} -> {width}");
+        }
     }
 
     /// `with_prefill_bucket(0|1)` is "off", not "round to 1".

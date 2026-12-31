@@ -354,6 +354,40 @@ fn build_builtin(name: &str, path: &Path, opts: &AutoOptions) -> Result<Box<dyn 
                 );
             }
         }
+        "dory2" => {
+            #[cfg(feature = "marlin")]
+            {
+                use rlx_marlin::{Dory2, Dory2Runner};
+                let mut model = Dory2::open(weights, device)?;
+                if let Some(n) = opts.max_seq {
+                    model.reserve(n)?;
+                }
+                Box::new(Dory2Runner::new(model)) as Box<dyn LmRunner>
+            }
+            #[cfg(not(feature = "marlin"))]
+            {
+                bail!(
+                    "auto_runner: runner `dory2` requires feature `marlin` \
+                     (enable rlx-models/marlin)"
+                );
+            }
+        }
+        "muse" => {
+            #[cfg(feature = "muse")]
+            {
+                Box::new(rlx_muse::MuseRunner::open(
+                    weights,
+                    rlx_muse::runner::options(opts),
+                )?) as Box<dyn LmRunner>
+            }
+            #[cfg(not(feature = "muse"))]
+            {
+                bail!(
+                    "auto_runner: runner `muse` requires feature `muse` \
+                     (enable rlx-models/muse)"
+                );
+            }
+        }
         "gemma" => {
             let mut b = GemmaRunner::builder()
                 .weights(weights)
@@ -513,6 +547,7 @@ builtin_ctor!(ctor_qwen3, "qwen3");
 builtin_ctor!(ctor_qwen35, "qwen35");
 builtin_ctor!(ctor_qwen4exp, "qwen4exp");
 builtin_ctor!(ctor_lastkv, "lastkv");
+builtin_ctor!(ctor_dory2, "dory2");
 builtin_ctor!(ctor_gemma, "gemma");
 builtin_ctor!(ctor_llama32, "llama32");
 builtin_ctor!(ctor_mistral, "mistral");
@@ -525,6 +560,7 @@ builtin_ctor!(ctor_flint, "flint");
 builtin_ctor!(ctor_kimi_k3, "kimi-k3");
 builtin_ctor!(ctor_mistral_large4, "mistral-large4");
 builtin_ctor!(ctor_inkling2, "inkling2");
+builtin_ctor!(ctor_muse, "muse");
 
 /// Register every builtin family's constructor.
 ///
@@ -550,6 +586,7 @@ pub fn register_builtin_lm_runners() {
             ),
             LmRunnerRegistration::new("lastkv", ctor_lastkv)
                 .mmproj_note("LastKV language models are text-only"),
+            LmRunnerRegistration::new("dory2", ctor_dory2).mmproj_note("Dory 2.0 is text-only"),
             LmRunnerRegistration::new("gemma", ctor_gemma).with_mmproj(),
             LmRunnerRegistration::new("llama32", ctor_llama32)
                 .mmproj_note("llama32 has no multimodal path"),
@@ -575,10 +612,15 @@ pub fn register_builtin_lm_runners() {
             ),
             LmRunnerRegistration::new("inkling2", ctor_inkling2)
                 .mmproj_note("the Inkling 2 vision tower is not ported; text only"),
+            LmRunnerRegistration::new("muse", ctor_muse).mmproj_note(
+                "images, video and audio run through rlx-muse (`Encoders`), not the text runner",
+            ),
         ];
         for reg in regs {
             register_lm_runner(reg);
         }
+        #[cfg(feature = "gpt2")]
+        rlx_gpt2::register();
     });
 }
 

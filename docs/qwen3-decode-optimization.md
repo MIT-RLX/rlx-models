@@ -184,7 +184,9 @@ occupancy gain). Flash engaged gives only +4% and attention stays ~64%. Do not
 |---|---|---|
 | `RLX_QWEN3_F16_WEIGHTS` | F16-resident projection weights | on (auto on Metal) |
 | `RLX_QWEN3_F16_KV` | F16 KV cache (halve KV read) | **on** (+9%, verify parity) |
-| `RLX_QWEN3_GQA_NATIVE` | skip repeat-KV expand | on (auto on Metal) |
+| `RLX_QWEN3_GQA_NATIVE` | skip repeat-KV expand | on (auto on Metal, CPU) |
+| `RLX_QWEN3_HOST_EMBED` | token rows from the packed table, no f32 copy | on (auto on CPU, packed) |
+| `RLX_PACKED_LM_HEAD` | LM head reads the packed bytes | on (auto on CPU, packed) |
 | `RLX_QWEN3_INPLACE_KV` | in-place KV append (no O(ctx) concat) | on |
 | `RLX_QWEN3_BAKE_WEIGHTS` | bake weight-only concats once | on (auto on Metal) |
 | `RLX_METAL_SDPA_FLASH_DECODE` | split-KV flash decode attention | neutral–+4% |

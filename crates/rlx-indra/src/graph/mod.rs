@@ -23,6 +23,7 @@ pub mod classifier;
 pub mod det;
 pub mod order;
 pub mod rec;
+pub mod tsr;
 
 use anyhow::{Context, Result, anyhow, bail};
 use rlx_core::flow_bridge::compile_options_for_profile;

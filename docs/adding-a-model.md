@@ -212,8 +212,8 @@ with `rlx-export <checkpoint> -o model.rlxp --check` —
 ## 7. A worked example of steps 1–3
 
 [qwen-image-2.1-port-notes.md](qwen-image-2.1-port-notes.md) is this process
-applied to a checkpoint that has *not* been ported: what the header says, the
-full tensor contract, the three findings that change the graph, and what the
+applied to a checkpoint before its port, `rlx-qwen-image`: what the header says,
+the full tensor contract, the three findings that change the graph, and what the
 file does not contain. Written before any code, which is the point.
 
 ## 8. Write down what is not done

@@ -111,7 +111,8 @@ pub fn pad1d_reflect_right(x: &[f32], pad: usize, out: &mut [f32]) {
     fill_reflect_pad_right(x, &mut out[t..t + pad]);
 }
 
-/// LSTM cell step: `x` `[input]`, `(h, c)` each `[hidden]` → new `(h, c)`.
+/// LSTM cell step, gates in PyTorch's order (input, forget, cell, output):
+/// `x` `[input]`, `(h, c)` each `[hidden]` → new `(h, c)`.
 /// `gates_scratch` must hold at least `4 * hidden_size` elements.
 pub fn lstm_cell_step(
     x: &[f32],
@@ -141,8 +142,8 @@ pub fn lstm_cell_step(
     for i in 0..hidden_size {
         let i_gate = sigmoid(g[i]);
         let f_gate = sigmoid(g[hidden_size + i]);
-        let o_gate = sigmoid(g[2 * hidden_size + i]);
-        let c_gate = g[3 * hidden_size + i].tanh();
+        let c_gate = g[2 * hidden_size + i].tanh();
+        let o_gate = sigmoid(g[3 * hidden_size + i]);
         c_out[i] = f_gate * c[i] + i_gate * c_gate;
         h_out[i] = o_gate * c_out[i].tanh();
     }

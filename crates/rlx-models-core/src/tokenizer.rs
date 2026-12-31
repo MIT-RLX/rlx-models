@@ -218,7 +218,7 @@ pub fn build_gguf_tokenizer(weights: &Path) -> Result<tokenizers::Tokenizer> {
         .and_then(MetaValue::as_str);
     let bpe = BPE::builder()
         .vocab_and_merges(vocab, merges)
-        .ignore_merges(matches!(pre, Some("qwen35" | "qwen4")))
+        .ignore_merges(matches!(pre, Some("qwen35" | "qwen4")) || is_o200k_pre(pre))
         .build()
         .map_err(|e| anyhow::anyhow!("build BPE from GGUF vocab: {e}"))?;
     let mut tok = Tokenizer::new(bpe);
@@ -227,7 +227,8 @@ pub fn build_gguf_tokenizer(weights: &Path) -> Result<tokenizers::Tokenizer> {
     // as two tokens where Qwen has one (198 198 vs 271). Other vocabularies
     // keep the GPT-2 split they were built around.
     let qwen = qwen_split_regex(pre);
-    match qwen {
+    let split = qwen.or_else(|| is_o200k_pre(pre).then_some(O200K_SPLIT_REGEX));
+    match split {
         Some(regex) => {
             tok.with_pre_tokenizer(Some(qwen_pre_tokenizer(regex)?));
         }
@@ -293,6 +294,17 @@ pub const QWEN2_SPLIT_REGEX: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p
 
 /// Qwen3.5's: Qwen2's with combining marks (`\p{M}`) kept inside words.
 pub const QWEN35_SPLIT_REGEX: &str = r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?[\p{L}\p{M}]+|\p{N}| ?[^\s\p{L}\p{M}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
+
+/// The o200k split, as written in Muse's and Inkling 2's `tokenizer.json`.
+pub const O200K_SPLIT_REGEX: &str = r"[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+(?i:'s|'t|'re|'ve|'m|'ll|'d)?|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*(?i:'s|'t|'re|'ve|'m|'ll|'d)?|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+";
+
+/// Whether a GGUF `tokenizer.ggml.pre` names the o200k split. A piece that is
+/// itself a token is taken whole, as these models' `tokenizer.json` says
+/// (`ignore_merges`); llama.cpp does so for `inkling2` only.
+#[cfg(feature = "tokenizer")]
+fn is_o200k_pre(pre: Option<&str>) -> bool {
+    matches!(pre, Some("gpt-4o" | "llama4" | "inkling2"))
+}
 
 /// The split regex for a GGUF `tokenizer.ggml.pre`, when it is a Qwen one.
 pub fn qwen_split_regex(pre: Option<&str>) -> Option<&'static str> {
@@ -406,6 +418,52 @@ pub fn decode_ids_auto(
 #[cfg(all(test, feature = "tokenizer"))]
 mod tests {
     use super::*;
+
+    /// A digit run splits in threes and a contraction stays with its word, both
+    /// unlike GPT-2's split.
+    #[test]
+    fn o200k_split() {
+        use tokenizers::{OffsetReferential, OffsetType, PreTokenizedString, PreTokenizer};
+        assert!(is_o200k_pre(Some("inkling2")) && !is_o200k_pre(Some("gpt-2")));
+        let mut p = PreTokenizedString::from("Don't pay 12345 a/b\n\nOK");
+        qwen_pre_tokenizer(O200K_SPLIT_REGEX)
+            .unwrap()
+            .pre_tokenize(&mut p)
+            .unwrap();
+        let got: Vec<_> = p
+            .get_splits(OffsetReferential::Original, OffsetType::Byte)
+            .into_iter()
+            .map(|(s, _, _)| s.to_string())
+            .collect();
+        assert_eq!(
+            got,
+            ["Don't", "Ġpay", "Ġ", "123", "45", "Ġa", "/b", "ĊĊ", "OK"]
+        );
+    }
+
+    /// Against the checkpoint's own `tokenizer.json`.
+    #[test]
+    fn gguf_tokenizer_matches_tokenizer_json() {
+        let (Ok(gguf), Ok(json)) = (
+            std::env::var("GGUF_TOKENIZER_PATH"),
+            std::env::var("GGUF_TOKENIZER_JSON"),
+        ) else {
+            eprintln!("skip: set GGUF_TOKENIZER_PATH and GGUF_TOKENIZER_JSON");
+            return;
+        };
+        let a = build_gguf_tokenizer(Path::new(&gguf)).unwrap();
+        let b = tokenizers::Tokenizer::from_file(json).unwrap();
+        for text in [
+            "Don't pay 1234567 for a/b//c\n\n\n  OK?!\r\n",
+            "fn main() {\n    let x = \"héllo\"; // ünïcode\n}",
+            "日本語のテキスト, русский текст, हिन्दी, 한국어 🙂🙃",
+            "<|start|>user<|message|>I'LL see<|eot|>",
+            "   leading\tand trailing   ",
+        ] {
+            let ids = |t: &tokenizers::Tokenizer| t.encode(text, false).unwrap().get_ids().to_vec();
+            assert_eq!(ids(&a), ids(&b), "{text:?}");
+        }
+    }
 
     /// Regression: `encode_prompt_from_gguf` and `decode_ids_from_gguf` share one
     /// path-keyed cached tokenizer. Encode runs first (during prefill) and used to

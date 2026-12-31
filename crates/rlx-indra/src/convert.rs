@@ -28,17 +28,26 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
 use std::path::Path;
 
-/// Networks the default pipeline reads (`math_*` is not ported).
+/// Networks the default pipeline reads (`math*` and `rotcls` are not ported).
+/// A release has a subset: `rec_hw`, `hw` and `tsr_*` came with 1.2.0.
 pub const NETWORKS: &[&str] = &[
     "det",
     "rec",
     "rec_cjk",
     "rec_rtl",
     "rec_world",
+    "rec_hw",
     "script",
+    "hw",
     "orient",
     "order",
+    "tsr_split",
+    "tsr_rel",
+    "tsr_refine",
 ];
+
+/// JSON files copied next to the weights when the release has them.
+const OPTIONAL_JSON: &[&str] = &["table_verify.json"];
 
 /// One tensor bound for safetensors.
 pub struct OwnedTensor {
@@ -114,6 +123,7 @@ struct Node {
     name: String,
     op: String,
     inputs: Vec<String>,
+    outputs: Vec<String>,
 }
 
 struct Initializer {
@@ -132,12 +142,14 @@ fn parse_node(b: &[u8]) -> Result<Node> {
         name: String::new(),
         op: String::new(),
         inputs: Vec::new(),
+        outputs: Vec::new(),
     };
     let mut pb = Pb::new(b);
     while let Some((f, v)) = pb.next()? {
         if let Field::Len(s) = v {
             match f {
                 1 => n.inputs.push(utf8(s)?),
+                2 => n.outputs.push(utf8(s)?),
                 3 => n.name = utf8(s)?,
                 4 => n.op = utf8(s)?,
                 _ => {}
@@ -242,10 +254,19 @@ pub fn onnx_weights(path: &Path) -> Result<BTreeMap<String, OwnedTensor>> {
         .filter(|n| n.op == "MatMul")
         .map(|n| module_path(&n.name).0)
         .collect();
+    // A weight that a loop shares reaches its later uses through `Identity`
+    // nodes: they name nothing, and their outputs stand for the weight.
     let mut consumer: HashMap<&str, (&Node, usize)> = HashMap::new();
-    for n in &nodes {
+    let mut alias: HashMap<&str, &str> = HashMap::new();
+    for n in nodes.iter().filter(|n| n.op == "Identity") {
+        if let (Some(i), Some(o)) = (n.inputs.first(), n.outputs.first()) {
+            alias.insert(o.as_str(), i.as_str());
+        }
+    }
+    for n in nodes.iter().filter(|n| n.op != "Identity") {
         for (i, x) in n.inputs.iter().enumerate() {
-            consumer.entry(x.as_str()).or_insert((n, i));
+            let x = alias.get(x.as_str()).copied().unwrap_or(x.as_str());
+            consumer.entry(x).or_insert((n, i));
         }
     }
     let mut out = BTreeMap::new();
@@ -254,18 +275,16 @@ pub fn onnx_weights(path: &Path) -> Result<BTreeMap<String, OwnedTensor>> {
             continue;
         };
         let (mpath, last) = module_path(&node.name);
-        let role =
-            role(&node.op, *idx, matmul_paths.contains(&mpath), &last).with_context(|| {
-                format!(
-                    "{}: no name rule for {} input {idx}",
-                    path.display(),
-                    node.op
-                )
-            })?;
-        let key = if mpath.is_empty() {
-            role
-        } else {
-            format!("{mpath}.{role}")
+        let key = match role(&node.op, *idx, matmul_paths.contains(&mpath), &last) {
+            Some(role) if mpath.is_empty() => role,
+            Some(role) => format!("{mpath}.{role}"),
+            // A parameter the exporter kept the name of (`m.wemb.weight`, `off`).
+            None if !t.name.contains("::") => t.name.clone(),
+            None => bail!(
+                "{}: no name rule for {} input {idx}",
+                path.display(),
+                node.op
+            ),
         };
         let dtype = match t.data_type {
             1 => Dtype::F32,
@@ -405,6 +424,13 @@ pub fn convert_dir(src: &Path, dst: &Path) -> Result<Vec<String>> {
     }
     std::fs::copy(&meta, dst.join("meta.json"))?;
     written.push(dst.join("meta.json").display().to_string());
+    for name in OPTIONAL_JSON {
+        let p = src.join(name);
+        if p.exists() {
+            std::fs::copy(&p, dst.join(name))?;
+            written.push(dst.join(name).display().to_string());
+        }
+    }
     Ok(written)
 }
 

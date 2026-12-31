@@ -26,8 +26,13 @@ use std::collections::HashMap;
 /// Input columns per script-classifier column after its five 2× poolings.
 pub const SCRIPT_STRIDE: usize = 32;
 
-/// Script router: `x [B, 1, 32, W]`, `mask [B, 1, W/32]` and
-/// `inv_count [B, 1]` (the masked column mean) → class probabilities `[B, G]`.
+/// Line classifier: `x [B, 1, 32, W]`, `mask [B, 1, W/32]` and
+/// `inv_count [B, 1]` (the masked column mean) → class probabilities `[B, G]`
+/// (the script router), or one probability `[B, 1]` (`hw`: handwritten).
+///
+/// The convolutions see past a line's end, so the padding counts: `edge.{i}`
+/// `[1, 1, 1, W/2^(i+1)]` cuts the input of conv `i` at the batch's own width
+/// ([`script_inputs`]), and a graph compiled wider gives the same result.
 pub fn build_script(
     w: &Weights,
     batch: usize,
@@ -45,7 +50,12 @@ pub fn build_script(
     if convs.is_empty() {
         bail!("script classifier has no conv layers");
     }
-    for i in convs {
+    for (k, i) in convs.into_iter().enumerate() {
+        if k > 0 {
+            let cols = b.dims(h)[3];
+            let edge = b.input(&format!("edge.{k}"), &[1, 1, 1, cols]);
+            h = b.mul_b(h, edge);
+        }
         h = b.conv_act(h, &format!("m.body.{i}"), 1, Some(Activation::Relu))?;
         h = b.pool(h, ReduceOp::Max, 2);
     }
@@ -62,7 +72,11 @@ pub fn build_script(
     let h = b.m().sum(h, vec![2], false); // [B, C]
     let h = b.mul_b(h, inv_count);
     let logits = b.gemm_t(h, "m.head")?;
-    let p = b.m().sm(logits, -1);
+    let p = if b.dims(logits)[1] == 1 {
+        b.act(logits, Activation::Sigmoid)
+    } else {
+        b.m().sm(logits, -1)
+    };
     b.finish(vec![p])
 }
 
@@ -122,9 +136,15 @@ pub fn inverted_residual(b: &mut Builder<'_>, x: HirNodeId, unit: &str) -> Resul
     Ok(b.m().add(x, h))
 }
 
-/// `mask [B, 1, C]` and `inv_count [B, 1]` for the script router: a line
-/// covers `max(width / 32, 1)` of its `cols` columns.
-pub fn script_masks(widths: &[usize], cols: usize) -> (Vec<f32>, Vec<f32>) {
+/// Every input but `x` for lines of these widths, padded to `batch_width`
+/// upstream and to `width` here: `mask` and `inv_count` (a line covers
+/// `max(its width / 32, 1)` output columns) and the `edge.{i}` cuts.
+pub fn script_inputs(
+    widths: &[usize],
+    batch_width: usize,
+    width: usize,
+) -> Vec<(String, Vec<f32>)> {
+    let cols = width / SCRIPT_STRIDE;
     let mut mask = vec![0.0; widths.len() * cols];
     let mut inv = Vec::with_capacity(widths.len());
     for (i, &w) in widths.iter().enumerate() {
@@ -132,5 +152,13 @@ pub fn script_masks(widths: &[usize], cols: usize) -> (Vec<f32>, Vec<f32>) {
         mask[i * cols..i * cols + len].fill(1.0);
         inv.push(1.0 / len.max(1) as f32);
     }
-    (mask, inv)
+    let mut out = vec![("mask".to_string(), mask), ("inv_count".to_string(), inv)];
+    // Every halving after the first is a conv's; the first conv sees only ink.
+    for k in 1..SCRIPT_STRIDE.ilog2() as usize - 1 {
+        out.push((
+            format!("edge.{k}"),
+            super::rec::edge(batch_width >> (k + 1), width >> (k + 1)),
+        ));
+    }
+    out
 }

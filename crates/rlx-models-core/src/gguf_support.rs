@@ -624,6 +624,79 @@ pub fn load_gguf_file(path: &Path) -> Result<GgufFile> {
     }
 }
 
+/// List the fused delta-net projections of newer llama.cpp Qwen3.5
+/// conversions under the names of the older ones.
+///
+/// Such files store `attn_qkv_gate` (the q/k/v rows, then the gate's) and
+/// `ssm_beta_alpha` (beta, then alpha) as one tensor each. GGUF rows are
+/// contiguous and quantized on their own, so each part is a slice of the
+/// stored bytes: the index gets two entries in place of one and no data
+/// moves. Files with the separate tensors are left alone.
+pub fn split_fused_delta_net(file: &mut GgufFile) {
+    let Some(arch) = gguf_architecture_str(file) else {
+        return;
+    };
+    let dim = |key: &str| {
+        file.metadata
+            .get(&format!("{arch}.{key}"))
+            .and_then(MetaValue::as_u32)
+            .map(|v| v as usize)
+    };
+    // Width of the values, and so of the gate.
+    let value = dim("ssm.state_size")
+        .zip(dim("ssm.time_step_rank"))
+        .map(|(n, heads)| n * heads);
+    let fused: Vec<(String, [String; 2])> = file
+        .tensors
+        .keys()
+        .filter_map(|name| {
+            let parts =
+                |stem: &str, a: &str, b: &str| [format!("{stem}.{a}"), format!("{stem}.{b}")];
+            if let Some(stem) = name.strip_suffix(".attn_qkv_gate.weight") {
+                Some((
+                    name.clone(),
+                    parts(stem, "attn_qkv.weight", "attn_gate.weight"),
+                ))
+            } else {
+                let stem = name.strip_suffix(".ssm_beta_alpha.weight")?;
+                Some((
+                    name.clone(),
+                    parts(stem, "ssm_beta.weight", "ssm_alpha.weight"),
+                ))
+            }
+        })
+        .collect();
+    for (name, [first, second]) in fused {
+        let t = &file.tensors[&name];
+        let (Some(&cols), Some(&rows)) = (t.shape.first(), t.shape.get(1)) else {
+            continue;
+        };
+        let head = if name.ends_with(".ssm_beta_alpha.weight") {
+            rows / 2
+        } else {
+            match value {
+                Some(v) if v < rows => rows - v,
+                _ => continue,
+            }
+        };
+        let Some(bytes) = rlx_gguf::bytes_for_public(t.dtype, head * cols) else {
+            continue;
+        };
+        let part = |name: &str, rows: usize, skip: usize| {
+            let mut p = t.clone();
+            p.name = name.to_string();
+            p.shape[1] = rows;
+            p.offset += skip as u64;
+            p
+        };
+        let parts = [part(&first, head, 0), part(&second, rows - head, bytes)];
+        file.tensors.remove(&name);
+        for p in parts {
+            file.tensors.insert(p.name.clone(), p);
+        }
+    }
+}
+
 /// If the file is a multi-part GGUF split, return an error hint when merge is not possible.
 pub fn gguf_split_hint(path: &Path) -> Result<Option<String>> {
     let raw = GgufFile::header_from_path(path).with_context(|| format!("opening GGUF {path:?}"))?;
@@ -656,6 +729,63 @@ pub fn gguf_split_hint(path: &Path) -> Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The parts of a fused tensor read exactly like separate tensors, dense
+    /// and packed.
+    #[test]
+    fn fused_delta_net_tensors_read_as_their_parts() {
+        use crate::weight_loader::{GgufLoader, WeightLoader};
+        use rlx_gguf::GgmlType;
+        let (cols, value, qkv) = (32usize, 8usize, 16usize);
+        let mut w = rlx_gguf::GgufWriter::new();
+        w.set_arch("qwen35");
+        w.set_meta("qwen35.ssm.state_size", MetaValue::U32(4));
+        w.set_meta("qwen35.ssm.time_step_rank", MetaValue::U32(2));
+        let ramp: Vec<f32> = (0..(qkv + value) * cols).map(|i| i as f32).collect();
+        let raw = ramp.iter().flat_map(|v| v.to_le_bytes()).collect();
+        w.add_tensor_bytes(
+            "blk.0.attn_qkv_gate.weight",
+            vec![cols, qkv + value],
+            GgmlType::F32,
+            raw,
+        )
+        .unwrap();
+        // Q8_0: one 34-byte block per 32-wide row.
+        let packed: Vec<u8> = (0..4 * 34).map(|i| i as u8).collect();
+        w.add_tensor_bytes(
+            "blk.0.ssm_beta_alpha.weight",
+            vec![cols, 4],
+            GgmlType::Q8_0,
+            packed.clone(),
+        )
+        .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("fused.gguf");
+        w.write_to_path(&path).unwrap();
+        let mut l = GgufLoader::from_file(path.to_str().unwrap()).unwrap();
+        let mut keys = l.remaining_keys();
+        keys.sort();
+        assert_eq!(
+            keys,
+            [
+                "blk.0.attn_gate.weight",
+                "blk.0.attn_qkv.weight",
+                "blk.0.ssm_alpha.weight",
+                "blk.0.ssm_beta.weight"
+            ]
+        );
+        assert_eq!(
+            l.take("blk.0.attn_qkv.weight").unwrap().0,
+            ramp[..qkv * cols]
+        );
+        assert_eq!(
+            l.take("blk.0.attn_gate.weight").unwrap().0,
+            ramp[qkv * cols..]
+        );
+        let bytes = |k: &str| l.tensor_bytes_borrowed(k).unwrap().to_vec();
+        assert_eq!(bytes("blk.0.ssm_beta.weight"), packed[..2 * 34]);
+        assert_eq!(bytes("blk.0.ssm_alpha.weight"), packed[2 * 34..]);
+    }
 
     #[test]
     fn split_stem_follows_llama_cpp_naming() {

@@ -7,7 +7,7 @@ Two backends ship with **embedded weights** (no downloads at runtime):
 | Backend | Reference | Embedded file | Size | Frame @ 16 kHz |
 |---------|-----------|---------------|------|----------------|
 | **Earshot** | [pykeio/earshot](https://github.com/pykeio/earshot) | `weights/earshot_weights.bin` | ~75 KiB | 256 samples (16 ms) |
-| **Silero** | [snakers4/silero-vad](https://github.com/snakers4/silero-vad) | `weights/silero_vad_16k.safetensors` | ~920 KiB | 512 samples + 64 context |
+| **Silero** | [snakers4/silero-vad](https://github.com/snakers4/silero-vad) | `weights/silero_vad_16k.safetensors` | ~1.2 MiB | 512 samples + 64 context |
 
 Facade re-export: `rlx_models::vad` (see [crates/rlx-models/src/lib.rs](../rlx-models/src/lib.rs)).
 
@@ -47,33 +47,33 @@ Measured with `cargo run -p rlx-vad --example jfk_bench --release` on macOS arm6
 | VAD | Mean / frame | p99 / frame | RTF | Notes |
 |-----|--------------|-------------|-----|-------|
 | **Earshot** | ~5–6 µs | ~6 µs | ~0.00034 | 256-sample hop; BLAS MinGRU |
-| **Silero** | ~365 µs | ~460 µs | ~0.011 | 512-sample hop + 64-sample context |
+| **Silero** | ~1 ms | — | ~0.03 | 512-sample hop + 64-sample context; measured on a heavily loaded machine, so an upper bound |
 
 RTF = wall time ÷ audio duration (lower is faster). Both are well under real-time for streaming.
 
 ### Quality (clean audio, algorithm-specific segment presets)
 
-Frame metrics use each algorithm’s `SegmentParams` preset (see below). **Segment IoU** measures overlap with the labeled speech region — the primary quality metric for Silero, where LSTM state keeps frame probabilities elevated on trailing silence (frame-level silence specificity is misleading).
+Frame metrics use each algorithm’s `SegmentParams` preset (see below). The whole clip between the silence pads is labeled speech, so a VAD that hears the speaker's own pauses loses recall and segment IoU for it: read those two together with silence specificity.
 
-| VAD | Frame acc | Speech recall | Silence spec | **Seg IoU** | Mean speech prob |
-|-----|-----------|---------------|--------------|-------------|------------------|
-| **Earshot** | ~70% | ~82% | ~48% | **0.96–0.97** | ~0.67 |
-| **Silero** | ~57% | ~90% | ~0%* | **0.99–1.00** | ~0.82 |
+| VAD | Frame acc | Speech recall | Silence spec | Seg IoU | Mean speech prob |
+|-----|-----------|---------------|--------------|---------|------------------|
+| **Earshot** | 61–70% | 65–83% | 48% | 0.92–0.97 | 0.59–0.67 |
+| **Silero** | 67–84% | 58–75% | **100%** | 0.65–0.83 | 0.59–0.72 |
 
-\*Silero frame silence specificity is low on padded silence because probabilities decay slowly after speech; segment IoU remains near 1.0 with official min-speech / min-silence settings.
+(Before 0.2.20 Silero showed ~0% silence specificity and an IoU near 1.0 here: it ran with wrong weights and called nearly everything speech.)
 
 ### Noise sweep (jfk_rust_speech.wav, SNR vs white noise)
 
-| SNR | Earshot rec / spec / IoU | Silero rec / IoU |
-|-----|--------------------------|------------------|
-| clean | 82% / 48% / 0.97 | 90% / 0.99 |
-| 20 dB | 82% / 47% / 0.97 | 93% / 0.99 |
-| 10 dB | 71% / 60% / 0.91 | 93% / 0.99 |
-| 5 dB | 75% / 38% / 0.95 | 93% / 0.99 |
-| 0 dB | 91% / 26% / 0.96 | 93% / 0.99 |
-| −5 dB | 94% / 26% / 0.96 | 89% / 0.99 |
+| SNR | Earshot rec / spec / IoU | Silero rec / spec / IoU |
+|-----|--------------------------|-------------------------|
+| clean | 65% / 48% / 0.92 | 58% / 100% / 0.65 |
+| 20 dB | 70% / 60% / 0.88 | 56% / 100% / 0.64 |
+| 10 dB | 71% / 60% / 0.91 | 57% / 100% / 0.64 |
+| 5 dB | 75% / 38% / 0.95 | 56% / 100% / 0.64 |
+| 0 dB | 91% / 26% / 0.96 | 54% / 99% / 0.61 |
+| −5 dB | 94% / 26% / 0.96 | 53% / 99% / 0.62 |
 
-Earshot is faster and lighter; Silero holds higher speech recall and segment IoU under noise at the cost of ~60× higher per-frame latency.
+Earshot is faster and lighter; Silero tells speech from silence and noise far better, at a much higher per-frame latency.
 
 ### RLX device compatibility
 
@@ -102,7 +102,7 @@ Override on the CLI with `--threshold`. Library callers can clone a preset and a
 | Feature | Default | Backend |
 |---------|---------|---------|
 | `earshot` | yes | pykeio/earshot CNN + MinGRU (~77 KiB embedded bin) |
-| `silero` | yes | Silero ONNX 16 kHz branch (~944 KiB embedded safetensors; pulls `rlx-core`) |
+| `silero` | yes | Silero ONNX 16 kHz branch (~1.2 MiB embedded safetensors; pulls `rlx-core`) |
 | `all-backends` | no | Forward GPU features to `rlx-runtime` for `--device metal\|cuda\|…` validation |
 
 Build one backend only:
@@ -134,22 +134,20 @@ const SAFETENSORS: &[u8] = include_bytes!("../../weights/silero_vad_16k.safetens
 
 On first use, bytes are parsed with [`rlx_core::embedded_safetensors::EmbeddedSafetensors`](../rlx-models-core/src/embedded_safetensors.rs) and cached in a `OnceLock`. No filesystem access unless you call `SileroWeights::load(path)`.
 
-### Not the same as the HF download
+### Which branch
 
-Hugging Face hosts a file also named `silero_vad_16k.safetensors`, but it matches the **8 kHz** ONNX branch (STFT `(258, 1, 256)`, conv1 in `(128, 129, 3)`). That graph is **not** interchangeable with 16 kHz streaming inference.
+`silero_vad.onnx` holds two networks under one `If` on `sr == 16000`. The embedded file is its **16 kHz branch** (`then_branch`); `SileroWeights::load` also takes the 8 kHz one (`export_silero_onnx_weights.py --8k`), for a session with `SampleRate::Hz8000`. A session refuses weights of the other rate.
 
-The embedded file is exported from the official **`silero_vad.onnx` 16 kHz branch** (`then_branch` when `sr == 16000`):
+| Tensor | 16 kHz | 8 kHz | Notes |
+|--------|--------|-------|-------|
+| `stft_conv.weight` | `(258, 1, 256)` | `(130, 1, 128)` | STFT as conv, stride 128 / 64, +64 / +32 reflect pad |
+| `conv1.weight` | `(128, 129, 3)` | `(128, 65, 3)` | magnitude → 128 ch |
+| `conv2` … `conv4` | … | same | stride-2 middle layers |
+| `lstm_cell.weight_ih` / `weight_hh` | `(512, 128)` | same | PyTorch layout: input, forget, cell, output |
+| `lstm_cell.bias_ih` / `bias_hh` | `(512,)` | same | |
+| `final_conv.weight` / `bias` | `(1, 128, 1)` / `(1,)` | same | sigmoid speech prob |
 
-| Tensor | Shape | Notes |
-|--------|-------|-------|
-| `stft_conv.weight` | `(130, 1, 128)` | STFT as conv, stride **64**, +32 reflect pad |
-| `conv1.weight` / `bias` | `(128, 65, 3)` / `(128,)` | magnitude → 128 ch |
-| `conv2` … `conv4` | … | stride-2 middle layers |
-| `lstm_cell.weight_ih` / `weight_hh` | `(512, 128)` | PyTorch LSTM layout |
-| `lstm_cell.bias_ih` / `bias_hh` | `(512,)` | |
-| `final_conv.weight` / `bias` | `(1, 128, 1)` / `(1,)` | sigmoid speech prob |
-
-Use the export script below — do not copy the HF artifact into `weights/`.
+Several layers share a shape, so tensors are exported by name, not by shape.
 
 ### Regenerate embedded safetensors
 
@@ -160,10 +158,11 @@ curl -sL -o /tmp/silero_vad.onnx \
   https://github.com/snakers4/silero-vad/raw/master/src/silero_vad/data/silero_vad.onnx
 
 python3 scripts/export_silero_onnx_weights.py /tmp/silero_vad.onnx \
-  crates/rlx-vad/weights/silero_vad_16k.safetensors
+  crates/rlx-vad/weights/silero_vad_16k.safetensors \
+  --reference assets/harness/jfk_16k.wav crates/rlx-vad/tests/silero_jfk_16k.txt
 ```
 
-Then rebuild `rlx-vad` (the new blob is picked up via `include_bytes!`).
+`--reference` writes the official model's probabilities, which `tests/silero_reference.rs` holds the crate to. Then rebuild `rlx-vad` (the new blob is picked up via `include_bytes!`).
 
 Legacy RLXV blob export (same tensors, custom header) still exists in `scripts/export_silero_embedded.py` for experiments; **safetensors is the supported embed format**.
 
@@ -212,7 +211,7 @@ Integration tests use `assets/jfk/jfk_rust_speech.wav` when present.
 ## Implementation notes
 
 - **Shared ops** — `src/ops.rs`: Conv1d, LSTM cell, BLAS `gemv` (via `rlx-cpu`).
-- **Silero STFT** — reflect-pad 32 samples right; conv stride 64; magnitude from 65 bins of 130 STFT channels.
+- **Silero STFT** — reflect-pad 64 samples right; conv stride 128; magnitude from 129 bins of 258 STFT channels (half of each at 8 kHz).
 - **Streaming** — Silero expects `context || chunk` (576 samples @ 16 kHz per step); LSTM state carried in `SileroSession`.
 - **Backends** — `--device` validates RLX backend availability; streaming inference uses CPU BLAS on all slots (see `streaming_execution_device`).
 

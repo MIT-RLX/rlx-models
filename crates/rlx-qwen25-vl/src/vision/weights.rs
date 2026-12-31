@@ -73,7 +73,7 @@ impl MmProjWeights {
 
     fn from_loader_legacy(cfg: &MmProjConfig, loader: &mut GgufLoader) -> Result<Self> {
         let n = cfg.n_embd;
-        let n_ff = cfg.n_ff.max(n * 4);
+        let (n_ff, mm_ff) = widths(cfg);
         let ps = cfg.patch_size;
         let patch_elems = n * 3 * ps * ps;
 
@@ -94,9 +94,9 @@ impl MmProjWeights {
         let mm_0_b = take_tensor(loader, "mm.0.bias")?;
         let mm_1_w = take_tensor(loader, "mm.1.weight")?;
         let mm_1_b = take_tensor(loader, "mm.1.bias")?;
-        check_len("mm.0.weight", &mm_0_w, n_ff * mm_in)?;
-        check_len("mm.0.bias", &mm_0_b, n_ff)?;
-        check_len("mm.1.weight", &mm_1_w, cfg.llm_hidden_size * n_ff)?;
+        check_len("mm.0.weight", &mm_0_w, mm_ff * mm_in)?;
+        check_len("mm.0.bias", &mm_0_b, mm_ff)?;
+        check_len("mm.1.weight", &mm_1_w, cfg.llm_hidden_size * mm_ff)?;
         check_len("mm.1.bias", &mm_1_b, cfg.llm_hidden_size)?;
 
         let mut blocks = Vec::with_capacity(cfg.n_layer);
@@ -165,8 +165,7 @@ impl MmProjWeights {
     /// llama.cpp / ggml-org mtmd layout (`v.blk.*`, split Q/K/V, `mm.2` merger).
     fn from_loader_mtmd(cfg: &MmProjConfig, loader: &mut GgufLoader) -> Result<Self> {
         let n = cfg.n_embd;
-        let n_ff = cfg.n_ff;
-        let mm_ff = cfg.n_ff.max(n * 4);
+        let (n_ff, mm_ff) = widths(cfg);
         let ps = cfg.patch_size;
         let patch_elems = n * 3 * ps * ps;
 
@@ -265,7 +264,7 @@ impl MmProjWeights {
     /// Synthetic weights for unit / quick-check tests.
     pub fn synthetic(cfg: &MmProjConfig) -> Self {
         let n = cfg.n_embd;
-        let n_ff = cfg.n_ff.max(n * 4);
+        let (n_ff, mm_ff) = widths(cfg);
         let ps = cfg.patch_size;
         let merge_sq = cfg.n_merge * cfg.n_merge;
         let ramp = |len: usize, scale: f32| -> Vec<f32> {
@@ -283,9 +282,9 @@ impl MmProjWeights {
             pre_ln_b: None,
             post_ln_w: ones(n),
             post_ln_b: None,
-            mm_0_w: ramp(n_ff * n * merge_sq, 0.01),
-            mm_0_b: ramp(n_ff, 0.02),
-            mm_1_w: ramp(cfg.llm_hidden_size * n_ff, 0.03),
+            mm_0_w: ramp(mm_ff * n * merge_sq, 0.01),
+            mm_0_b: ramp(mm_ff, 0.02),
+            mm_1_w: ramp(cfg.llm_hidden_size * mm_ff, 0.03),
             mm_1_b: ramp(cfg.llm_hidden_size, 0.04),
             blocks: (0..cfg.n_layer)
                 .map(|_| VisionBlockWeights {
@@ -307,6 +306,13 @@ impl MmProjWeights {
                 .collect(),
         }
     }
+}
+
+/// Hidden widths of a block and of the merger, as the graph has them.
+fn widths(cfg: &MmProjConfig) -> (usize, usize) {
+    let merger = cfg.n_embd * 4;
+    let block = if cfg.n_ff > 0 { cfg.n_ff } else { merger };
+    (block, block.max(merger))
 }
 
 fn load_norm(

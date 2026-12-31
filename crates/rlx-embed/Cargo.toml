@@ -17,6 +17,7 @@ rlx-gguf = { workspace = true }
 rlx-bert = { workspace = true }
 rlx-nomic = { workspace = true }
 rlx-vision = { workspace = true }
+rlx-text-encoders = { workspace = true }
 rlx-ir = { workspace = true }
 rlx-flow = { workspace = true }
 rlx-runtime = { workspace = true }

@@ -164,6 +164,7 @@ fn bench(shape: S) {
 /// cblas_sgemm with transA = NoTrans, transB = Trans.
 /// A is [m, k] row-major. B is [n, k] row-major (i.e. logical B^T is [k, n]).
 /// C = A @ B^T, [m, n].
+#[cfg(any(target_vendor = "apple", feature = "ndarray-blas"))]
 unsafe fn cblas_sgemm_trans_b(a: &[f32], b: &[f32], c: &mut [f32], m: usize, k: usize, n: usize) {
     use std::os::raw::c_int;
     const ROW_MAJOR: c_int = 101;
@@ -207,7 +208,19 @@ unsafe fn cblas_sgemm_trans_b(a: &[f32], b: &[f32], c: &mut [f32], m: usize, k: 
     }
 }
 
+#[cfg(not(any(target_vendor = "apple", feature = "ndarray-blas")))]
+unsafe fn cblas_sgemm_trans_b(_: &[f32], _: &[f32], _: &mut [f32], _: usize, _: usize, _: usize) {
+    unreachable!("main ends without a CBLAS");
+}
+
+/// Whether this build links a CBLAS.
+const BLAS: bool = cfg!(any(target_vendor = "apple", feature = "ndarray-blas"));
+
 fn main() {
+    if !BLAS {
+        eprintln!("bench_sgemm_orient calls CBLAS: build it with --features ndarray-blas");
+        std::process::exit(2);
+    }
     println!("=== Accelerate sgemm orientation/padding/alignment probe ===");
     println!("    All variants computing the SAME math (out = W @ x).\n");
     let shapes = [

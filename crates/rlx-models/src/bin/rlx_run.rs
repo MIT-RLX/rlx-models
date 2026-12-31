@@ -41,6 +41,172 @@ fn register_builtins() {
         "Run TinyLlama-1.1B (Llama-shaped; TinyLlama/TinyLlama-1.1B-Chat-v1.0)",
         rlx_tinyllama::cli_run,
     );
+    #[cfg(feature = "gpt2")]
+    register_cli(
+        "gpt2",
+        "Run GPT-2 / DistilGPT2 / OPT (safetensors or pytorch_model.bin)",
+        rlx_gpt2::cli::run,
+    );
+    #[cfg(feature = "t5")]
+    register_cli(
+        "t5",
+        "Run a T5 / Flan-T5 / mT5 encoder-decoder: translation, summaries, questions",
+        rlx_t5::cli::run,
+    );
+    #[cfg(feature = "clip")]
+    register_cli(
+        "clip",
+        "CLIP zero-shot image classification and image / text embeddings",
+        rlx_clip::cli::run,
+    );
+    #[cfg(feature = "timm")]
+    register_cli(
+        "timm",
+        "Classify images with ViT, ResNet or EfficientNetV2",
+        rlx_timm::cli::run,
+    );
+    #[cfg(feature = "tinyasr")]
+    register_cli(
+        "tinyasr",
+        "Transcribe audio with TinyASR (75 languages)",
+        rlx_tinyasr::cli::run,
+    );
+    #[cfg(feature = "earlybird")]
+    register_cli(
+        "earlybird",
+        "Transcribe English audio as it is spoken with Earlybird",
+        rlx_earlybird::cli::run,
+    );
+    #[cfg(feature = "phonon")]
+    register_cli("phonon", "Speak text with Phonon", rlx_phonon::cli::run);
+    #[cfg(feature = "kirinki")]
+    register_cli(
+        "kirinki",
+        "Transcribe English dictation with Kirinki",
+        rlx_kirinki::cli::run,
+    );
+    #[cfg(feature = "miskal")]
+    register_cli(
+        "miskal",
+        "Transcribe English or Turkish audio with miskal",
+        rlx_miskal::cli::run,
+    );
+    #[cfg(feature = "chibi-tts")]
+    register_cli(
+        "chibi-tts",
+        "Speak Japanese text with chibi-tts",
+        rlx_chibi_tts::cli::run,
+    );
+    #[cfg(feature = "caramel")]
+    register_cli(
+        "caramel",
+        "Speak text with Caramel-2",
+        rlx_caramel::cli::run,
+    );
+    #[cfg(feature = "zonos3")]
+    register_cli(
+        "zonos3",
+        "Speak text with ZONOS3-Mini",
+        rlx_zonos3::cli::run,
+    );
+    #[cfg(feature = "tiny-voca")]
+    register_cli(
+        "tiny-voca",
+        "Speak English text with tiny-voca",
+        rlx_tiny_voca::cli::run,
+    );
+    #[cfg(feature = "paradee")]
+    register_cli(
+        "paradee",
+        "Speak English, French, Spanish or Hindi text with Paradee",
+        rlx_paradee::cli::run,
+    );
+    #[cfg(feature = "bart")]
+    register_cli(
+        "bart",
+        "Summarise, generate or classify text with BART / mBART",
+        rlx_bart::cli::run,
+    );
+    #[cfg(feature = "depth-anything")]
+    register_cli(
+        "depth-anything",
+        "Estimate depth from an image with Depth Anything",
+        rlx_depth_anything::cli::run,
+    );
+    #[cfg(feature = "segformer")]
+    register_cli(
+        "segformer",
+        "Segment an image with SegFormer",
+        rlx_segformer::cli::run,
+    );
+    #[cfg(feature = "z-image")]
+    register_cli(
+        "z-image",
+        "Generate an image from text with Z-Image",
+        rlx_z_image::cli::run,
+    );
+    #[cfg(feature = "qwen-image")]
+    register_cli(
+        "qwen-image",
+        "Generate or edit an image with Qwen-Image 2.1",
+        rlx_qwen_image::cli::run,
+    );
+    #[cfg(feature = "muse-glimmer")]
+    register_cli(
+        "muse-glimmer",
+        "Chat with Muse Glimmer about text and pictures",
+        rlx_muse_glimmer::cli::run,
+    );
+    #[cfg(feature = "moss-image")]
+    register_cli(
+        "moss-image",
+        "Generate an image from text with MOSS-Image",
+        rlx_moss_image::cli::run,
+    );
+    #[cfg(feature = "krea2")]
+    register_cli(
+        "krea2",
+        "Generate an image from text with Krea 2",
+        rlx_krea2::cli::run,
+    );
+    #[cfg(feature = "sdxl")]
+    register_cli(
+        "sdxl",
+        "Generate an image from text with Stable Diffusion XL",
+        rlx_sdxl::cli::run,
+    );
+    #[cfg(feature = "dory")]
+    register_cli(
+        "dory",
+        "Generate text with Nemotron Labs Dory",
+        rlx_dory::cli::run,
+    );
+    #[cfg(feature = "kronos")]
+    register_cli(
+        "kronos",
+        "Forecast candlesticks (OHLCV) with Kronos",
+        rlx_kronos::cli::run,
+    );
+    #[cfg(feature = "wan")]
+    register_cli(
+        "wan",
+        "Generate a video from text or an image with Wan",
+        rlx_wan::cli::run,
+    );
+    #[cfg(feature = "ast")]
+    register_cli(
+        "ast",
+        "Classify audio with the Audio Spectrogram Transformer",
+        rlx_ast::cli::run,
+    );
+    #[cfg(feature = "clap")]
+    register_cli("clap", "Match audio and text with CLAP", rlx_clap::cli::run);
+    #[cfg(feature = "chronos")]
+    register_cli(
+        "chronos",
+        "Forecast time series with Chronos-Bolt or Chronos-2",
+        rlx_chronos::cli::run,
+    );
     #[cfg(feature = "deberta")]
     register_cli(
         "deberta",
@@ -88,6 +254,12 @@ fn register_builtins() {
         "inkling",
         "Inspect Inkling HF config / run synth text forward (thinkingmachines/Inkling)",
         rlx_inkling::cli::run,
+    );
+    #[cfg(feature = "muse")]
+    register_cli(
+        "muse",
+        "Muse Glimmer / Muse Spark Open (Meta): chat with images, video and audio",
+        rlx_muse::cli::run,
     );
     #[cfg(feature = "laguna")]
     register_cli(

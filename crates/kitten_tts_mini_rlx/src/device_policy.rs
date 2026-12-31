@@ -451,6 +451,8 @@ mod tests {
 
     #[test]
     fn wave_cap_defaults_and_override() {
+        // Every cap is rounded down to whole vocoder frames.
+        let aligned = crate::bundle_patches::align_waveform_cap;
         assert_eq!(clamp_waveform(Device::Cpu, 48_000), 48_000);
 
         #[cfg(not(target_os = "macos"))]
@@ -467,8 +469,11 @@ mod tests {
             {
                 crate::set_env_var("KITTEN_RLX_GPU_WAVE", "1");
                 assert_eq!(wave_device(Device::Gpu), Device::Vulkan);
-                assert_eq!(clamp_waveform(Device::Gpu, 160_000), VULKAN_WAVEFORM_CAP);
-                assert_eq!(clamp_waveform(Device::Gpu, 16_000), 16_000);
+                assert_eq!(
+                    clamp_waveform(Device::Gpu, 160_000),
+                    aligned(VULKAN_WAVEFORM_CAP)
+                );
+                assert_eq!(clamp_waveform(Device::Gpu, 16_000), aligned(16_000));
                 // SAFETY: single-threaded test; mirrors `crate::set_env_var`.
                 unsafe { std::env::remove_var("KITTEN_RLX_GPU_WAVE") };
             }
@@ -478,15 +483,21 @@ mod tests {
             {
                 crate::set_env_var("KITTEN_RLX_GPU_WAVE", "wgpu");
                 assert_eq!(wave_device(Device::Gpu), Device::Gpu);
-                assert_eq!(clamp_waveform(Device::Gpu, 48_000), WGPU_WAVEFORM_CAP);
+                assert_eq!(
+                    clamp_waveform(Device::Gpu, 48_000),
+                    aligned(WGPU_WAVEFORM_CAP)
+                );
                 // SAFETY: single-threaded test; mirrors `crate::set_env_var`.
                 unsafe { std::env::remove_var("KITTEN_RLX_GPU_WAVE") };
             }
             if !env_disabled("KITTEN_RLX_VULKAN_WAVEFORM_CAP")
                 && env_usize("KITTEN_RLX_VULKAN_WAVEFORM_CAP").is_none()
             {
-                assert_eq!(clamp_waveform(Device::Vulkan, 160_000), VULKAN_WAVEFORM_CAP);
-                assert_eq!(clamp_waveform(Device::Vulkan, 32_000), 32_000);
+                assert_eq!(
+                    clamp_waveform(Device::Vulkan, 160_000),
+                    aligned(VULKAN_WAVEFORM_CAP)
+                );
+                assert_eq!(clamp_waveform(Device::Vulkan, 32_000), aligned(32_000));
             }
         }
     }

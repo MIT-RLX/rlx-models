@@ -187,6 +187,24 @@ impl SafetensorsCheckpoint {
         Ok((view.data().to_vec(), view.dtype(), view.shape().to_vec()))
     }
 
+    /// [`Self::tensor_raw`] without the copy: `f` reads the bytes in the mmap.
+    pub fn with_raw<R>(
+        &self,
+        name: &str,
+        f: impl FnOnce(&[u8], safetensors::Dtype, &[usize]) -> R,
+    ) -> Result<R> {
+        let shard = self
+            .index
+            .get(name)
+            .with_context(|| format!("tensor {name} not in checkpoint index"))?;
+        let mmap = self.mmap_shard(shard)?;
+        let st = SafeTensors::deserialize(mmap.as_ref()).context("parse safetensors")?;
+        let view = st
+            .tensor(name)
+            .with_context(|| format!("tensor {name} missing in shard {shard}"))?;
+        Ok(f(view.data(), view.dtype(), view.shape()))
+    }
+
     /// Dequantize one tensor to F32 without loading the rest of the shard.
     pub fn load_tensor_f32(&self, name: &str) -> Result<(Vec<f32>, Vec<usize>)> {
         let shard = self

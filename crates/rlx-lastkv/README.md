@@ -10,6 +10,11 @@
 * the video generator `AKV2541ReuseKVCausalWanModel` (causal Wan 2.1 with the
   LastKV cache) with UMT5-XXL, the Wan 2.1 VAE and UniPC, in [`video`](src/video/mod.rs).
 
+As of 2026-12-29 the authors' collection lists only the two NVS checkpoints:
+`LastKV-LLM-8B-Base` (checked below from a copy downloaded on 2026-12-28) and
+`LastKV-Wan-1.3B` / `-14B` return 401, so the video checks use the public
+Wan 2.1 weights in the LastKV architecture.
+
 ```rust
 use rlx_lastkv::{LastKvRunner, RunnerOptions};
 use rlx_runtime::Device;
@@ -142,9 +147,18 @@ The error grows by about 25× once the recurrence is in play, as expected: chunk
 *c* reads final-layer outputs of chunk *c−1*. Timing: open + compile 145 s,
 prefill 50.9 tok/s, 21.3 GB peak RSS.
 
-**NVS** (`examples/nvs_check.rs`, `scripts/nvs_reference.py real`). The DL3DV
-checkpoint at 512² with two context views and two targets on Metal: max |Δ| 3.8e-5,
-mean |Δ| 9.5e-7 over 1.57 M RGB values. Open 2.2 s, render 17.6 s.
+**NVS** (`examples/nvs_check.rs`, `scripts/nvs_reference.py real`; both take
+the domain, `dl3dv` or `objaverse`). Two context views and two targets on Metal:
+
+| checkpoint | size | max \|Δ\| | mean \|Δ\| | 8-bit pixels equal | render |
+|---|---|---|---|---|---|
+| `LastKV-NVS-DL3DV` | 512² | 3.1e-5 | 1.0e-6 | | 10.8 s |
+| `LastKV-NVS-Objaverse` | 1024² | 3.3e-4 | 3.5e-6 | 99.91% (none off by more than one level) | 104 s |
+
+At 1024² the context is 32k tokens, four times as many keys per attention row
+as at 512²; the Objaverse error is spread over the image (median 1.4e-6,
+99.99th percentile 1.5e-4) rather than concentrated anywhere. It has not been
+checked against a float64 reference.
 
 **Video** (`examples/wan_check.rs`, `scripts/wan_reference.py`,
 `scripts/wan_compare.py`). The trained LastKV-Wan weights are not published:
