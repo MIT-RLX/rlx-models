@@ -187,7 +187,10 @@ mod tests {
             (json!({}), "transducer"),
             (json!({"rnnt": true, "core_rate": 2}), "core_rate"),
             (json!({"rnnt": true, "head_rank": 64}), "head_rank"),
-            (json!({"rnnt": true, "prelude_down_after": 1}), "prelude_down"),
+            (
+                json!({"rnnt": true, "prelude_down_after": 1}),
+                "prelude_down",
+            ),
             (json!({"rnnt": true, "d_model": 321}), "d_model"),
             (json!({"rnnt": true, "n_core": "2"}), "n_core"),
             (json!({"rnnt": true, "n_fft": 500}), "transform"),

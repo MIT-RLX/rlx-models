@@ -177,7 +177,10 @@ impl CpuKernel for Matmul {
             return Err("attributes".into());
         };
         let (x, bytes) = (x.expect_f32("x")?, bytes.expect_u8("weights")?);
-        let (scales, out) = (scales.expect_f32("scales")?, output.expect_f32_mut("output")?);
+        let (scales, out) = (
+            scales.expect_f32("scales")?,
+            output.expect_f32_mut("output")?,
+        );
         let panels = f.n.div_ceil(N);
         if !x.len().is_multiple_of(f.k)
             || out.len() != x.len() / f.k * f.n

@@ -115,7 +115,6 @@ impl<'a> Tree<'a> {
         p.iter().map(|&n| self.nodes[n as usize].token).collect()
     }
 
-
     /// Runs language model `which` where these nodes need it.
     fn read(&mut self, which: usize, nodes: &[u32]) -> Result<()> {
         let Some(window) = self.m.lms[which].as_ref().map(|l| l.window) else {
@@ -610,7 +609,14 @@ mod tests {
     fn ctc_adds_up_all_alignments() {
         // three classes, blank last; three frames
         let p = [[0.2, 0.3, 0.5], [0.6, 0.1, 0.3], [0.25, 0.35, 0.4f32]];
-        for text in [vec![], vec![0], vec![1], vec![0, 1], vec![0, 0], vec![1, 0, 1]] {
+        for text in [
+            vec![],
+            vec![0],
+            vec![1],
+            vec![0, 1],
+            vec![0, 0],
+            vec![1, 0, 1],
+        ] {
             let mut want = 0.0;
             for i in 0..27 {
                 let path = [i / 9, i / 3 % 3, i % 3];

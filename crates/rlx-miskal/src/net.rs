@@ -112,9 +112,10 @@ fn pack(c: &Codes, n: usize, k: usize) -> Option<Weight> {
             bytes.extend(scale.to_le_bytes());
             let q = |i: usize| q.get(i).copied().unwrap_or(0);
             if c.max == 1 {
-                bytes.extend((0..16).map(|i| {
-                    (0..4).fold(0, |v, j| v | ((q(4 * i + j) + 1) as u8) << (2 * j))
-                }));
+                bytes.extend(
+                    (0..16)
+                        .map(|i| (0..4).fold(0, |v, j| v | ((q(4 * i + j) + 1) as u8) << (2 * j))),
+                );
             } else {
                 bytes.extend((0..16).map(|i| (q(i) + 8) as u8 | ((q(i + 16) + 8) as u8) << 4));
             }
@@ -470,7 +471,10 @@ impl Block {
         let d = c.dim;
         let mut norm = |n: &str, d: usize| w.floats(&format!("{p}.{n}.weight"), &[d]);
         let (n2, n3, n4) = (norm("n2", d)?, norm("n3", d)?, norm("n4", d)?);
-        let (q_norm, k_norm) = (norm("attn.q_norm", c.head())?, norm("attn.k_norm", c.head())?);
+        let (q_norm, k_norm) = (
+            norm("attn.q_norm", c.head())?,
+            norm("attn.k_norm", c.head())?,
+        );
         // what attention scores are divided by
         let by = 1.0 / (c.head() as f32).sqrt();
         let q_norm = Arc::new(q_norm.iter().map(|w| w * by).collect());
@@ -891,7 +895,10 @@ impl Transducer {
     /// Inputs: `enc` and `pred`, `n` rows each; output: a score for every token and the blank.
     pub fn joint(&self, c: &Config, n: usize, to: &Target) -> Result<Net> {
         let mut b = Build::new("miskal_joint");
-        let (x, y) = (b.input("enc", &[n, c.joint]), b.input("pred", &[n, c.joint]));
+        let (x, y) = (
+            b.input("enc", &[n, c.joint]),
+            b.input("pred", &[n, c.joint]),
+        );
         let x = b.g().add(x, y);
         let x = b.g().tanh(x);
         let y = b.lin(x, &self.out);
@@ -938,7 +945,10 @@ impl Lm {
             int("n_kv_heads", 64)?,
         );
         let v = int("vocab_size", 1 << 16)?;
-        ensure!(v == vocab, "a vocabulary of {v}, the recogniser has {vocab}");
+        ensure!(
+            v == vocab,
+            "a vocabulary of {v}, the recogniser has {vocab}"
+        );
         ensure!(
             d.is_multiple_of(2 * heads) && heads.is_multiple_of(kv_heads),
             "config: d_model {d}, {heads} heads, {kv_heads} of keys"
